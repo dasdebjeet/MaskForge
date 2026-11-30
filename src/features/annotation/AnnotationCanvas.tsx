@@ -692,7 +692,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const queuedRuns = new Set<number>();
     const runLengths: number[] = [];
     const runStarts: number[] = [];
-    const firstRunStart = startY * width + startX;
+    let firstRunX = startX;
+    while (firstRunX > 0 && labels[startY * width + firstRunX - 1] === targetValue) firstRunX -= 1;
+    const firstRunStart = startY * width + firstRunX;
     queue.push(firstRunStart);
     queuedRuns.add(firstRunStart);
     let head = 0;
