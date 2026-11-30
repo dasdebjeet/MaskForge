@@ -654,6 +654,24 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     return { indices, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
   }
 
+  function deleteSelection() {
+    const snapshot = selectedMaskRef.current;
+    const labels = labelsRef.current;
+    if (!snapshot || !labels || snapshot.indices.length === 0) return;
+    const changes = new Map<number, number>();
+    for (const index of snapshot.indices) {
+      if (labels[index] !== 0) changes.set(index, labels[index]);
+      labels[index] = 0;
+    }
+    commitHistory(changes);
+    redrawMaskOverlay();
+    selectedMaskRef.current = null;
+    setSelectionRect(null);
+    setSelectionPreview(null);
+    setSelectionCount(0);
+    setSaveMessage("SELECTION DELETED · UNSAVED CHANGES");
+  }
+
   function applySelectionMove(snapshot: SelectionSnapshot, delta: Point) {
     const labels = labelsRef.current;
     if (!labels || !bitmap) return;
@@ -1014,6 +1032,21 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       if (modifier && key === "y") { event.preventDefault(); redo(); return; }
       if (modifier && key === "s") { event.preventDefault(); void handleSave(); return; }
       if (modifier || event.altKey) return;
+      if ((key === "delete" || key === "backspace") && selectedMaskRef.current) {
+        event.preventDefault();
+        deleteSelection();
+        return;
+      }
+      if (["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(key) && selectedMaskRef.current) {
+        event.preventDefault();
+        const distance = event.shiftKey ? 10 : 1;
+        const delta = {
+          x: key === "arrowleft" ? -distance : key === "arrowright" ? distance : 0,
+          y: key === "arrowup" ? -distance : key === "arrowdown" ? distance : 0,
+        };
+        applySelectionMove(selectedMaskRef.current, delta);
+        return;
+      }
       if (key === "escape") {
         if (polygonPoints.length) setPolygonPoints([]);
         else { setSelectionRect(null); setSelectionPreview(null); selectionDragRef.current = null; }
@@ -1088,6 +1121,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         <span className="studio-mask-format">PIXEL LABELS · UINT8 · 0 = BACKGROUND{selectionCount > 0 ? ` · ${selectionCount.toLocaleString()} PIXELS SELECTED` : ""}</span>
         <div className="studio-tool-group">
           <button className="studio-tool-button" onClick={() => setShowMask((value) => !value)} aria-pressed={showMask}>{showMask ? <Eye size={14} /> : <EyeOff size={14} />}{showMask ? "Hide mask" : "Show mask"}</button>
+          <button className="studio-tool-button" onClick={deleteSelection} disabled={selectionCount === 0} title="Delete selected mask pixels (Delete / Backspace)"><Trash2 size={14} /> Delete selected</button>
           <button className="studio-tool-button studio-clear-mask" onClick={clearMask} disabled={!bitmap}><Trash2 size={14} /> Clear mask</button>
         </div>
       </div>
@@ -1112,7 +1146,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           <div className="class-panel-heading"><div><span className="section-kicker">SEMANTIC LABELS</span><h3><Tag size={15} /> Classes</h3></div><span>{classes.length.toString().padStart(2, "0")}/255</span></div>
           <div className="class-list">{classes.map((item) => <button key={item.id} className={activeClassId === item.id ? "class-item active" : "class-item"} onClick={() => { setActiveClassId(item.id); if (tool === "pan") setTool("brush"); }}><span className="class-swatch" style={{ backgroundColor: item.color }} /><span>{item.name}</span><span className="class-selected">{activeClassId === item.id ? "ACTIVE" : ""}</span></button>)}</div>
           <form className="class-add-form" onSubmit={(event) => { event.preventDefault(); addClass(); }}><input value={className} onChange={(event) => setClassName(event.target.value)} placeholder="New class name" aria-label="New class name" maxLength={32} /><button type="submit" disabled={!className.trim() || classes.length >= 255 || classes.some((item) => item.name.toLowerCase() === className.trim().toLowerCase())}>Add</button></form>
-          <p className="class-panel-hint">Choose a class and paint, or use Select to click an annotated region or drag a marquee around mask pixels, then drag the selected region to move it. Polygon vertices can be finished with Enter. Each pixel stores one integer label; the original image remains read-only.</p>
+          <p className="class-panel-hint">Choose a class and paint, or use Select to click an annotated region or drag a marquee around mask pixels, then drag a selected pixel to move it, use arrow keys to nudge (Shift + arrow for 10 px), or press Delete to remove the selection. Polygon vertices can be finished with Enter. Each pixel stores one integer label; the original image remains read-only.</p>
           <div className="class-panel-footer"><span>MASK STORAGE</span><strong>UINT8 · {bitmap ? `${bitmap.width} × ${bitmap.height}` : "—"}</strong></div>
         </aside>
       </div>
@@ -1121,7 +1155,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         <span>{sourcePoint ? `X ${Math.floor(sourcePoint.x)} · Y ${Math.floor(sourcePoint.y)}` : "X — · Y —"}</span>
         <span title="Shortcuts: V pan · S select · B brush · E eraser · P polygon · M mask · Ctrl/⌘+Z undo · Ctrl/⌘+S save">{saveMessage}</span>
       </footer>
-      <div className="studio-next-step">CANVAS SHORTCUTS <span>—</span> V PAN · S SELECT/MOVE · B BRUSH · E ERASER · P POLYGON · M MASK · +/− ZOOM · 0 RESET · CTRL/⌘+Z UNDO · CTRL/⌘+S SAVE</div>
+      <div className="studio-next-step">CANVAS SHORTCUTS <span>—</span> V PAN · S SELECT/MOVE · DELETE SELECTED · ARROWS NUDGE · B BRUSH · E ERASER · P POLYGON · M MASK · +/− ZOOM · 0 RESET · CTRL/⌘+Z UNDO · CTRL/⌘+S SAVE</div>
     </section>
   );
 }
