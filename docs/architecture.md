@@ -28,13 +28,13 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 
 - React + TypeScript for application UI.
 - Native IndexedDB, wrapped by `src/storage/database.ts`, for local persistence.
-- `projects` stores project metadata; `datasets` stores dataset metadata; `images` stores original and thumbnail blobs plus dimensions and MIME metadata.
+- `projects` stores project metadata; `datasets` stores dataset metadata; `images` stores lightweight metadata and thumbnails; `imageOriginals` stores original image blobs separately.
 - Image decoding and thumbnail generation are isolated in `src/features/datasets/imageIngestion.ts`.
-- Original image blobs are never modified. Thumbnails are derived WebP previews capped at 320 pixels on the longest edge.
+- Original image blobs are never modified. Gallery hydration reads thumbnails only; the annotation studio fetches one original blob on demand. Thumbnails are derived WebP previews capped at 320 pixels on the longest edge.
 - Each image is limited to 25 MB. The importer accepts JPEG, PNG, WebP, GIF, BMP, and AVIF when the browser can decode them.
 - Browser storage usage is reported where the Storage API is available. Users should export important data before clearing browser site data.
 
-## Annotation data model (next direction)
+## Annotation viewport foundation\n\n- `src/features/annotation/AnnotationCanvas.tsx` owns the active image viewport and loads its original blob only after an image is opened.\n- The browser decodes only the active source image into a transient `ImageBitmap`; closing or switching images releases that bitmap.\n- The viewport uses a source-pixel coordinate transform with fit-to-viewport scaling, cursor-anchored wheel zoom, and pointer-drag panning. Original image pixels remain on a separate, read-only rendering layer.\n- Mask layers, drawing tools, undo/redo, and persisted annotation records are intentionally not part of this foundation yet.\n\n## Annotation data model (next direction)
 
 A project owns datasets, categories, and images. Each image owns zero or more annotation records. Semantic masks represent class membership per pixel; instance masks additionally carry stable instance identifiers. Model suggestions remain separate from accepted annotations until a human accepts or edits them.
 
