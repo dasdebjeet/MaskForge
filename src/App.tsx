@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { getDatasets, getImages, getProjects, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imageIngestion";
-import type { DatasetRecord, ImageRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
+import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
 
 const navItems = [
   { label: "Overview", icon: Grid2X2 },
@@ -35,7 +35,7 @@ function App() {
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
   const [isImporting, setIsImporting] = useState(false);
-  const [storageUsage, setStorageUsage] = useState(0);
+  const [storageUsage, setStorageUsage] = useState(0);\n  const [storageQuota, setStorageQuota] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function refreshWorkspace() {
@@ -44,13 +44,13 @@ function App() {
     ]);
     setProjects(nextProjects.sort((a, b) => b.updatedAt - a.updatedAt));
     setDatasets(nextDatasets.sort((a, b) => b.createdAt - a.createdAt));
-    setImages(nextImages.map((image: ImageRecord) => ({
+    setImages(nextImages.map((image) => ({
       id: image.id, projectId: image.projectId, datasetId: image.datasetId,
       name: image.name, mimeType: image.mimeType, size: image.size,
       width: image.width, height: image.height, createdAt: image.createdAt,
       thumbnailUrl: URL.createObjectURL(image.thumbnail),
     })));
-    setStorageUsage(estimate?.usage ?? nextImages.reduce((total, image) => total + image.size, 0));
+    setStorageUsage(estimate?.usage ?? 0);\n    setStorageQuota(estimate?.quota ?? 0);
     if (!selectedProjectId && nextProjects[0]) setSelectedProjectId(nextProjects[0].id);
   }
 
@@ -127,7 +127,7 @@ function App() {
           {navItems.map(({ label, icon: Icon }) => <button key={label} className={`nav-link ${activeNav === label ? "active" : ""}`} onClick={() => setActiveNav(label)}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === "Projects" && <span className="nav-count">{projects.length}</span>}</button>)}
         </nav></div>
         <div className="sidebar-bottom">
-          <div className="storage-card"><div className="storage-heading"><span>LOCAL STORAGE</span><span>{formatBytes(storageUsage)}</span></div><div className="storage-track"><span style={{ width: storageUsage ? "8%" : "0%" }} /></div><p>Images and projects stay on this device.</p></div>
+          <div className="storage-card"><div className="storage-heading"><span>BROWSER STORAGE</span><span>{storageQuota ? formatBytes(storageUsage) : "Unavailable"}</span></div><div className="storage-track"><span style={{ width: storageQuota ? `${Math.min(100, (storageUsage / storageQuota) * 100)}%` : "0%" }} /></div><p>Origin-wide estimate; may include other site data.</p></div>
           <button className="nav-link"><Settings2 size={17} /><span>Settings</span></button><button className="nav-link"><CircleHelp size={17} /><span>Help & feedback</span></button>
           <div className="profile-row"><div className="profile-avatar">DD</div><div className="workspace-copy"><strong>Debjeet Das</strong><span>Local workspace</span></div><button className="icon-button small" aria-label="Profile options"><ChevronDown size={15} /></button></div>
         </div>
