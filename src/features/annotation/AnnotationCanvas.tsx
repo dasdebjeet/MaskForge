@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { ArrowLeft, Brush, Eraser, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Tag, Trash2, Undo2, Pentagon, MousePointer2 } from "lucide-react";
 import { getAnnotation, getOriginalImage, saveAnnotation } from "../../storage/database";
-import type { AnnotationClass, AnnotationRecord, ImportedImage } from "../datasets/types";
+import type { AnnotationClass, AnnotationRecord, ImportedImage, PolygonAnnotation } from "../datasets/types";
 
 type AnnotationCanvasProps = { image: ImportedImage; onClose: () => void };
 type Point = { x: number; y: number };
 type DragState = { pointerId: number; start: Point; offset: Point };
 type SelectionRect = { x: number; y: number; width: number; height: number };
 type SelectionSnapshot = { indices: Uint32Array; values: Uint8Array; bounds: SelectionRect };
-type SelectionDrag = { pointerId: number; mode: "marquee" | "move"; start: Point; origin: SelectionRect; snapshot?: SelectionSnapshot; preview?: Point; currentRect?: SelectionRect };
+type SelectionDrag = { pointerId: number; mode: "marquee" | "move" | "vertex"; start: Point; origin: SelectionRect; snapshot?: SelectionSnapshot; preview?: Point; currentRect?: SelectionRect; polygonId?: string; vertexIndex?: number; currentPoint?: Point };
 type PinchState = { distance: number; zoom: number; offset: Point; midpoint: Point };
 type Tool = "select" | "pan" | "brush" | "eraser" | "polygon";
 type HistoryEntry = { indices: Uint32Array; before: Uint8Array; after: Uint8Array };
@@ -109,6 +109,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [cursor, setCursor] = useState<Point | null>(null);
   const [polygonPoints, setPolygonPoints] = useState<Point[]>([]);
+  const [polygonAnnotations, setPolygonAnnotations] = useState<PolygonAnnotation[]>([]);
+  const [selectedPolygonId, setSelectedPolygonId] = useState<string | null>(null);
+  const [polygonVertexPreview, setPolygonVertexPreview] = useState<{ polygonId: string; vertexIndex: number; point: Point } | null>(null);
   const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
   const [selectionPreview, setSelectionPreview] = useState<Point | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
@@ -136,6 +139,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setMaskRevision(0);
     setHistoryRevision(0);
     setPolygonPoints([]);
+    setPolygonAnnotations([]);
+    setSelectedPolygonId(null);
+    setPolygonVertexPreview(null);
     setSelectionRect(null);
     setSelectionPreview(null);
     setSelectionCount(0);
@@ -169,6 +175,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
             const stored = new Uint8Array(annotation.mask.slice(0));
             labels.set(stored.subarray(0, labels.length));
           }
+          setPolygonAnnotations(annotation.polygons ?? []);
           setClasses(normalizedClasses.length ? normalizedClasses : [DEFAULT_CLASS]);
           setActiveClassId(normalizedClasses[0]?.id ?? DEFAULT_CLASS.id);
           setSaveMessage(annotation.mask instanceof Blob
@@ -279,6 +286,34 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       context.setLineDash([]);
       context.restore();
     }
+    const selectedPolygon = polygonAnnotations.find((item) => item.id === selectedPolygonId);
+    if (tool === "select" && selectedPolygon) {
+      const points = selectedPolygon.points.map((point, index) =>
+        polygonVertexPreview?.polygonId === selectedPolygon.id && polygonVertexPreview.vertexIndex === index
+          ? polygonVertexPreview.point : point
+      );
+      context.beginPath();
+      points.forEach((point, index) => {
+        const x = rect.x + point.x * rect.scale;
+        const y = rect.y + point.y * rect.scale;
+        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
+      });
+      context.closePath();
+      context.strokeStyle = "#fff0a8";
+      context.lineWidth = 2;
+      context.setLineDash([6, 3]);
+      context.stroke();
+      context.setLineDash([]);
+      for (const point of points) {
+        context.beginPath();
+        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 5, 0, Math.PI * 2);
+        context.fillStyle = "#ff9a38";
+        context.fill();
+        context.strokeStyle = "#171717";
+        context.lineWidth = 1.5;
+        context.stroke();
+      }
+    }
     if (tool === "polygon" && polygonPoints.length > 0) {
       context.beginPath();
       polygonPoints.forEach((point, index) => {
@@ -320,7 +355,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         context.setLineDash([]);
       }
     }
-  }, [activeClassId, bitmap, brushSize, classes, cursor, imageRect, maskRevision, polygonPoints, selectionPreview, selectionRect, showMask, sourcePointAt, tool, viewport]);
+  }, [activeClassId, bitmap, brushSize, classes, cursor, imageRect, maskRevision, polygonAnnotations, polygonPoints, polygonVertexPreview, selectedPolygonId, selectionPreview, selectionRect, showMask, sourcePointAt, tool, viewport]);
 
   function localPoint(clientX: number, clientY: number, canvas: HTMLCanvasElement): Point {
     const bounds = canvas.getBoundingClientRect();
@@ -445,6 +480,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const historyAvailable = changes !== null;
     commitHistory(changes);
     redrawMaskOverlay();
+    setPolygonAnnotations((current) => [...current, { id: crypto.randomUUID(), classValue: label, points: polygonPoints.map((point) => ({ ...point })) }]);
+    setSelectedPolygonId(null);
     setPolygonPoints([]);
     setSaveMessage(historyAvailable ? "UNSAVED CHANGES" : "POLYGON APPLIED · HISTORY RESET TO PROTECT MEMORY");
   }
@@ -557,6 +594,78 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       }
     }
     return { indices, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
+  }
+
+  function createPolygonSelection(polygon: PolygonAnnotation): SelectionSnapshot | null {
+    const labels = labelsRef.current;
+    if (!labels || !bitmap) return null;
+    const xs = polygon.points.map((point) => point.x);
+    const ys = polygon.points.map((point) => point.y);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs)));
+    const y0 = Math.max(0, Math.floor(Math.min(...ys)));
+    const x1 = Math.min(bitmap.width, Math.ceil(Math.max(...xs)));
+    const y1 = Math.min(bitmap.height, Math.ceil(Math.max(...ys)));
+    const indices: number[] = [];
+    let minX = bitmap.width, minY = bitmap.height, maxX = -1, maxY = -1;
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        const index = y * bitmap.width + x;
+        if (labels[index] !== polygon.classValue || !pointInPolygon({ x: x + 0.5, y: y + 0.5 }, polygon.points)) continue;
+        indices.push(index);
+        minX = Math.min(minX, x); minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+        if (indices.length > MAX_SELECTION_PIXELS) return null;
+      }
+    }
+    if (!indices.length) return null;
+    const selected = Uint32Array.from(indices);
+    const values = new Uint8Array(indices.length);
+    values.fill(polygon.classValue);
+    return { indices: selected, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
+  }
+
+  function applyPolygonVertexEdit(polygonId: string, vertexIndex: number, point: Point) {
+    const polygon = polygonAnnotations.find((item) => item.id === polygonId);
+    const labels = labelsRef.current;
+    if (!polygon || !labels || !bitmap || !polygon.points[vertexIndex]) return;
+    const nextPoints = polygon.points.map((vertex, index) => index === vertexIndex ? { ...point } : { ...vertex });
+    const nextPolygon = { ...polygon, points: nextPoints };
+    const allX = [...polygon.points.map((vertex) => vertex.x), ...nextPoints.map((vertex) => vertex.x)];
+    const allY = [...polygon.points.map((vertex) => vertex.y), ...nextPoints.map((vertex) => vertex.y)];
+    const x0 = Math.max(0, Math.floor(Math.min(...allX)));
+    const y0 = Math.max(0, Math.floor(Math.min(...allY)));
+    const x1 = Math.min(bitmap.width, Math.ceil(Math.max(...allX)));
+    const y1 = Math.min(bitmap.height, Math.ceil(Math.max(...allY)));
+    const changes = new Map<number, number>();
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        const index = y * bitmap.width + x;
+        const sample = { x: x + 0.5, y: y + 0.5 };
+        const wasInside = pointInPolygon(sample, polygon.points);
+        const isInside = pointInPolygon(sample, nextPoints);
+        if (wasInside && !isInside && labels[index] === polygon.classValue) {
+          changes.set(index, labels[index]);
+          labels[index] = 0;
+        }
+      }
+    }
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        const index = y * bitmap.width + x;
+        if (labels[index] !== 0 || !pointInPolygon({ x: x + 0.5, y: y + 0.5 }, nextPoints)) continue;
+        changes.set(index, labels[index]);
+        labels[index] = polygon.classValue;
+      }
+    }
+    commitHistory(changes);
+    redrawMaskOverlay();
+    setPolygonAnnotations((current) => current.map((item) => item.id === polygonId ? nextPolygon : item));
+    setSelectedPolygonId(polygonId);
+    const snapshot = createPolygonSelection(nextPolygon);
+    selectedMaskRef.current = snapshot;
+    setSelectionRect(snapshot?.bounds ?? null);
+    setSelectionCount(snapshot?.indices.length ?? 0);
+    setSaveMessage("POLYGON VERTEX UPDATED · UNSAVED CHANGES");
   }
 
   function createConnectedSelection(point: Point): SelectionSnapshot | null {
@@ -741,6 +850,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       strokeChangesRef.current = null;
       dragRef.current = null;
       selectionDragRef.current = null;
+      setPolygonVertexPreview(null);
       setSelectionPreview(null);
       const first = touchPointers[0].point;
       const second = touchPointers[1].point;
@@ -784,12 +894,44 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         setSelectionPreview({ x: 0, y: 0 });
         return;
       }
+      const activePolygon = polygonAnnotations.find((polygon) => pointInPolygon(sourcePoint, polygon.points));
+      if (activePolygon) {
+        const snapshot = createPolygonSelection(activePolygon);
+        if (snapshot) {
+          selectedPolygonId && setSelectedPolygonId(activePolygon.id);
+          setSelectedPolygonId(activePolygon.id);
+          selectedMaskRef.current = snapshot;
+          setSelectionRect(snapshot.bounds);
+          setSelectionCount(snapshot.indices.length);
+          setSelectionPreview(null);
+          setSaveMessage("POLYGON SELECTED · DRAG A NODE TO RESHAPE");
+          return;
+        }
+      }
+      const selectedPolygon = polygonAnnotations.find((polygon) => polygon.id === selectedPolygonId);
+      const rect = imageRect();
+      if (selectedPolygon && rect) {
+        const tolerance = Math.max(2, 10 / rect.scale);
+        let nearest = -1;
+        let nearestDistance = tolerance;
+        selectedPolygon.points.forEach((vertex, index) => {
+          const distance = Math.hypot(vertex.x - sourcePoint.x, vertex.y - sourcePoint.y);
+          if (distance <= nearestDistance) { nearest = index; nearestDistance = distance; }
+        });
+        if (nearest >= 0) {
+          selectionDragRef.current = { pointerId: event.pointerId, mode: "vertex", start: sourcePoint, origin: selectedMaskRef.current?.bounds ?? { x: 0, y: 0, width: 0, height: 0 }, polygonId: selectedPolygon.id, vertexIndex: nearest, currentPoint: sourcePoint };
+          setPolygonVertexPreview({ polygonId: selectedPolygon.id, vertexIndex: nearest, point: sourcePoint });
+          return;
+        }
+      }
       if (labels && pixelIndex >= 0 && labels[pixelIndex] !== 0) {
         const snapshot = createConnectedSelection(sourcePoint);
         if (!snapshot) {
           setSaveMessage("OBJECT TOO LARGE TO SELECT · USE MARQUEE SELECTION");
           return;
         }
+        selectedPolygonId && setSelectedPolygonId(null);
+        setSelectedPolygonId(null);
         selectedMaskRef.current = snapshot;
         setSelectionRect(snapshot.bounds);
         setSelectionCount(snapshot.indices.length);
@@ -798,6 +940,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         return;
       }
       selectedMaskRef.current = null;
+      setSelectedPolygonId(null);
+      setPolygonVertexPreview(null);
       setSelectionCount(0);
       const startRect = { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 };
       selectionDragRef.current = { pointerId: event.pointerId, mode: "marquee", start: sourcePoint, origin: startRect, currentRect: startRect };
@@ -841,7 +985,12 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (selectionDrag?.pointerId === event.pointerId) {
       const source = clampedSourcePoint(event.clientX, event.clientY, canvas);
       if (!source) return;
-      if (selectionDrag.mode === "marquee") {
+      if (selectionDrag.mode === "vertex") {
+        selectionDrag.currentPoint = source;
+        if (selectionDrag.polygonId && selectionDrag.vertexIndex !== undefined) {
+          setPolygonVertexPreview({ polygonId: selectionDrag.polygonId, vertexIndex: selectionDrag.vertexIndex, point: source });
+        }
+      } else if (selectionDrag.mode === "marquee") {
         const nextRect = normalizedRect(selectionDrag.start, source);
         selectionDrag.currentRect = nextRect;
         setSelectionRect(nextRect);
@@ -876,7 +1025,10 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (pinchRef.current) pinchRef.current = null;
     const selectionDrag = selectionDragRef.current;
     if (selectionDrag?.pointerId === event.pointerId) {
-      if (selectionDrag.mode === "move" && selectionDrag.snapshot && selectionDrag.preview) {
+      if (selectionDrag.mode === "vertex" && selectionDrag.polygonId && selectionDrag.vertexIndex !== undefined && selectionDrag.currentPoint) {
+        applyPolygonVertexEdit(selectionDrag.polygonId, selectionDrag.vertexIndex, selectionDrag.currentPoint);
+        setPolygonVertexPreview(null);
+      } else if (selectionDrag.mode === "move" && selectionDrag.snapshot && selectionDrag.preview) {
         applySelectionMove(selectionDrag.snapshot, selectionDrag.preview);
       } else if (selectionDrag.mode === "marquee" && selectionDrag.currentRect) {
         const snapshot = createSelectionSnapshot(selectionDrag.currentRect);
@@ -1001,6 +1153,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         width: bitmap.width,
         height: bitmap.height,
         classes,
+        polygons: polygonAnnotations,
         mask: (() => {
           const buffer = new ArrayBuffer(labels.byteLength);
           new Uint8Array(buffer).set(labels);
@@ -1068,7 +1221,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
-  }, [polygonPoints, tool, zoom, viewport, selectionRect, selectionPreview, classes, activeClassId, bitmap, isSaving, showMask, image.id]);
+  }, [polygonPoints, polygonAnnotations, selectedPolygonId, tool, zoom, viewport, selectionRect, selectionPreview, classes, activeClassId, bitmap, isSaving, showMask, image.id]);
 
   const sourcePoint = bitmap && cursor && canvasRef.current
     ? sourcePointAt(
