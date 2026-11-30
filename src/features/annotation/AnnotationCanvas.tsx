@@ -591,13 +591,19 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     activePointersRef.current.set(event.pointerId, { point: { x: event.clientX, y: event.clientY }, pointerType: event.pointerType });
     const touchPointers = [...activePointersRef.current.values()].filter((pointer) => pointer.pointerType === "touch");
     if (touchPointers.length >= 2) {
-      if (strokeRef.current) {
-        strokeRef.current = null;
-        commitHistory(strokeChangesRef.current);
-        strokeChangesRef.current = null;
+      // A second finger means this is a gesture, not a paint stroke. Restore
+      // any first-finger brush stamps so pinch-to-zoom never leaves stray dots.
+      const pendingChanges = strokeChangesRef.current;
+      const labels = labelsRef.current;
+      if (pendingChanges && labels) {
+        for (const [index, previous] of pendingChanges) labels[index] = previous;
+        redrawMaskOverlay();
       }
+      strokeRef.current = null;
+      strokeChangesRef.current = null;
       dragRef.current = null;
       selectionDragRef.current = null;
+      setSelectionPreview(null);
       const first = touchPointers[0].point;
       const second = touchPointers[1].point;
       const firstLocal = localPoint(first.x, first.y, canvas);
