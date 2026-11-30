@@ -118,6 +118,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const selectionDragRef = useRef<SelectionDrag | null>(null);
   const selectedMaskRef = useRef<SelectionSnapshot | null>(null);
   const strokeChangesRef = useRef<Map<number, number> | null>(null);
+  const strokeInstanceChangesRef = useRef<Map<number, number> | null>(null);
   const undoStackRef = useRef<HistoryEntry[]>([]);
   const redoStackRef = useRef<HistoryEntry[]>([]);
   const historyBytesRef = useRef(0);
@@ -402,8 +403,10 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
 
   function stamp(point: Point, label: number) {
     const labels = labelsRef.current;
-    if (!labels || !bitmap) return;
+    const instanceIds = instanceIdsRef.current;
+    if (!labels || !instanceIds || !bitmap) return;
     const changes = strokeChangesRef.current;
+    const instanceChanges = strokeInstanceChangesRef.current;
     const radius = brushSize / 2;
     const minX = Math.max(0, Math.floor(point.x - radius));
     const maxX = Math.min(bitmap.width - 1, Math.ceil(point.x + radius));
@@ -417,7 +420,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         const isCenterPixel = x === Math.floor(point.x) && y === Math.floor(point.y);
         if (isCenterPixel || dx * dx + dy * dy <= radiusSquared) {
           const index = y * bitmap.width + x;
-          if (labels[index] !== label) {
+          if (labels[index] !== label || instanceIds[index] !== 0) {
             if (changes && strokeChangesRef.current === changes && !changes.has(index)) {
               if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
                 changes.clear();
@@ -430,7 +433,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
                 changes.set(index, labels[index]);
               }
             }
+            if (instanceChanges && !instanceChanges.has(index)) instanceChanges.set(index, instanceIds[index]);
             labels[index] = label;
+            instanceIds[index] = 0;
           }
         }
       }
@@ -740,6 +745,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
             historyAvailable = false;
             changes.clear();
+            instanceChanges.clear();
             undoStackRef.current = [];
             redoStackRef.current = [];
             historyBytesRef.current = 0;
@@ -956,10 +962,14 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       const labels = labelsRef.current;
       if (pendingChanges && labels) {
         for (const [index, previous] of pendingChanges) labels[index] = previous;
+        const pendingInstanceChanges = strokeInstanceChangesRef.current;
+        const instanceIds = instanceIdsRef.current;
+        if (pendingInstanceChanges && instanceIds) for (const [index, previous] of pendingInstanceChanges) instanceIds[index] = previous;
         redrawMaskOverlay();
       }
       strokeRef.current = null;
       strokeChangesRef.current = null;
+      strokeInstanceChangesRef.current = null;
       dragRef.current = null;
       selectionDragRef.current = null;
       setPolygonVertexPreview(null);
@@ -1074,6 +1084,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     selectedMaskRef.current = null;
     setSelectionCount(0);
     strokeChangesRef.current = new Map();
+    strokeInstanceChangesRef.current = new Map();
     strokeRef.current = { pointerId: event.pointerId, last: sourcePoint };
     paintSegment(sourcePoint, sourcePoint);
   }
@@ -1131,8 +1142,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       const sourcePoint = sourcePointAt(event.clientX, event.clientY, canvas);
       if (!sourcePoint) {
         strokeRef.current = null;
-        commitHistory(strokeChangesRef.current);
+        commitHistory(strokeChangesRef.current, undefined, strokeInstanceChangesRef.current);
         strokeChangesRef.current = null;
+        strokeInstanceChangesRef.current = null;
         return;
       }
       paintSegment(stroke.last, sourcePoint);
@@ -1170,8 +1182,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
     if (strokeRef.current?.pointerId === event.pointerId) {
       strokeRef.current = null;
-      commitHistory(strokeChangesRef.current);
+      commitHistory(strokeChangesRef.current, undefined, strokeInstanceChangesRef.current);
       strokeChangesRef.current = null;
+      strokeInstanceChangesRef.current = null;
     }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
@@ -1222,7 +1235,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (!labels || !instanceIds) return;
     let changedCount = 0;
     for (let index = 0; index < labels.length; index += 1) if (labels[index] !== 0 || instanceIds[index] !== 0) changedCount += 1;
-    if (changedCount * 14 <= HISTORY_MEMORY_LIMIT) {
+    if (changedCount * 18 <= HISTORY_MEMORY_LIMIT) {
       const indices = new Uint32Array(changedCount);
       const before = new Uint8Array(changedCount);
       const after = new Uint8Array(changedCount);
@@ -1276,7 +1289,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const context = maskCanvasRef.current?.getContext("2d");
     context?.clearRect(0, 0, bitmap?.width ?? 0, bitmap?.height ?? 0);
     setMaskRevision((value) => value + 1);
-    setSaveMessage(changedCount * 14 <= HISTORY_MEMORY_LIMIT ? "UNSAVED CHANGES" : "CLEARED · HISTORY RESET TO PROTECT MEMORY");
+    setSaveMessage(changedCount * 18 <= HISTORY_MEMORY_LIMIT ? "UNSAVED CHANGES" : "CLEARED · HISTORY RESET TO PROTECT MEMORY");
   }
 
   async function handleSave() {
