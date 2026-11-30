@@ -18,11 +18,11 @@ concurrency:
   group: github-pages-deploy
   cancel-in-progress: false
 
-run-name: Publish preview for ${{ github.ref_name }}
+run-name: Deploy Preview Environment — ${{ github.ref_name }}
 
 jobs:
   deploy:
-    name: Build and Publish Development Preview
+    name: Build and Publish Branch Preview
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
