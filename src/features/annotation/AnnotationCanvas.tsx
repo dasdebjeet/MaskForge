@@ -291,6 +291,10 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         const hover = sourcePointAt(bounds.left + cursor.x, bounds.top + cursor.y, canvas);
         if (hover) context.lineTo(rect.x + hover.x * rect.scale, rect.y + hover.y * rect.scale);
       }
+      if (polygonPoints.length >= 3) {
+        const first = polygonPoints[0];
+        context.lineTo(rect.x + first.x * rect.scale, rect.y + first.y * rect.scale);
+      }
       context.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
       context.lineWidth = 1.5;
       context.setLineDash([5, 4]);
@@ -564,36 +568,79 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const startIndex = startY * bitmap.width + startX;
     const targetValue = labels[startIndex];
     if (targetValue === 0) return null;
+
+    // Scanline flood fill processes horizontal runs instead of checking eight
+    // neighbours for every pixel. This substantially reduces per-pixel work
+    // for the large, solid regions common in segmentation masks.
     const visited = new Uint8Array(Math.ceil(labels.length / 8));
     const queue = new Uint32Array(Math.min(labels.length, MAX_SELECTION_PIXELS + 1));
-    const markVisited = (index: number) => { visited[index >> 3] |= 1 << (index & 7); };
     const isVisited = (index: number) => (visited[index >> 3] & (1 << (index & 7))) !== 0;
-    let head = 0, tail = 0;
+    const markVisited = (index: number) => { visited[index >> 3] |= 1 << (index & 7); };
+    let head = 0;
+    let tail = 0;
     queue[tail++] = startIndex;
-    markVisited(startIndex);
-    let minX = startX, maxX = startX, minY = startY, maxY = startY;
+    let selectedCount = 0;
+    let minX = bitmap.width;
+    let minY = bitmap.height;
+    let maxX = -1;
+    let maxY = -1;
+    const width = bitmap.width;
+    const height = bitmap.height;
+
     while (head < tail) {
-      const index = queue[head++];
-      const x = index % bitmap.width;
-      const y = Math.floor(index / bitmap.width);
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-      for (let dy = -1; dy <= 1; dy += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          if (!dx && !dy) continue;
-          const nx = x + dx, ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= bitmap.width || ny >= bitmap.height) continue;
-          const nextIndex = ny * bitmap.width + nx;
-          if (isVisited(nextIndex) || labels[nextIndex] !== targetValue) continue;
+      const seed = queue[head++];
+      if (isVisited(seed) || labels[seed] !== targetValue) continue;
+      const y = Math.floor(seed / width);
+      const rowStart = y * width;
+      let left = seed - rowStart;
+      let right = left;
+
+      while (left > 0 && labels[rowStart + left - 1] === targetValue && !isVisited(rowStart + left - 1)) left -= 1;
+      while (right + 1 < width && labels[rowStart + right + 1] === targetValue && !isVisited(rowStart + right + 1)) right += 1;
+
+      for (let x = left; x <= right; x += 1) markVisited(rowStart + x);
+      const runLength = right - left + 1;
+      selectedCount += runLength;
+      if (selectedCount > MAX_SELECTION_PIXELS) return null;
+      minX = Math.min(minX, left);
+      maxX = Math.max(maxX, right);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+
+      // Queue one seed per contiguous run in the rows above and below.
+      for (const adjacentY of [y - 1, y + 1]) {
+        if (adjacentY < 0 || adjacentY >= height) continue;
+        const adjacentStart = adjacentY * width;
+        const scanLeft = Math.max(0, left - 1);
+        const scanRight = Math.min(width - 1, right + 1);
+        let x = scanLeft;
+        while (x <= scanRight) {
+          const index = adjacentStart + x;
+          if (labels[index] !== targetValue || isVisited(index)) {
+            x += 1;
+            continue;
+          }
           if (tail >= queue.length) return null;
-          markVisited(nextIndex);
-          queue[tail++] = nextIndex;
+          queue[tail++] = index;
+          while (x <= scanRight && labels[adjacentStart + x] === targetValue && !isVisited(adjacentStart + x)) x += 1;
         }
       }
     }
-    const indices = queue.slice(0, tail);
-    const values = new Uint8Array(tail);
-    values.fill(targetValue);
+
+    const indices = new Uint32Array(selectedCount);
+    const values = new Uint8Array(selectedCount);
+    let cursor = 0;
+    for (let y = minY; y <= maxY; y += 1) {
+      const rowStart = y * width;
+      for (let x = 0; x < width; x += 1) {
+        const index = rowStart + x;
+        if (isVisited(index)) {
+          indices[cursor] = index;
+          values[cursor] = targetValue;
+          cursor += 1;
+        }
+      }
+    }
     return { indices, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
   }
 
