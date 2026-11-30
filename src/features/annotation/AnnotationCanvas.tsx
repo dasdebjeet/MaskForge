@@ -665,23 +665,19 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const y1 = Math.min(bitmap.height, Math.ceil(Math.max(...allY)));
     const changes = new Map<number, number>();
     for (let y = y0; y < y1; y += 1) {
+      const oldIntervals = polygonRowIntervals(polygon.points, y, bitmap.width);
+      const newIntervals = polygonRowIntervals(nextPoints, y, bitmap.width);
       for (let x = x0; x < x1; x += 1) {
         const index = y * bitmap.width + x;
-        const sample = { x: x + 0.5, y: y + 0.5 };
-        const wasInside = pointInPolygon(sample, polygon.points);
-        const isInside = pointInPolygon(sample, nextPoints);
+        const wasInside = intervalContains(oldIntervals, x);
+        const isInside = intervalContains(newIntervals, x);
         if (wasInside && !isInside && labels[index] === polygon.classValue) {
           changes.set(index, labels[index]);
           labels[index] = 0;
+        } else if (isInside && labels[index] === 0) {
+          changes.set(index, labels[index]);
+          labels[index] = polygon.classValue;
         }
-      }
-    }
-    for (let y = y0; y < y1; y += 1) {
-      for (let x = x0; x < x1; x += 1) {
-        const index = y * bitmap.width + x;
-        if (labels[index] !== 0 || !pointInPolygon({ x: x + 0.5, y: y + 0.5 }, nextPoints)) continue;
-        changes.set(index, labels[index]);
-        labels[index] = polygon.classValue;
       }
     }
     const nextPolygons = polygonAnnotations.map((item) => item.id === polygonId ? nextPolygon : item);
