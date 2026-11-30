@@ -399,3 +399,12 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .studio-mask-actions { align-items: flex-start; flex-direction: column; }
   .studio-mask-format { font-size: 7px; }
 }
+
+/* Stroke history controls */
+.studio-history-actions { min-height: 38px; justify-content: space-between; padding-top: 5px; padding-bottom: 5px; border-top: 1px solid #2b3037; }
+.studio-history-actions .studio-tool-button:disabled { opacity: .35; cursor: not-allowed; }
+.studio-history-actions .studio-mask-format { text-align: right; }
+@media (max-width: 560px) {
+  .studio-history-actions { align-items: flex-start; flex-direction: column; }
+  .studio-history-actions .studio-mask-format { text-align: left; }
+}
