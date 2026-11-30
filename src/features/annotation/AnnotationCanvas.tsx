@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { ArrowLeft, Crosshair, Minus, Plus, RotateCcw } from "lucide-react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
@@ -101,45 +101,43 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     );
   }, [bitmap, fitScale, offset, viewport, zoom]);
 
-  function localPoint(event: React.PointerEvent<HTMLCanvasElement>): Point {
+  function localPoint(event: ReactPointerEvent<HTMLCanvasElement>): Point {
     const bounds = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   }
 
-  function handlePointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+  function handlePointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (event.button !== 0) return;
-    const point = localPoint(event);
+    const point = localPoint(event.clientX, event.clientY, event.currentTarget);
     dragRef.current = { pointerId: event.pointerId, start: point, offset };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function handlePointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
-    const point = localPoint(event);
+  function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
+    const point = localPoint(event.clientX, event.clientY, event.currentTarget);
     setCursor(point);
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     setOffset({ x: drag.offset.x + point.x - drag.start.x, y: drag.offset.y + point.y - drag.start.y });
   }
 
-  function handlePointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
+  function handlePointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (dragRef.current?.pointerId !== event.pointerId) return;
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
-  function handleWheel(event: React.WheelEvent<HTMLCanvasElement>) {
+  function handleWheel(event: ReactWheelEvent<HTMLCanvasElement>) {
     event.preventDefault();
-    const point = localPoint(event as unknown as React.PointerEvent<HTMLCanvasElement>);
+    const point = localPoint(event.clientX, event.clientY, event.currentTarget);
     const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
-    setZoom((current) => {
-      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current * factor));
-      const ratio = next / current;
-      setOffset((currentOffset) => ({
-        x: (point.x - viewport.width / 2) * (1 - ratio) + currentOffset.x * ratio,
-        y: (point.y - viewport.height / 2) * (1 - ratio) + currentOffset.y * ratio,
-      }));
-      return next;
-    });
+    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+    const ratio = next / zoom;
+    setOffset((currentOffset) => ({
+      x: (point.x - viewport.width / 2) * (1 - ratio) + currentOffset.x * ratio,
+      y: (point.y - viewport.height / 2) * (1 - ratio) + currentOffset.y * ratio,
+    }));
+    setZoom(next);
   }
 
   function resetView() {
