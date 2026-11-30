@@ -1,0 +1,70 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - development
+      - "feature/**"
+      - "fix/**"
+      - "refactor/**"
+      - "chore/**"
+      - "experiment/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# All branch deployments update the same gh-pages branch. Serialize them
+# so simultaneous feature pushes cannot overwrite one another.
+concurrency:
+  group: github-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and publish branch preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Select Pages path
+        id: pages
+        shell: bash
+        run: |
+          BRANCH="${GITHUB_REF_NAME}"
+          if [[ "$BRANCH" == "main" ]]; then
+            DEST="."
+            BASE="/MaskForge/"
+          elif [[ "$BRANCH" == "development" ]]; then
+            DEST="dev"
+            BASE="/MaskForge/dev/"
+          else
+            # Keep previews grouped under dev and make slash-based branch
+            # names URL/filesystem safe, e.g. feature/canvas -> feature-canvas.
+            SLUG="${BRANCH//\//-}"
+            DEST="dev/$SLUG"
+            BASE="/MaskForge/$DEST/"
+          fi
+          echo "destination=$DEST" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "Deploying $BRANCH to $BASE"
+      - name: Build
+        run: npm run build
+        env:
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base }}
+      - name: Publish to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          destination_dir: ${{ steps.pages.outputs.destination }}
+          keep_files: true
+          commit_message: "deploy: ${{ github.ref_name }} @ ${{ github.sha }}"
