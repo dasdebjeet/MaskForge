@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 import { getDatasets, getImages, getProjects, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imageIngestion";
-import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";\nimport { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
+import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
+import { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
 
 const navItems = [
   { label: "Overview", icon: Grid2X2 },
@@ -31,7 +32,8 @@ function App() {
   const [projectName, setProjectName] = useState("");
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
-  const [images, setImages] = useState<ImportedImage[]>([]);\n  const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
+  const [images, setImages] = useState<ImportedImage[]>([]);
+  const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
   const [isImporting, setIsImporting] = useState(false);
@@ -138,7 +140,9 @@ function App() {
       <main className="main-area">
         <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div><div className="topbar-actions"><div className="system-status"><span className="status-dot" /> Browser storage ready</div><button className="icon-button" aria-label="Search" onClick={() => document.getElementById("project-search")?.focus()}><Search size={17} /></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={17} /></button><div className="topbar-divider" /><button className="help-shortcut"><Command size={13} /> <span>K</span></button></div></header>
         <div className="content-wrap">
-          {activeImage ? (\n            <AnnotationCanvas image={activeImage} onClose={() => setActiveImage(null)} />\n          ) : activeNav === "Datasets" ? (
+          {activeImage ? (
+            <AnnotationCanvas image={activeImage} onClose={() => setActiveImage(null)} />
+          ) : activeNav === "Datasets" ? (
             <section className="dataset-workspace">
               <div className="date-line"><span className="date-rule" /> DATASET MANAGER <span className="date-dot">•</span> LOCAL LIBRARY</div>
               <div className="dataset-heading"><div><h1>Bring your data<br /><em>into focus.</em></h1><p className="welcome-copy">Original pixels stay untouched. MaskForge creates lightweight previews for browsing and keeps the source files locally.</p></div><button className="create-button import-cta" onClick={() => fileRef.current?.click()} disabled={isImporting}>{isImporting ? "Importing…" : <><Upload size={15} /> Import images</>}</button></div>
