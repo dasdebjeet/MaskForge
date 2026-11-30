@@ -1,7 +1,7 @@
-import type { DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord } from "../features/datasets/types";
+import type { AnnotationRecord, DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord } from "../features/datasets/types";
 
 const DATABASE_NAME = "maskforge-local";
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 let databasePromise: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -31,8 +31,11 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("imageOriginals")) {
         db.createObjectStore("imageOriginals", { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains("annotations")) {
+        db.createObjectStore("annotations", { keyPath: "id" });
+      }
 
-      // Version 1 stored the original and thumbnail together. Split them during
+      // Version 1 stored originals and thumbnails together. Split them during
       // upgrade so routine gallery reads never materialize original image blobs.
       if (event.oldVersion < 2 && event.oldVersion > 0) {
         const originals = transaction!.objectStore("imageOriginals");
@@ -96,6 +99,26 @@ export async function getOriginalImage(imageId: string): Promise<Blob | undefine
       .objectStore("imageOriginals").get(imageId);
     request.onsuccess = () => resolve((request.result as { blob: Blob } | undefined)?.blob);
     request.onerror = () => reject(request.error ?? new Error("Could not load the original image."));
+  });
+}
+
+export async function getAnnotation(imageId: string): Promise<AnnotationRecord | undefined> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("annotations", "readonly").objectStore("annotations").get(imageId);
+    request.onsuccess = () => resolve(request.result as AnnotationRecord | undefined);
+    request.onerror = () => reject(request.error ?? new Error("Could not load the annotation."));
+  });
+}
+
+export async function saveAnnotation(annotation: AnnotationRecord): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("annotations", "readwrite");
+    tx.objectStore("annotations").put(annotation);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not save the annotation."));
+    tx.onabort = () => reject(tx.error ?? new Error("Annotation save was aborted."));
   });
 }
 

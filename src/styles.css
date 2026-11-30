@@ -342,3 +342,50 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .studio-statusbar { padding: 9px; font-size: 7px; }
   .studio-next-step { line-height: 1.6; }
 }
+
+
+/* Semantic annotation tools */
+.studio-header-actions { display: flex; align-items: center; gap: 12px; }
+.studio-save { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--orange); border-radius: 4px; color: #1b1c1e; background: var(--orange); font-size: 9px; font-weight: 700; white-space: nowrap; }
+.studio-save:disabled { opacity: .45; cursor: wait; }
+.studio-tools { flex-wrap: wrap; gap: 12px; }
+.studio-tool-button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid #373c44; border-radius: 4px; color: #a9adb4; background: #22262c; font-size: 9px; text-transform: capitalize; }
+.studio-tool-button.active { border-color: #a75f45; color: #ff9a78; background: #382822; }
+.brush-size-control { display: inline-flex; align-items: center; gap: 8px; color: #858b94; font: 8px var(--mono); }
+.brush-size-control input { width: 86px; accent-color: var(--orange); }
+.brush-size-control output { min-width: 35px; color: #c8c4bc; }
+.studio-editor-body { display: flex; flex: 1; min-height: 440px; min-width: 0; }
+.studio-editor-body .studio-viewport { min-width: 0; min-height: 440px; flex: 1; }
+.class-panel { width: 220px; flex: 0 0 220px; display: flex; flex-direction: column; padding: 15px 12px; border-left: 1px solid #30343b; background: #1b1e23; }
+.class-panel-heading { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 12px; border-bottom: 1px solid #30343b; color: #777d85; font: 9px var(--mono); }
+.class-panel-heading h3 { display: flex; align-items: center; gap: 7px; margin: 6px 0 0; color: var(--bone); font: 500 15px var(--display); }
+.class-panel-heading h3 svg { color: var(--orange); }
+.class-list { display: grid; gap: 5px; padding: 11px 0; }
+.class-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 8px; border: 1px solid transparent; border-radius: 4px; color: #b9b5ad; background: transparent; text-align: left; font-size: 10px; }
+.class-item.active { border-color: #594238; background: #2b2421; color: #f0e5d8; }
+.class-swatch { width: 11px; height: 11px; flex: 0 0 auto; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff22; }
+.class-selected { margin-left: auto; color: var(--orange); font: 7px var(--mono); }
+.class-add-form { display: flex; gap: 5px; padding-top: 9px; border-top: 1px solid #30343b; }
+.class-add-form input { min-width: 0; width: 100%; padding: 8px; border: 1px solid #3a3f47; border-radius: 3px; outline: 0; color: var(--bone); background: #15181c; font-size: 9px; }
+.class-add-form input:focus { border-color: var(--orange); }
+.class-add-form button { padding: 0 9px; border: 1px solid #73503e; border-radius: 3px; color: #e9a185; background: #30241f; font-size: 9px; }
+.class-add-form button:disabled { opacity: .4; cursor: not-allowed; }
+.class-panel-hint { margin: 12px 0; color: #777d85; font-size: 9px; line-height: 1.6; }
+.class-panel-footer { display: grid; gap: 5px; margin-top: auto; padding-top: 12px; border-top: 1px solid #30343b; color: #777d85; font: 7px var(--mono); letter-spacing: .6px; }
+.class-panel-footer strong { color: #b4b0a8; font-weight: 400; }
+@media (max-width: 760px) {
+  .studio-editor-body { flex-direction: column; }
+  .studio-editor-body .studio-viewport { min-height: 360px; }
+  .class-panel { width: auto; flex: 0 0 auto; border-left: 0; border-top: 1px solid #30343b; }
+  .class-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .class-panel-footer { margin-top: 8px; }
+}
+@media (max-width: 560px) {
+  .studio-header-actions { gap: 5px; }
+  .studio-header-tag { display: none; }
+  .studio-save { padding: 7px; font-size: 0; }
+  .studio-save svg { flex: 0 0 auto; }
+  .studio-tools .studio-tool-group:first-child { flex-wrap: wrap; gap: 5px; }
+  .brush-size-control { width: 100%; }
+  .brush-size-control input { flex: 1; }
+}
