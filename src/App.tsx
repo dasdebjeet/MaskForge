@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { getDatasets, getImages, getProjects, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imageIngestion";
-import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
+import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";\nimport { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
 
 const navItems = [
   { label: "Overview", icon: Grid2X2 },
@@ -31,7 +31,7 @@ function App() {
   const [projectName, setProjectName] = useState("");
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
-  const [images, setImages] = useState<ImportedImage[]>([]);
+  const [images, setImages] = useState<ImportedImage[]>([]);\n  const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
   const [isImporting, setIsImporting] = useState(false);
@@ -138,12 +138,12 @@ function App() {
       <main className="main-area">
         <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div><div className="topbar-actions"><div className="system-status"><span className="status-dot" /> Browser storage ready</div><button className="icon-button" aria-label="Search" onClick={() => document.getElementById("project-search")?.focus()}><Search size={17} /></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={17} /></button><div className="topbar-divider" /><button className="help-shortcut"><Command size={13} /> <span>K</span></button></div></header>
         <div className="content-wrap">
-          {activeNav === "Datasets" ? (
+          {activeImage ? (\n            <AnnotationCanvas image={activeImage} onClose={() => setActiveImage(null)} />\n          ) : activeNav === "Datasets" ? (
             <section className="dataset-workspace">
               <div className="date-line"><span className="date-rule" /> DATASET MANAGER <span className="date-dot">•</span> LOCAL LIBRARY</div>
               <div className="dataset-heading"><div><h1>Bring your data<br /><em>into focus.</em></h1><p className="welcome-copy">Original pixels stay untouched. MaskForge creates lightweight previews for browsing and keeps the source files locally.</p></div><button className="create-button import-cta" onClick={() => fileRef.current?.click()} disabled={isImporting}>{isImporting ? "Importing…" : <><Upload size={15} /> Import images</>}</button></div>
               <div className="dataset-toolbar"><div><span className="section-kicker">ACTIVE PROJECT</span><select aria-label="Select project" value={selectedProjectId} onChange={(event) => setSelectedProjectId(event.target.value)}><option value="">Choose a project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></div><div className="dataset-stats"><span>{selectedImages.length} images</span><span>{formatBytes(bytesInSelectedDataset)} original data</span></div></div>
-              {selectedProject ? selectedImages.length ? <div className="image-grid">{selectedImages.map((image) => <article className="image-tile" key={image.id}><img src={image.thumbnailUrl} alt="" /><div className="image-tile-info"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} · {formatBytes(image.size)}</span></div></article>)}</div> : <div className="dataset-empty"><ImagePlus size={28} /><h2>This dataset is waiting for pixels.</h2><p>Import JPG, PNG, WebP, GIF, BMP, or AVIF images. Each image can be up to {formatBytes(MAX_IMAGE_SIZE_BYTES)}.</p><button className="create-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Choose images</button></div> : <div className="dataset-empty"><FolderKanban size={28} /><h2>Create a project first.</h2><p>Every image belongs to a project. Create one to start building your dataset.</p><button className="create-button" onClick={() => setShowCreate(true)}><Plus size={15} /> New project</button></div>}
+              {selectedProject ? selectedImages.length ? <div className="image-grid">{selectedImages.map((image) => <article className="image-tile" key={image.id} role="button" tabIndex={0} aria-label={`Open ${image.name} in annotation studio`} onClick={() => setActiveImage(image)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveImage(image); } }}><img src={image.thumbnailUrl} alt="" /><div className="image-tile-info"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} · {formatBytes(image.size)}</span></div><span className="image-tile-open">OPEN IMAGE ↗</span></article>)}</div> : <div className="dataset-empty"><ImagePlus size={28} /><h2>This dataset is waiting for pixels.</h2><p>Import JPG, PNG, WebP, GIF, BMP, or AVIF images. Each image can be up to {formatBytes(MAX_IMAGE_SIZE_BYTES)}.</p><button className="create-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Choose images</button></div> : <div className="dataset-empty"><FolderKanban size={28} /><h2>Create a project first.</h2><p>Every image belongs to a project. Create one to start building your dataset.</p><button className="create-button" onClick={() => setShowCreate(true)}><Plus size={15} /> New project</button></div>}
               {rejectedFiles.length > 0 && <div className="rejected-panel"><strong>{rejectedFiles.length} file{rejectedFiles.length === 1 ? "" : "s"} skipped</strong>{rejectedFiles.map((file) => <div key={file.name}><span>{file.name}</span><small>{file.reason}</small></div>)}</div>}
             </section>
           ) : activeNav === "Experiments" ? (
