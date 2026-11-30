@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { ArrowLeft, Brush, Eraser, Eye, EyeOff, Hand, Minus, Plus, RotateCcw, Save, Tag, Trash2 } from "lucide-react";
 import { getAnnotation, getOriginalImage, saveAnnotation } from "../../storage/database";
-import type { AnnotationClass, AnnotationRecord, ImportedImage, LegacyAnnotationRecord } from "../datasets/types";
+import type { AnnotationClass, AnnotationRecord, ImportedImage } from "../datasets/types";
 
 type AnnotationCanvasProps = { image: ImportedImage; onClose: () => void };
 type Point = { x: number; y: number };
@@ -12,43 +12,26 @@ const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
 const DEFAULT_CLASS: AnnotationClass = { id: "foreground", value: 1, name: "Foreground", color: "#ff7048" };
 
+function hueToHex(hue: number): string {
+  const saturation = 0.72;
+  const lightness = 0.66;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const section = hue / 60;
+  const secondary = chroma * (1 - Math.abs((section % 2) - 1));
+  const [red, green, blue] = section < 1 ? [chroma, secondary, 0]
+    : section < 2 ? [secondary, chroma, 0]
+      : section < 3 ? [0, chroma, secondary]
+        : section < 4 ? [0, secondary, chroma]
+          : section < 5 ? [secondary, 0, chroma] : [chroma, 0, secondary];
+  const match = lightness - chroma / 2;
+  return "#" + [red, green, blue].map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0")).join("");
+}
+
 function hexToRgb(color: string): [number, number, number] {
   const normalized = color.startsWith("#") ? color.slice(1) : color;
   const value = normalized.length === 3 ? normalized.split("").map((part) => part + part).join("") : normalized;
   const parsed = Number.parseInt(value, 16);
   return [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255];
-}
-
-function migrateLegacyMask(mask: Blob, width: number, height: number, classes: AnnotationClass[]): Uint8Array {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("This browser could not decode the saved annotation.");
-  return createImageBitmap(mask).then((bitmap) => {
-    context.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    const pixels = context.getImageData(0, 0, width, height).data;
-    const colors = classes.map((item) => ({ value: item.value, rgb: hexToRgb(item.color) }));
-    const labels = new Uint8Array(width * height);
-    for (let pixel = 0; pixel < labels.length; pixel += 1) {
-      const offset = pixel * 4;
-      if (pixels[offset + 3] < 96) continue;
-      let nearest = colors[0];
-      let nearestDistance = Number.POSITIVE_INFINITY;
-      for (const candidate of colors) {
-        const distance = (pixels[offset] - candidate.rgb[0]) ** 2
-          + (pixels[offset + 1] - candidate.rgb[1]) ** 2
-          + (pixels[offset + 2] - candidate.rgb[2]) ** 2;
-        if (distance < nearestDistance) {
-          nearest = candidate;
-          nearestDistance = distance;
-        }
-      }
-      labels[pixel] = nearest?.value ?? 0;
-    }
-    return labels;
-  }) as unknown as Uint8Array;
 }
 
 async function decodeLegacyMask(mask: Blob, width: number, height: number, classes: AnnotationClass[]) {
@@ -352,7 +335,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       id: crypto.randomUUID(),
       value: Math.max(0, ...classes.map((item) => item.value)) + 1,
       name,
-      color: `hsl(${(classes.length * 137.508) % 360} 72% 66%)`,
+      color: hueToHex((classes.length * 137.508) % 360),
     };
     setClasses((current) => [...current, nextClass]);
     setActiveClassId(nextClass.id);
