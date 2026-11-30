@@ -35,7 +35,8 @@ function App() {
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
   const [isImporting, setIsImporting] = useState(false);
-  const [storageUsage, setStorageUsage] = useState(0);\n  const [storageQuota, setStorageQuota] = useState(0);
+  const [storageUsage, setStorageUsage] = useState(0);
+  const [storageQuota, setStorageQuota] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function refreshWorkspace() {
@@ -50,7 +51,8 @@ function App() {
       width: image.width, height: image.height, createdAt: image.createdAt,
       thumbnailUrl: URL.createObjectURL(image.thumbnail),
     })));
-    setStorageUsage(estimate?.usage ?? 0);\n    setStorageQuota(estimate?.quota ?? 0);
+    setStorageUsage(estimate?.usage ?? 0);
+    setStorageQuota(estimate?.quota ?? 0);
     if (!selectedProjectId && nextProjects[0]) setSelectedProjectId(nextProjects[0].id);
   }
 
