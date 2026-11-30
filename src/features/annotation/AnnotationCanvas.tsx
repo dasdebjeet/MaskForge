@@ -272,7 +272,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         if (isCenterPixel || dx * dx + dy * dy <= radiusSquared) {
           const index = y * bitmap.width + x;
           if (labels[index] !== label) {
-            if (changes && !changes.has(index)) {
+            if (changes && strokeChangesRef.current === changes && !changes.has(index)) {
               if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
                 changes.clear();
                 strokeChangesRef.current = null;
