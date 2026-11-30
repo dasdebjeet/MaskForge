@@ -192,7 +192,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   useEffect(() => {
     if (tool !== "polygon") return;
     function handlePolygonKeys(event: KeyboardEvent) {
-      if (event.key === "Escape") setPolygonPoints([]);
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;\n      if (event.key === "Escape") setPolygonPoints([]);
       if (event.key === "Enter") {
         event.preventDefault();
         finishPolygon();
@@ -493,7 +493,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     event.currentTarget.setPointerCapture(event.pointerId);
     if (tool === "polygon") {
       const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);
-      if (sourcePoint) setPolygonPoints((points) => [...points, sourcePoint]);
+      if (sourcePoint) setPolygonPoints((points) => points.length < 4096 ? [...points, sourcePoint] : points);
       return;
     }
     if (tool === "pan") {
@@ -660,7 +660,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           <button className={tool === "brush" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); }} aria-pressed={tool === "brush"}><Brush size={14} /> Brush</button>
           <button className={tool === "eraser" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); }} aria-pressed={tool === "eraser"}><Eraser size={14} /> Eraser</button>
           <button className={tool === "polygon" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); }} aria-pressed={tool === "polygon"}><Pentagon size={14} /> Polygon</button>
-          <label className="brush-size-control"><span>SIZE</span><input type="range" min="1" max="160" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} /><output>{brushSize}px</output></label>
+          {tool !== "polygon" && <label className="brush-size-control"><span>SIZE</span><input type="range" min="1" max="160" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} /><output>{brushSize}px</output></label>}
         </div>
         <div className="studio-tool-group studio-zoom-controls">
           <button aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(MIN_ZOOM, value / 1.2))}><Minus size={14} /></button>
@@ -678,7 +678,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       </div>
       {tool === "polygon" && (
         <div className="studio-toolbar studio-polygon-actions">
-          <span className="studio-mask-format">POLYGON · {polygonPoints.length} VERTICES · ENTER TO FINISH · ESC TO CANCEL</span>
+          <span className="studio-mask-format">POLYGON · {polygonPoints.length}/4096 VERTICES · ENTER TO FINISH · ESC TO CANCEL</span>
           <div className="studio-tool-group">
             <button className="studio-tool-button" onClick={() => setPolygonPoints([])} disabled={polygonPoints.length === 0}>Cancel</button>
             <button className="studio-tool-button active" onClick={finishPolygon} disabled={polygonPoints.length < 3}>Finish polygon</button>
