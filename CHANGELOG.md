@@ -1,10 +1,8 @@
 # Changelog
 
-All notable changes to MaskForge are documented here.
+## Unreleased
 
-## [Unreleased]
-
-### Added
-- Initial React + TypeScript + Vite application foundation.
-- Foundry visual identity and responsive workspace dashboard.
-- Initial architecture and product roadmap.
+- Added browser-local project, dataset, and image persistence with IndexedDB.
+- Added multi-image import, MIME/size validation, image dimension extraction, and WebP thumbnail generation.
+- Added a persistent dataset manager with imported image previews and rejected-file feedback.
+- Replaced sample workspace metrics and project cards with records from the local database.
