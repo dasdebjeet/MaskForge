@@ -890,22 +890,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const sourcePoint = sourcePointAt(event.clientX, event.clientY, canvas);
     if (!sourcePoint) return;
     if (tool === "select") {
-      const labels = labelsRef.current;
-      const pixelX = Math.floor(sourcePoint.x);
-      const pixelY = Math.floor(sourcePoint.y);
-      const pixelIndex = labels && bitmap ? pixelY * bitmap.width + pixelX : -1;
-      const currentSelection = selectedMaskRef.current;
-      let clickedSelectedPixel = false;
-      if (currentSelection && pixelIndex >= 0) {
-        for (const index of currentSelection.indices) {
-          if (index === pixelIndex) { clickedSelectedPixel = true; break; }
-        }
-      }
-      if (clickedSelectedPixel && currentSelection) {
-        selectionDragRef.current = { pointerId: event.pointerId, mode: "move", start: sourcePoint, origin: currentSelection.bounds, snapshot: currentSelection, preview: { x: 0, y: 0 } };
-        setSelectionPreview({ x: 0, y: 0 });
-        return;
-      }
       const selectedPolygon = polygonAnnotations.find((polygon) => polygon.id === selectedPolygonId);
       const rect = imageRect();
       if (selectedPolygon && rect) {
@@ -921,6 +905,22 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           setPolygonVertexPreview({ polygonId: selectedPolygon.id, vertexIndex: nearest, point: sourcePoint });
           return;
         }
+      }
+      const labels = labelsRef.current;
+      const pixelX = Math.floor(sourcePoint.x);
+      const pixelY = Math.floor(sourcePoint.y);
+      const pixelIndex = labels && bitmap ? pixelY * bitmap.width + pixelX : -1;
+      const currentSelection = selectedMaskRef.current;
+      let clickedSelectedPixel = false;
+      if (currentSelection && pixelIndex >= 0) {
+        for (const index of currentSelection.indices) {
+          if (index === pixelIndex) { clickedSelectedPixel = true; break; }
+        }
+      }
+      if (clickedSelectedPixel && currentSelection) {
+        selectionDragRef.current = { pointerId: event.pointerId, mode: "move", start: sourcePoint, origin: currentSelection.bounds, snapshot: currentSelection, preview: { x: 0, y: 0 } };
+        setSelectionPreview({ x: 0, y: 0 });
+        return;
       }
       const activePolygon = [...polygonAnnotations].reverse().find((polygon) => pointInPolygon(sourcePoint, polygon.points));
       if (activePolygon) {
