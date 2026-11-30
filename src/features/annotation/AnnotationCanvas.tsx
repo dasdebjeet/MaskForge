@@ -476,28 +476,29 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const labels = labelsRef.current;
     if (!labels) return;
     const label = classes.find((item) => item.id === activeClassId)?.value ?? 1;
-    const minX = Math.max(0, Math.floor(Math.min(...polygonPoints.map((point) => point.x))));
-    const maxX = Math.min(bitmap.width - 1, Math.ceil(Math.max(...polygonPoints.map((point) => point.x))));
     const minY = Math.max(0, Math.floor(Math.min(...polygonPoints.map((point) => point.y))));
     const maxY = Math.min(bitmap.height - 1, Math.ceil(Math.max(...polygonPoints.map((point) => point.y))));
     let changes: Map<number, number> | null = new Map();
     for (let y = minY; y <= maxY; y += 1) {
-      for (let x = minX; x <= maxX; x += 1) {
-        const index = y * bitmap.width + x;
-        if (!pointInPolygon({ x: x + 0.5, y: y + 0.5 }, polygonPoints) || labels[index] === label) continue;
-        if (changes && !changes.has(index)) {
-          if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
-            changes.clear();
-            changes = null;
-            undoStackRef.current = [];
-            redoStackRef.current = [];
-            historyBytesRef.current = 0;
-            setHistoryRevision((value) => value + 1);
-          } else {
-            changes.set(index, labels[index]);
+      const intervals = polygonRowIntervals(polygonPoints, y, bitmap.width);
+      for (const [left, right] of intervals) {
+        for (let x = left; x <= right; x += 1) {
+          const index = y * bitmap.width + x;
+          if (labels[index] === label) continue;
+          if (changes && !changes.has(index)) {
+            if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
+              changes.clear();
+              changes = null;
+              undoStackRef.current = [];
+              redoStackRef.current = [];
+              historyBytesRef.current = 0;
+              setHistoryRevision((value) => value + 1);
+            } else {
+              changes.set(index, labels[index]);
+            }
           }
+          labels[index] = label;
         }
-        labels[index] = label;
       }
     }
     const historyAvailable = changes !== null;
