@@ -101,9 +101,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     );
   }, [bitmap, fitScale, offset, viewport, zoom]);
 
-  function localPoint(event: ReactPointerEvent<HTMLCanvasElement>): Point {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  function localPoint(clientX: number, clientY: number, canvas: HTMLCanvasElement): Point {
+    const bounds = canvas.getBoundingClientRect();
+    return { x: clientX - bounds.left, y: clientY - bounds.top };
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
