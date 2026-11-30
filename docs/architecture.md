@@ -34,7 +34,14 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 - Each image is limited to 25 MB. The importer accepts JPEG, PNG, WebP, GIF, BMP, and AVIF when the browser can decode them.
 - Browser storage usage is reported where the Storage API is available. Users should export important data before clearing browser site data.
 
-## Annotation viewport foundation\n\n- `src/features/annotation/AnnotationCanvas.tsx` owns the active image viewport and loads its original blob only after an image is opened.\n- The browser decodes only the active source image into a transient `ImageBitmap`; closing or switching images releases that bitmap.\n- The viewport uses a source-pixel coordinate transform with fit-to-viewport scaling, cursor-anchored wheel zoom, and pointer-drag panning. Original image pixels remain on a separate, read-only rendering layer.\n- Mask layers, drawing tools, undo/redo, and persisted annotation records are intentionally not part of this foundation yet.\n\n## Annotation data model (next direction)
+## Annotation viewport foundation
+
+- `src/features/annotation/AnnotationCanvas.tsx` owns the active image viewport and loads its original blob only after an image is opened.
+- The browser decodes only the active source image into a transient `ImageBitmap`; closing or switching images releases that bitmap.
+- The viewport uses a source-pixel coordinate transform with fit-to-viewport scaling, cursor-anchored wheel zoom, and pointer-drag panning. Original image pixels remain on a separate, read-only rendering layer.
+- Mask layers, drawing tools, undo/redo, and persisted annotation records are intentionally not part of this foundation yet.
+
+## Annotation data model (next direction)
 
 A project owns datasets, categories, and images. Each image owns zero or more annotation records. Semantic masks represent class membership per pixel; instance masks additionally carry stable instance identifiers. Model suggestions remain separate from accepted annotations until a human accepts or edits them.
 
