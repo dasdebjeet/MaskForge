@@ -573,13 +573,17 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     // neighbours for every pixel. This substantially reduces per-pixel work
     // for the large, solid regions common in segmentation masks.
     const visited = new Uint8Array(Math.ceil(labels.length / 8));
+    const queued = new Uint8Array(visited.length);
     const queue = new Uint32Array(Math.min(labels.length, MAX_SELECTION_PIXELS + 1));
     const runLengths = new Uint32Array(queue.length);
     const isVisited = (index: number) => (visited[index >> 3] & (1 << (index & 7))) !== 0;
     const markVisited = (index: number) => { visited[index >> 3] |= 1 << (index & 7); };
+    const isQueued = (index: number) => (queued[index >> 3] & (1 << (index & 7))) !== 0;
+    const markQueued = (index: number) => { queued[index >> 3] |= 1 << (index & 7); };
     let head = 0;
     let tail = 0;
     queue[tail++] = startIndex;
+    markQueued(startIndex);
     let selectedCount = 0;
     let minX = bitmap.width;
     let minY = bitmap.height;
@@ -619,13 +623,18 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         let x = scanLeft;
         while (x <= scanRight) {
           const index = adjacentStart + x;
-          if (labels[index] !== targetValue || isVisited(index)) {
+          if (labels[index] !== targetValue) {
             x += 1;
             continue;
           }
-          if (tail >= queue.length) return null;
-          queue[tail++] = index;
-          while (x <= scanRight && labels[adjacentStart + x] === targetValue && !isVisited(adjacentStart + x)) x += 1;
+          if (!isVisited(index) && !isQueued(index)) {
+            if (tail >= queue.length) return null;
+            queue[tail++] = index;
+            markQueued(index);
+          }
+          // Skip the entire contiguous run, including any already queued
+          // pixels, so overlapping parent spans cannot enqueue it twice.
+          while (x <= scanRight && labels[adjacentStart + x] === targetValue) x += 1;
         }
       }
     }
