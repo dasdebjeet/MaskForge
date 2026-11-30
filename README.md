@@ -17,23 +17,25 @@ MaskForge is designed as a precision-focused digital atelier rather than a gener
 
 ## Current status
 
-The repository currently contains the first frontend foundation:
+The current development milestone includes:
 
-- Responsive workspace dashboard and navigation shell.
-- Project creation interaction (session-only until persistence lands).
-- Image-file selection entry points.
-- Initial design tokens and responsive styling.
-- Architecture notes, roadmap, and GitHub Actions build workflow.
+- Persistent project and dataset metadata using IndexedDB.
+- Multi-image local import with format validation and a 25 MB per-image limit.
+- Browser-side image decoding, dimension extraction, and WebP thumbnail generation.
+- Original image blobs and thumbnails persisted separately in IndexedDB.
+- Dataset manager with image previews, file metadata, and rejected-file feedback.
+- Responsive Foundry workspace, design tokens, and GitHub Actions build workflow.
 
-The dashboard currently uses sample project/activity metrics. Dataset ingestion, IndexedDB persistence, and the annotation canvas are not implemented yet.
+The annotation canvas, mask editing, dataset export, and model-assisted semi-supervised workflows are upcoming milestones. Data remains in the current browser profile; clearing site data removes locally stored projects and images.
 
 ## Tech stack
 
 - React + TypeScript
 - Vite
-- Custom CSS design system
+- Native IndexedDB
+- Canvas image decoding and WebP thumbnails
 - Lucide icons
-- Planned: IndexedDB, Web Workers, and ONNX Runtime Web
+- Planned: Web Workers and ONNX Runtime Web
 
 ## Run locally
 

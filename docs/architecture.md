@@ -13,7 +13,7 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 - Keep the canvas responsive and move expensive image processing off the main thread.
 - Prefer portable dataset exports over proprietary project formats.
 
-## Planned frontend modules
+## Frontend modules
 
 | Module | Responsibility |
 | --- | --- |
@@ -24,16 +24,17 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 | Experiments | Compare manual labels and model suggestions |
 | Export | COCO-style and image-mask dataset output |
 
-## Planned technical boundaries
+## Storage architecture
 
 - React + TypeScript for application UI.
-- A dedicated canvas layer for image rendering and annotation interaction.
-- Web Workers for decoding, preprocessing, and non-UI computation.
-- IndexedDB for local project metadata and image/annotation persistence.
-- ONNX Runtime Web as a future inference adapter, isolated behind a model interface.
-- Versioned annotation schemas to support undo/redo, migrations, and export.
+- Native IndexedDB, wrapped by `src/storage/database.ts`, for local persistence.
+- `projects` stores project metadata; `datasets` stores dataset metadata; `images` stores original and thumbnail blobs plus dimensions and MIME metadata.
+- Image decoding and thumbnail generation are isolated in `src/features/datasets/imageIngestion.ts`.
+- Original image blobs are never modified. Thumbnails are derived WebP previews capped at 320 pixels on the longest edge.
+- Each image is limited to 25 MB. The importer accepts JPEG, PNG, WebP, GIF, BMP, and AVIF when the browser can decode them.
+- Browser storage usage is reported where the Storage API is available. Users should export important data before clearing browser site data.
 
-## Annotation data model (initial direction)
+## Annotation data model (next direction)
 
 A project owns datasets, categories, and images. Each image owns zero or more annotation records. Semantic masks represent class membership per pixel; instance masks additionally carry stable instance identifiers. Model suggestions remain separate from accepted annotations until a human accepts or edits them.
 

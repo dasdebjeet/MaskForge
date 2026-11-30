@@ -1,26 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Check,
-  ChevronDown, CircleHelp, Clock3, Command, Database, FileImage,
-  FolderKanban, Grid2X2, Layers3, Plus, Search, Settings2, Sparkles,
-  Upload, WandSparkles, X,
+  Activity, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp,
+  Command, Database, FileImage, FolderKanban, Grid2X2, ImagePlus, Layers3,
+  Plus, Search, Settings2, Upload, X,
 } from "lucide-react";
-
-type Project = {
-  name: string;
-  description: string;
-  images: string;
-  progress: number;
-  updated: string;
-  tone: "orange" | "blue" | "stone";
-  initials: string;
-};
-
-const projects: Project[] = [
-  { name: "Urban surfaces", description: "Street-level scene parsing", images: "2,480 images", progress: 68, updated: "12 min ago", tone: "orange", initials: "US" },
-  { name: "Botanical forms", description: "Leaf and plant instance masks", images: "864 images", progress: 42, updated: "Yesterday", tone: "blue", initials: "BF" },
-  { name: "Material library", description: "Texture and material segmentation", images: "1,206 images", progress: 91, updated: "2 days ago", tone: "stone", initials: "ML" },
-];
+import { getDatasets, getImages, getProjects, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
+import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imageIngestion";
+import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
 
 const navItems = [
   { label: "Overview", icon: Grid2X2 },
@@ -30,14 +16,11 @@ const navItems = [
 ];
 
 function BrandMark() {
-  return (
-    <div className="brand-lockup">
-      <div className="brand-mark" aria-hidden="true">
-        <span /><span /><span /><span />
-      </div>
-      <span className="brand-name">mask<span>forge</span></span>
-    </div>
-  );
+  return <div className="brand-lockup"><div className="brand-mark" aria-hidden="true"><span /><span /><span /><span /></div><span className="brand-name">mask<span>forge</span></span></div>;
+}
+function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function App() {
@@ -46,33 +29,93 @@ function App() {
   const [notice, setNotice] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [projectName, setProjectName] = useState("");
-  const [localProjects, setLocalProjects] = useState(projects);
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
+  const [images, setImages] = useState<ImportedImage[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
+  const [isImporting, setIsImporting] = useState(false);
+  const [storageUsage, setStorageUsage] = useState(0);
+  const [storageQuota, setStorageQuota] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const filteredProjects = localProjects.filter((project) =>
-    project.name.toLowerCase().includes(query.toLowerCase()),
-  );
-
-  function handleFiles(files: FileList | null) {
-    if (!files?.length) return;
-    const valid = Array.from(files).filter((file) => file.type.startsWith("image/"));
-    if (!valid.length) {
-      setNotice("Choose image files to add to a dataset.");
-      return;
-    }
-    setNotice(`${valid.length} image${valid.length === 1 ? "" : "s"} selected — dataset ingestion is coming next.`);
+  async function refreshWorkspace() {
+    const [nextProjects, nextDatasets, nextImages, estimate] = await Promise.all([
+      getProjects(), getDatasets(), getImages(), getStorageEstimate(),
+    ]);
+    setProjects(nextProjects.sort((a, b) => b.updatedAt - a.updatedAt));
+    setDatasets(nextDatasets.sort((a, b) => b.createdAt - a.createdAt));
+    setImages(nextImages.map((image) => ({
+      id: image.id, projectId: image.projectId, datasetId: image.datasetId,
+      name: image.name, mimeType: image.mimeType, size: image.size,
+      width: image.width, height: image.height, createdAt: image.createdAt,
+      thumbnailUrl: URL.createObjectURL(image.thumbnail),
+    })));
+    setStorageUsage(estimate?.usage ?? 0);
+    setStorageQuota(estimate?.quota ?? 0);
+    if (!selectedProjectId && nextProjects[0]) setSelectedProjectId(nextProjects[0].id);
   }
 
-  function createProject() {
+  useEffect(() => {
+    void refreshWorkspace().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not load local workspace data."));
+    // Initial database hydration only; mutations call refreshWorkspace explicitly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => () => images.forEach((image) => URL.revokeObjectURL(image.thumbnailUrl)), [images]);
+
+  const filteredProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(query.toLowerCase())), [projects, query]);
+  const selectedProject = projects.find((project) => project.id === selectedProjectId);
+  const selectedImages = images.filter((image) => image.projectId === selectedProjectId);
+  const bytesInSelectedDataset = selectedImages.reduce((total, image) => total + image.size, 0);
+
+  async function createProject() {
     const name = projectName.trim();
     if (!name) return;
-    setLocalProjects((current) => [
-      { name, description: "New segmentation workspace", images: "0 images", progress: 0, updated: "Just now", tone: "orange", initials: name.slice(0, 2).toUpperCase() },
-      ...current,
-    ]);
-    setProjectName("");
-    setShowCreate(false);
-    setNotice(`Workspace “${name}” created in this session.`);
+    const now = Date.now();
+    const project: ProjectRecord = { id: crypto.randomUUID(), name, description: "Segmentation workspace", createdAt: now, updatedAt: now };
+    try {
+      await saveProject(project);
+      setProjectName("");
+      setShowCreate(false);
+      setSelectedProjectId(project.id);
+      await refreshWorkspace();
+      setNotice(`Workspace “${name}” saved on this device.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not create the project.");
+    }
+  }
+
+  async function handleFiles(fileList: FileList | null) {
+    if (!fileList?.length) return;
+    setIsImporting(true);
+    setRejectedFiles([]);
+    try {
+      let project = selectedProject;
+      if (!project) {
+        const now = Date.now();
+        project = { id: crypto.randomUUID(), name: "My first project", description: "Segmentation workspace", createdAt: now, updatedAt: now };
+        await saveProject(project);
+        setSelectedProjectId(project.id);
+      }
+      let dataset = datasets.find((item) => item.projectId === project?.id);
+      if (!dataset) {
+        dataset = { id: crypto.randomUUID(), projectId: project.id, name: "Source images", imageCount: 0, createdAt: Date.now() };
+        await saveDataset(dataset);
+      }
+      const result = await importImageFiles(project.id, dataset.id, Array.from(fileList));
+      await saveDataset({ ...dataset, imageCount: dataset.imageCount + result.imported.length });
+      setRejectedFiles(result.rejected);
+      await refreshWorkspace();
+      setActiveNav("Datasets");
+      setNotice(result.imported.length
+        ? `Imported ${result.imported.length} image${result.imported.length === 1 ? "" : "s"} into “${dataset.name}”.`
+        : "No images were imported. Review the rejected files below.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Image import failed.");
+    } finally {
+      setIsImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
   }
 
   return (
@@ -80,160 +123,53 @@ function App() {
       <aside className="sidebar">
         <div className="sidebar-top">
           <BrandMark />
-          <div className="workspace-switcher">
-            <div className="workspace-avatar">D</div>
-            <div className="workspace-copy"><strong>Debjeet's studio</strong><span>Personal workspace</span></div>
-            <ChevronDown size={15} />
-          </div>
+          <div className="workspace-switcher"><div className="workspace-avatar">D</div><div className="workspace-copy"><strong>Debjeet's studio</strong><span>Personal workspace</span></div><ChevronDown size={15} /></div>
         </div>
-
-        <div className="nav-section">
-          <p className="eyebrow nav-label">WORKSPACE</p>
-          <nav aria-label="Main navigation">
-            {navItems.map(({ label, icon: Icon }) => (
-              <button key={label} className={`nav-link ${activeNav === label ? "active" : ""}`} onClick={() => setActiveNav(label)}>
-                <Icon size={17} strokeWidth={1.8} /><span>{label}</span>
-                {label === "Projects" && <span className="nav-count">{localProjects.length}</span>}
-              </button>
-            ))}
-          </nav>
-        </div>
-
+        <div className="nav-section"><p className="eyebrow nav-label">WORKSPACE</p><nav aria-label="Main navigation">
+          {navItems.map(({ label, icon: Icon }) => <button key={label} className={`nav-link ${activeNav === label ? "active" : ""}`} onClick={() => setActiveNav(label)}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === "Projects" && <span className="nav-count">{projects.length}</span>}</button>)}
+        </nav></div>
         <div className="sidebar-bottom">
-          <div className="storage-card">
-            <div className="storage-heading"><span>LOCAL STORAGE</span><span>0.0 / 5 GB</span></div>
-            <div className="storage-track"><span /></div>
-            <p>Files stay on this device in the MVP.</p>
-          </div>
-          <button className="nav-link"><Settings2 size={17} /><span>Settings</span></button>
-          <button className="nav-link"><CircleHelp size={17} /><span>Help & feedback</span></button>
-          <div className="profile-row">
-            <div className="profile-avatar">DD</div>
-            <div className="workspace-copy"><strong>Debjeet Das</strong><span>Free workspace</span></div>
-            <button className="icon-button small" aria-label="Profile options"><ChevronDown size={15} /></button>
-          </div>
+          <div className="storage-card"><div className="storage-heading"><span>BROWSER STORAGE</span><span>{storageQuota ? formatBytes(storageUsage) : "Unavailable"}</span></div><div className="storage-track"><span style={{ width: storageQuota ? `${Math.min(100, (storageUsage / storageQuota) * 100)}%` : "0%" }} /></div><p>Origin-wide estimate; may include other site data.</p></div>
+          <button className="nav-link"><Settings2 size={17} /><span>Settings</span></button><button className="nav-link"><CircleHelp size={17} /><span>Help & feedback</span></button>
+          <div className="profile-row"><div className="profile-avatar">DD</div><div className="workspace-copy"><strong>Debjeet Das</strong><span>Local workspace</span></div><button className="icon-button small" aria-label="Profile options"><ChevronDown size={15} /></button></div>
         </div>
       </aside>
 
       <main className="main-area">
-        <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div>
-          <div className="topbar-actions">
-            <div className="system-status"><span className="status-dot" /> All systems operational</div>
-            <button className="icon-button" aria-label="Search" onClick={() => document.getElementById("project-search")?.focus()}><Search size={17} /></button>
-            <button className="icon-button notification-button" aria-label="Notifications"><Bell size={17} /><i /></button>
-            <div className="topbar-divider" />
-            <button className="help-shortcut"><Command size={13} /> <span>K</span></button>
-          </div>
-        </header>
-
+        <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div><div className="topbar-actions"><div className="system-status"><span className="status-dot" /> Browser storage ready</div><button className="icon-button" aria-label="Search" onClick={() => document.getElementById("project-search")?.focus()}><Search size={17} /></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={17} /></button><div className="topbar-divider" /><button className="help-shortcut"><Command size={13} /> <span>K</span></button></div></header>
         <div className="content-wrap">
-          <section className="welcome-row">
-            <div>
-              <div className="date-line"><span className="date-rule" /> THE ANNOTATION FOUNDRY <span className="date-dot">•</span> WORKSPACE 01</div>
-              <h1>Make every<br /><em>pixel count.</em></h1>
-              <p className="welcome-copy">Your visual data, shaped with intention. Pick up where you left off or start something new.</p>
-            </div>
-            <div className="welcome-stamp">
-              <div className="stamp-ring"><Layers3 size={25} strokeWidth={1.3} /></div>
-              <span>HUMAN IN THE LOOP</span>
-              <strong>01 <i>/</i> 04</strong>
-            </div>
-          </section>
-
-          <section className="quick-actions" aria-label="Quick actions">
-            <button className="quick-card primary-quick" onClick={() => setShowCreate(true)}>
-              <span className="quick-icon"><Plus size={19} /></span>
-              <span className="quick-text"><strong>New project</strong><small>Start a segmentation workspace</small></span>
-              <ArrowUpRight size={17} className="quick-arrow" />
-            </button>
-            <button className="quick-card" onClick={() => fileRef.current?.click()}>
-              <span className="quick-icon upload-icon"><Upload size={18} /></span>
-              <span className="quick-text"><strong>Import images</strong><small>Bring your source images in</small></span>
-              <ArrowUpRight size={17} className="quick-arrow" />
-            </button>
-            <button className="quick-card" onClick={() => setActiveNav("Experiments")}>
-              <span className="quick-icon experiment-icon"><WandSparkles size={18} /></span>
-              <span className="quick-text"><strong>Explore workflows</strong><small>Human + model collaboration</small></span>
-              <ArrowUpRight size={17} className="quick-arrow" />
-            </button>
-            <input ref={fileRef} className="visually-hidden" type="file" accept="image/*" multiple onChange={(event) => handleFiles(event.target.files)} />
-          </section>
-
+          {activeNav === "Datasets" ? (
+            <section className="dataset-workspace">
+              <div className="date-line"><span className="date-rule" /> DATASET MANAGER <span className="date-dot">•</span> LOCAL LIBRARY</div>
+              <div className="dataset-heading"><div><h1>Bring your data<br /><em>into focus.</em></h1><p className="welcome-copy">Original pixels stay untouched. MaskForge creates lightweight previews for browsing and keeps the source files locally.</p></div><button className="create-button import-cta" onClick={() => fileRef.current?.click()} disabled={isImporting}>{isImporting ? "Importing…" : <><Upload size={15} /> Import images</>}</button></div>
+              <div className="dataset-toolbar"><div><span className="section-kicker">ACTIVE PROJECT</span><select aria-label="Select project" value={selectedProjectId} onChange={(event) => setSelectedProjectId(event.target.value)}><option value="">Choose a project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></div><div className="dataset-stats"><span>{selectedImages.length} images</span><span>{formatBytes(bytesInSelectedDataset)} original data</span></div></div>
+              {selectedProject ? selectedImages.length ? <div className="image-grid">{selectedImages.map((image) => <article className="image-tile" key={image.id}><img src={image.thumbnailUrl} alt="" /><div className="image-tile-info"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} · {formatBytes(image.size)}</span></div></article>)}</div> : <div className="dataset-empty"><ImagePlus size={28} /><h2>This dataset is waiting for pixels.</h2><p>Import JPG, PNG, WebP, GIF, BMP, or AVIF images. Each image can be up to {formatBytes(MAX_IMAGE_SIZE_BYTES)}.</p><button className="create-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Choose images</button></div> : <div className="dataset-empty"><FolderKanban size={28} /><h2>Create a project first.</h2><p>Every image belongs to a project. Create one to start building your dataset.</p><button className="create-button" onClick={() => setShowCreate(true)}><Plus size={15} /> New project</button></div>}
+              {rejectedFiles.length > 0 && <div className="rejected-panel"><strong>{rejectedFiles.length} file{rejectedFiles.length === 1 ? "" : "s"} skipped</strong>{rejectedFiles.map((file) => <div key={file.name}><span>{file.name}</span><small>{file.reason}</small></div>)}</div>}
+            </section>
+          ) : activeNav === "Experiments" ? (
+            <section className="placeholder-page"><div className="date-line"><span className="date-rule" /> EXPERIMENT WORKBENCH</div><h1>Learning starts<br /><em>with good labels.</em></h1><p className="welcome-copy">Semi-supervised experiments will build on the datasets you import here. Model suggestions will remain separate from human-approved annotations.</p><div className="placeholder-note"><Layers3 size={20} /> Coming after the annotation canvas.</div></section>
+          ) : (
+            <>
+              <section className="welcome-row"><div><div className="date-line"><span className="date-rule" /> THE ANNOTATION FOUNDRY <span className="date-dot">•</span> WORKSPACE 01</div><h1>Make every<br /><em>pixel count.</em></h1><p className="welcome-copy">Your visual data, shaped with intention. Create a project, then bring your images into focus.</p></div><div className="welcome-stamp"><div className="stamp-ring"><Layers3 size={25} strokeWidth={1.3} /></div><span>HUMAN IN THE LOOP</span><strong>01 <i>/</i> 04</strong></div></section>
+              <section className="quick-actions"><button className="quick-card primary-quick" onClick={() => setShowCreate(true)}><span className="quick-icon"><Plus size={19} /></span><span className="quick-text"><strong>New project</strong><small>Start a segmentation workspace</small></span><ArrowUpRight size={17} className="quick-arrow" /></button><button className="quick-card" onClick={() => fileRef.current?.click()}><span className="quick-icon upload-icon"><Upload size={18} /></span><span className="quick-text"><strong>Import images</strong><small>Bring your source images in</small></span><ArrowUpRight size={17} className="quick-arrow" /></button><button className="quick-card" onClick={() => setActiveNav("Experiments")}><span className="quick-icon experiment-icon"><Activity size={18} /></span><span className="quick-text"><strong>Explore workflows</strong><small>Human + model collaboration</small></span><ArrowUpRight size={17} className="quick-arrow" /></button></section>
+              <section className="metrics-grid"><div className="metric-card"><div className="metric-top"><span>PROJECTS</span><FolderKanban size={16} /></div><div className="metric-value">{projects.length.toString().padStart(2, "0")}</div><div className="metric-foot">Saved in this browser</div></div><div className="metric-card"><div className="metric-top"><span>IMAGES IN LIBRARY</span><FileImage size={16} /></div><div className="metric-value">{images.length.toString().padStart(2, "0")}</div><div className="metric-foot">Original files stored locally</div></div><div className="metric-card"><div className="metric-top"><span>DATASETS</span><Database size={16} /></div><div className="metric-value">{datasets.length.toString().padStart(2, "0")}</div><div className="metric-foot">Across all projects</div></div><div className="metric-card"><div className="metric-top"><span>ANNOTATIONS</span><Layers3 size={16} /></div><div className="metric-value">—</div><div className="metric-foot">Canvas milestone upcoming</div></div></section>
+              <section className="projects-section"><div className="section-heading"><div><div className="section-kicker">YOUR WORKBENCH <span>—</span> 01</div><h2>Recent projects <span className="heading-count">{projects.length.toString().padStart(2, "0")}</span></h2></div><div className="project-controls"><label className="search-field"><Search size={15} /><input id="project-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a project..." /></label><button className="text-button" onClick={() => setActiveNav("Projects")}>View all <ArrowRight size={15} /></button></div></div><div className="project-grid">
+                {filteredProjects.map((project, index) => {
+                  const count = images.filter((image) => image.projectId === project.id).length;
+                  return <article className="project-card" key={project.id}><div className={`project-art art-${index % 2 ? "blue" : "orange"}`}><div className="art-grid" /><span className="art-index">0{index + 1} / PROJECT</span><div className="art-geometry"><span /><span /><span /></div><span className="art-initials">{project.name.slice(0, 2).toUpperCase()}</span><button className="project-open" aria-label={`Open ${project.name}`} onClick={() => { setSelectedProjectId(project.id); setActiveNav("Datasets"); }}><ArrowUpRight size={17} /></button></div><div className="project-info"><div className="project-title-row"><h3>{project.name}</h3><span className="project-menu">•••</span></div><p>{project.description}</p><div className="project-meta"><span><FileImage size={13} /> {count} images</span><span>Updated {new Date(project.updatedAt).toLocaleDateString()}</span></div></div></article>;
+                })}
+                {filteredProjects.length === 0 && <div className="empty-search">{projects.length ? `No projects match “${query}”. Try another search.` : "Your workbench is clear. Create your first project to begin."}</div>}
+              </div></section>
+              <section className="bottom-grid"><div className="activity-panel"><div className="panel-heading"><div><div className="section-kicker">LOCAL-FIRST WORKFLOW</div><h2>Your data stays yours</h2></div><Database size={17} /></div><div className="activity-list"><div className="activity-item"><div className="activity-icon orange"><FileImage size={15} /></div><div><strong>Original image files</strong><p>Stored as blobs in IndexedDB</p></div></div><div className="activity-item"><div className="activity-icon blue"><ImagePlus size={15} /></div><div><strong>Generated thumbnails</strong><p>WebP previews for fast browsing</p></div></div><div className="activity-item"><div className="activity-icon stone"><Check size={15} /></div><div><strong>Persistent workspace</strong><p>Projects and datasets survive browser refreshes</p></div></div></div></div><div className="next-panel"><div className="next-top"><span className="section-kicker">UP NEXT</span><span className="next-number">03</span></div><div className="next-graphic"><div className="crosshair crosshair-a" /><div className="crosshair crosshair-b" /><div className="scan-line" /><div className="scan-square" /></div><h3>Every mask<br />starts somewhere.</h3><p>Next, we'll build the canvas tools for semantic and instance segmentation.</p><button className="next-link" onClick={() => setActiveNav("Datasets")}>Open dataset manager <ArrowRight size={15} /></button></div></section>
+            </>
+          )}
           {notice && <div className="notice" role="status"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
-
-          <section className="metrics-grid" aria-label="Workspace summary">
-            <div className="metric-card"><div className="metric-top"><span>ACTIVE PROJECTS</span><FolderKanban size={16} /></div><div className="metric-value">{localProjects.length.toString().padStart(2, "0")}<span className="metric-change neutral"><ArrowUpRight size={13} /> +1 this week</span></div><div className="metric-foot">Across your workspace</div></div>
-            <div className="metric-card"><div className="metric-top"><span>IMAGES IN LIBRARY</span><FileImage size={16} /></div><div className="metric-value">04,550<span className="metric-change positive"><ArrowUpRight size={13} /> 12.8%</span></div><div className="metric-foot">Ready for annotation</div></div>
-            <div className="metric-card"><div className="metric-top"><span>ANNOTATIONS</span><Layers3 size={16} /></div><div className="metric-value">02,184<span className="metric-change positive"><ArrowUpRight size={13} /> 8.4%</span></div><div className="metric-foot">Masks created to date</div></div>
-            <div className="metric-card"><div className="metric-top"><span>REVIEW QUEUE</span><Clock3 size={16} /></div><div className="metric-value">128<span className="metric-change attention"><ArrowDownRight size={13} /> 6.2%</span></div><div className="metric-foot">Images awaiting review</div></div>
-          </section>
-
-          <section className="projects-section">
-            <div className="section-heading">
-              <div><div className="section-kicker">YOUR WORKBENCH <span>—</span> 01</div><h2>Recent projects <span className="heading-count">{localProjects.length.toString().padStart(2, "0")}</span></h2></div>
-              <div className="project-controls">
-                <label className="search-field"><Search size={15} /><input id="project-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a project..." /></label>
-                <button className="text-button" onClick={() => setActiveNav("Projects")}>View all <ArrowRight size={15} /></button>
-              </div>
-            </div>
-            <div className="project-grid">
-              {filteredProjects.map((project, index) => (
-                <article className="project-card" key={project.name}>
-                  <div className={`project-art art-${project.tone}`}>
-                    <div className="art-grid" />
-                    <span className="art-index">0{index + 1} / PROJECT</span>
-                    <div className="art-geometry"><span /><span /><span /></div>
-                    <span className="art-initials">{project.initials}</span>
-                    <button className="project-open" aria-label={`Open ${project.name}`} onClick={() => setNotice(`“${project.name}” annotation workspace is planned for the next milestone.`)}><ArrowUpRight size={17} /></button>
-                  </div>
-                  <div className="project-info">
-                    <div className="project-title-row"><h3>{project.name}</h3><span className="project-menu">•••</span></div>
-                    <p>{project.description}</p>
-                    <div className="project-meta"><span><FileImage size={13} /> {project.images}</span><span>Updated {project.updated}</span></div>
-                    <div className="progress-row"><div className="progress-track"><span style={{ width: `${project.progress}%` }} /></div><strong>{project.progress}%</strong></div>
-                  </div>
-                </article>
-              ))}
-              {filteredProjects.length === 0 && <div className="empty-search">No projects match “{query}”. Try another search.</div>}
-            </div>
-          </section>
-
-          <section className="bottom-grid">
-            <div className="activity-panel">
-              <div className="panel-heading"><div><div className="section-kicker">LATEST MOVEMENT</div><h2>Activity log</h2></div><button className="icon-button small"><ArrowUpRight size={16} /></button></div>
-              <div className="activity-list">
-                <div className="activity-item"><div className="activity-icon orange"><Layers3 size={15} /></div><div><strong>Mask review completed</strong><p>Urban surfaces <span>·</span> 24 masks approved</p></div><time>12m</time></div>
-                <div className="activity-item"><div className="activity-icon blue"><Database size={15} /></div><div><strong>Dataset imported</strong><p>Botanical forms <span>·</span> 186 images added</p></div><time>1d</time></div>
-                <div className="activity-item"><div className="activity-icon stone"><Sparkles size={15} /></div><div><strong>Suggestion batch generated</strong><p>Material library <span>·</span> 92 candidates</p></div><time>2d</time></div>
-              </div>
-            </div>
-            <div className="next-panel">
-              <div className="next-top"><span className="section-kicker">UP NEXT</span><span className="next-number">02</span></div>
-              <div className="next-graphic"><div className="crosshair crosshair-a" /><div className="crosshair crosshair-b" /><div className="scan-line" /><div className="scan-square" /></div>
-              <h3>Bring your data<br />into focus.</h3>
-              <p>Start with a folder of images. We'll help you turn it into a structured segmentation dataset.</p>
-              <button className="next-link" onClick={() => fileRef.current?.click()}>Import a dataset <ArrowRight size={15} /></button>
-            </div>
-          </section>
-
+          <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleFiles(event.target.files)} />
           <footer className="footer"><span>MASKFORGE <i>©</i> 2026</span><span>BUILT FOR PIXEL-PERFECT WORK <span className="footer-star">✳</span></span><span>LOCAL-FIRST BY DESIGN</span></footer>
         </div>
       </main>
-
-      {showCreate && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}>
-        <div className="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title">
-          <div className="modal-top"><span className="section-kicker">NEW WORKSPACE / 01</span><button className="icon-button" onClick={() => setShowCreate(false)} aria-label="Close"><X size={17} /></button></div>
-          <div className="modal-symbol"><Plus size={22} /></div>
-          <h2 id="create-title">Start with a<br /><em>blank canvas.</em></h2>
-          <p>Give this project a name. You can configure classes and annotation settings next.</p>
-          <label className="field-label" htmlFor="project-name">PROJECT NAME</label>
-          <input id="project-name" autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") createProject(); }} placeholder="e.g. Aerial imagery v1" />
-          <div className="modal-actions"><button className="cancel-button" onClick={() => setShowCreate(false)}>Cancel</button><button className="create-button" onClick={createProject} disabled={!projectName.trim()}>Create project <ArrowRight size={15} /></button></div>
-        </div>
-      </div>}
+      {showCreate && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}><div className="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title"><div className="modal-top"><span className="section-kicker">NEW WORKSPACE / 01</span><button className="icon-button" onClick={() => setShowCreate(false)} aria-label="Close"><X size={17} /></button></div><div className="modal-symbol"><Plus size={22} /></div><h2 id="create-title">Start with a<br /><em>blank canvas.</em></h2><p>Give this project a name. You can configure classes and annotation settings next.</p><label className="field-label" htmlFor="project-name">PROJECT NAME</label><input id="project-name" autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void createProject(); }} placeholder="e.g. Aerial imagery v1" /><div className="modal-actions"><button className="cancel-button" onClick={() => setShowCreate(false)}>Cancel</button><button className="create-button" onClick={() => void createProject()} disabled={!projectName.trim()}>Create project <ArrowRight size={15} /></button></div></div></div>}
     </div>
   );
 }
-
 export default App;
