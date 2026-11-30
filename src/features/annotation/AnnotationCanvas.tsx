@@ -96,6 +96,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const activePointersRef = useRef(new Map<number, { point: Point; pointerType: string }>());
   const pinchRef = useRef<PinchState | null>(null);
   const selectionDragRef = useRef<SelectionDrag | null>(null);
+  const selectedMaskRef = useRef<SelectionSnapshot | null>(null);
   const strokeChangesRef = useRef<Map<number, number> | null>(null);
   const undoStackRef = useRef<HistoryEntry[]>([]);
   const redoStackRef = useRef<HistoryEntry[]>([]);
@@ -110,6 +111,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [polygonPoints, setPolygonPoints] = useState<Point[]>([]);
   const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
   const [selectionPreview, setSelectionPreview] = useState<Point | null>(null);
+  const [selectionCount, setSelectionCount] = useState(0);
   const [tool, setTool] = useState<Tool>("brush");
   const [brushSize, setBrushSize] = useState(24);
   const [classes, setClasses] = useState<AnnotationClass[]>([DEFAULT_CLASS]);
@@ -136,6 +138,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setPolygonPoints([]);
     setSelectionRect(null);
     setSelectionPreview(null);
+    setSelectionCount(0);
+    selectedMaskRef.current = null;
     activePointersRef.current.clear();
     pinchRef.current = null;
     selectionDragRef.current = null;
@@ -451,6 +455,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     redrawMaskOverlay();
     setSelectionRect(null);
     setSelectionPreview(null);
+    selectedMaskRef.current = null;
+    setSelectionCount(0);
     setSaveMessage("UNSAVED CHANGES");
   }
 
@@ -521,16 +527,19 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   function createSelectionSnapshot(rectangle: SelectionRect): SelectionSnapshot | null {
     const labels = labelsRef.current;
     if (!labels || !bitmap) return null;
-    const x0 = Math.max(0, Math.floor(rectangle.x));
-    const y0 = Math.max(0, Math.floor(rectangle.y));
-    const x1 = Math.min(bitmap.width, Math.ceil(rectangle.x + rectangle.width));
-    const y1 = Math.min(bitmap.height, Math.ceil(rectangle.y + rectangle.height));
+    const x0 = Math.max(0, Math.floor(Math.min(rectangle.x, rectangle.x + rectangle.width)));
+    const y0 = Math.max(0, Math.floor(Math.min(rectangle.y, rectangle.y + rectangle.height)));
+    const x1 = Math.min(bitmap.width, Math.ceil(Math.max(rectangle.x, rectangle.x + rectangle.width)));
+    const y1 = Math.min(bitmap.height, Math.ceil(Math.max(rectangle.y, rectangle.y + rectangle.height)));
     let count = 0;
-    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (labels[y * bitmap.width + x] !== 0) count += 1;
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) if (labels[y * bitmap.width + x] !== 0) count += 1;
+    }
     if (!count || count > MAX_SELECTION_PIXELS) return null;
     const indices = new Uint32Array(count);
     const values = new Uint8Array(count);
     let cursor = 0;
+    let minX = bitmap.width, minY = bitmap.height, maxX = -1, maxY = -1;
     for (let y = y0; y < y1; y += 1) {
       for (let x = x0; x < x1; x += 1) {
         const index = y * bitmap.width + x;
@@ -539,9 +548,53 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         indices[cursor] = index;
         values[cursor] = value;
         cursor += 1;
+        minX = Math.min(minX, x); minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
       }
     }
-    return { indices, values, bounds: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } };
+    return { indices, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
+  }
+
+  function createConnectedSelection(point: Point): SelectionSnapshot | null {
+    const labels = labelsRef.current;
+    if (!labels || !bitmap) return null;
+    const startX = Math.floor(point.x);
+    const startY = Math.floor(point.y);
+    if (startX < 0 || startY < 0 || startX >= bitmap.width || startY >= bitmap.height) return null;
+    const startIndex = startY * bitmap.width + startX;
+    const targetValue = labels[startIndex];
+    if (targetValue === 0) return null;
+    const visited = new Uint8Array(Math.ceil(labels.length / 8));
+    const queue = new Uint32Array(Math.min(labels.length, MAX_SELECTION_PIXELS + 1));
+    const markVisited = (index: number) => { visited[index >> 3] |= 1 << (index & 7); };
+    const isVisited = (index: number) => (visited[index >> 3] & (1 << (index & 7))) !== 0;
+    let head = 0, tail = 0;
+    queue[tail++] = startIndex;
+    markVisited(startIndex);
+    let minX = startX, maxX = startX, minY = startY, maxY = startY;
+    while (head < tail) {
+      const index = queue[head++];
+      const x = index % bitmap.width;
+      const y = Math.floor(index / bitmap.width);
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (!dx && !dy) continue;
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= bitmap.width || ny >= bitmap.height) continue;
+          const nextIndex = ny * bitmap.width + nx;
+          if (isVisited(nextIndex) || labels[nextIndex] !== targetValue) continue;
+          if (tail >= queue.length) return null;
+          markVisited(nextIndex);
+          queue[tail++] = nextIndex;
+        }
+      }
+    }
+    const indices = queue.slice(0, tail);
+    const values = new Uint8Array(tail);
+    values.fill(targetValue);
+    return { indices, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
   }
 
   function applySelectionMove(snapshot: SelectionSnapshot, delta: Point) {
@@ -574,12 +627,22 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     commitHistory(changes);
     redrawMaskOverlay();
-    setSelectionRect({
+    const movedIndices: number[] = [];
+    const movedValues: number[] = [];
+    for (let cursor = 0; cursor < destinationIndices.length; cursor += 1) {
+      if (destinationIndices[cursor] === 0xffffffff) continue;
+      movedIndices.push(destinationIndices[cursor]);
+      movedValues.push(snapshot.values[cursor]);
+    }
+    const nextBounds = {
       x: Math.max(0, Math.min(bitmap.width, snapshot.bounds.x + dx)),
       y: Math.max(0, Math.min(bitmap.height, snapshot.bounds.y + dy)),
       width: Math.min(snapshot.bounds.width, bitmap.width - Math.max(0, Math.min(bitmap.width, snapshot.bounds.x + dx))),
       height: Math.min(snapshot.bounds.height, bitmap.height - Math.max(0, Math.min(bitmap.height, snapshot.bounds.y + dy))),
-    });
+    };
+    selectedMaskRef.current = { indices: Uint32Array.from(movedIndices), values: Uint8Array.from(movedValues), bounds: nextBounds };
+    setSelectionRect(nextBounds);
+    setSelectionCount(movedIndices.length);
     setSelectionPreview(null);
     setSaveMessage("UNSAVED CHANGES");
   }
@@ -630,28 +693,47 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const sourcePoint = sourcePointAt(event.clientX, event.clientY, canvas);
     if (!sourcePoint) return;
     if (tool === "select") {
-      const selected = selectionRect
-        && sourcePoint.x >= selectionRect.x && sourcePoint.x <= selectionRect.x + selectionRect.width
-        && sourcePoint.y >= selectionRect.y && sourcePoint.y <= selectionRect.y + selectionRect.height;
-      if (selected) {
-        const snapshot = createSelectionSnapshot(selectionRect);
+      const labels = labelsRef.current;
+      const pixelX = Math.floor(sourcePoint.x);
+      const pixelY = Math.floor(sourcePoint.y);
+      const pixelIndex = labels && bitmap ? pixelY * bitmap.width + pixelX : -1;
+      const currentSelection = selectedMaskRef.current;
+      let clickedSelectedPixel = false;
+      if (currentSelection && pixelIndex >= 0) {
+        for (const index of currentSelection.indices) {
+          if (index === pixelIndex) { clickedSelectedPixel = true; break; }
+        }
+      }
+      if (clickedSelectedPixel && currentSelection) {
+        selectionDragRef.current = { pointerId: event.pointerId, mode: "move", start: sourcePoint, origin: currentSelection.bounds, snapshot: currentSelection, preview: { x: 0, y: 0 } };
+        setSelectionPreview({ x: 0, y: 0 });
+        return;
+      }
+      if (labels && pixelIndex >= 0 && labels[pixelIndex] !== 0) {
+        const snapshot = createConnectedSelection(sourcePoint);
         if (!snapshot) {
-          setSaveMessage("SELECTION EMPTY OR TOO LARGE · NARROW THE SELECTION");
+          setSaveMessage("OBJECT TOO LARGE TO SELECT · USE MARQUEE SELECTION");
           return;
         }
-        selectionDragRef.current = { pointerId: event.pointerId, mode: "move", start: sourcePoint, origin: selectionRect, snapshot };
-        selectionDragRef.current.preview = { x: 0, y: 0 };
-        setSelectionPreview({ x: 0, y: 0 });
-      } else {
-        selectionDragRef.current = { pointerId: event.pointerId, mode: "marquee", start: sourcePoint, origin: { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 } };
-        selectionDragRef.current.currentRect = { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 };
-        setSelectionRect({ x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 });
+        selectedMaskRef.current = snapshot;
+        setSelectionRect(snapshot.bounds);
+        setSelectionCount(snapshot.indices.length);
         setSelectionPreview(null);
+        setSaveMessage(`SELECTED ${snapshot.indices.length.toLocaleString()} MASK PIXELS · DRAG TO MOVE`);
+        return;
       }
+      selectedMaskRef.current = null;
+      setSelectionCount(0);
+      const startRect = { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 };
+      selectionDragRef.current = { pointerId: event.pointerId, mode: "marquee", start: sourcePoint, origin: startRect, currentRect: startRect };
+      setSelectionRect(startRect);
+      setSelectionPreview(null);
       return;
     }
     setSelectionRect(null);
     setSelectionPreview(null);
+    selectedMaskRef.current = null;
+    setSelectionCount(0);
     strokeChangesRef.current = new Map();
     strokeRef.current = { pointerId: event.pointerId, last: sourcePoint };
     paintSegment(sourcePoint, sourcePoint);
@@ -721,8 +803,19 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (selectionDrag?.pointerId === event.pointerId) {
       if (selectionDrag.mode === "move" && selectionDrag.snapshot && selectionDrag.preview) {
         applySelectionMove(selectionDrag.snapshot, selectionDrag.preview);
-      } else if (selectionDrag.mode === "marquee" && selectionDrag.currentRect && (selectionDrag.currentRect.width < 1 || selectionDrag.currentRect.height < 1)) {
-        setSelectionRect(null);
+      } else if (selectionDrag.mode === "marquee" && selectionDrag.currentRect) {
+        const snapshot = createSelectionSnapshot(selectionDrag.currentRect);
+        if (snapshot) {
+          selectedMaskRef.current = snapshot;
+          setSelectionRect(snapshot.bounds);
+          setSelectionCount(snapshot.indices.length);
+          setSaveMessage(`SELECTED ${snapshot.indices.length.toLocaleString()} MASK PIXELS · DRAG INSIDE TO MOVE`);
+        } else {
+          selectedMaskRef.current = null;
+          setSelectionRect(null);
+          setSelectionCount(0);
+          setSaveMessage("NO ANNOTATED PIXELS IN SELECTION");
+        }
       }
       selectionDragRef.current = null;
       setSelectionPreview(null);
@@ -811,6 +904,10 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       historyBytesRef.current = 0;
     }
     setHistoryRevision((value) => value + 1);
+    selectedMaskRef.current = null;
+    setSelectionRect(null);
+    setSelectionPreview(null);
+    setSelectionCount(0);
     labels.fill(0);
     const context = maskCanvasRef.current?.getContext("2d");
     context?.clearRect(0, 0, bitmap?.width ?? 0, bitmap?.height ?? 0);
@@ -931,7 +1028,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         </div>
       )}
       <div className="studio-toolbar studio-mask-actions">
-        <span className="studio-mask-format">PIXEL LABELS · UINT8 · 0 = BACKGROUND</span>
+        <span className="studio-mask-format">PIXEL LABELS · UINT8 · 0 = BACKGROUND{selectionCount > 0 ? ` · ${selectionCount.toLocaleString()} PIXELS SELECTED` : ""}</span>
         <div className="studio-tool-group">
           <button className="studio-tool-button" onClick={() => setShowMask((value) => !value)} aria-pressed={showMask}>{showMask ? <Eye size={14} /> : <EyeOff size={14} />}{showMask ? "Hide mask" : "Show mask"}</button>
           <button className="studio-tool-button studio-clear-mask" onClick={clearMask} disabled={!bitmap}><Trash2 size={14} /> Clear mask</button>
@@ -958,7 +1055,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           <div className="class-panel-heading"><div><span className="section-kicker">SEMANTIC LABELS</span><h3><Tag size={15} /> Classes</h3></div><span>{classes.length.toString().padStart(2, "0")}/255</span></div>
           <div className="class-list">{classes.map((item) => <button key={item.id} className={activeClassId === item.id ? "class-item active" : "class-item"} onClick={() => { setActiveClassId(item.id); if (tool === "pan") setTool("brush"); }}><span className="class-swatch" style={{ backgroundColor: item.color }} /><span>{item.name}</span><span className="class-selected">{activeClassId === item.id ? "ACTIVE" : ""}</span></button>)}</div>
           <form className="class-add-form" onSubmit={(event) => { event.preventDefault(); addClass(); }}><input value={className} onChange={(event) => setClassName(event.target.value)} placeholder="New class name" aria-label="New class name" maxLength={32} /><button type="submit" disabled={!className.trim() || classes.length >= 255 || classes.some((item) => item.name.toLowerCase() === className.trim().toLowerCase())}>Add</button></form>
-          <p className="class-panel-hint">Choose a class, then paint with the brush or click polygon vertices and finish the shape. Each pixel stores one integer label; eraser writes background label 0. The original image remains read-only.</p>
+          <p className="class-panel-hint">Choose a class and paint, or use Select to click an annotated region or drag a marquee around mask pixels, then drag the selected region to move it. Polygon vertices can be finished with Enter. Each pixel stores one integer label; the original image remains read-only.</p>
           <div className="class-panel-footer"><span>MASK STORAGE</span><strong>UINT8 · {bitmap ? `${bitmap.width} × ${bitmap.height}` : "—"}</strong></div>
         </aside>
       </div>
