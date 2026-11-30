@@ -574,6 +574,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     // for the large, solid regions common in segmentation masks.
     const visited = new Uint8Array(Math.ceil(labels.length / 8));
     const queue = new Uint32Array(Math.min(labels.length, MAX_SELECTION_PIXELS + 1));
+    const runLengths = new Uint32Array(queue.length);
     const isVisited = (index: number) => (visited[index >> 3] & (1 << (index & 7))) !== 0;
     const markVisited = (index: number) => { visited[index >> 3] |= 1 << (index & 7); };
     let head = 0;
@@ -598,8 +599,10 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       while (left > 0 && labels[rowStart + left - 1] === targetValue && !isVisited(rowStart + left - 1)) left -= 1;
       while (right + 1 < width && labels[rowStart + right + 1] === targetValue && !isVisited(rowStart + right + 1)) right += 1;
 
-      for (let x = left; x <= right; x += 1) markVisited(rowStart + x);
       const runLength = right - left + 1;
+      queue[head - 1] = rowStart + left;
+      runLengths[head - 1] = runLength;
+      for (let x = left; x <= right; x += 1) markVisited(rowStart + x);
       selectedCount += runLength;
       if (selectedCount > MAX_SELECTION_PIXELS) return null;
       minX = Math.min(minX, left);
@@ -608,7 +611,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       maxY = Math.max(maxY, y);
 
       // Queue one seed per contiguous run in the rows above and below.
-      for (const adjacentY of [y - 1, y + 1]) {
+      for (let adjacentY = y - 1; adjacentY <= y + 1; adjacentY += 2) {
         if (adjacentY < 0 || adjacentY >= height) continue;
         const adjacentStart = adjacentY * width;
         const scanLeft = Math.max(0, left - 1);
@@ -630,15 +633,13 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const indices = new Uint32Array(selectedCount);
     const values = new Uint8Array(selectedCount);
     let cursor = 0;
-    for (let y = minY; y <= maxY; y += 1) {
-      const rowStart = y * width;
-      for (let x = 0; x < width; x += 1) {
-        const index = rowStart + x;
-        if (isVisited(index)) {
-          indices[cursor] = index;
-          values[cursor] = targetValue;
-          cursor += 1;
-        }
+    for (let run = 0; run < head; run += 1) {
+      const runStart = queue[run];
+      const runLength = runLengths[run];
+      for (let offset = 0; offset < runLength; offset += 1) {
+        indices[cursor] = runStart + offset;
+        values[cursor] = targetValue;
+        cursor += 1;
       }
     }
     return { indices, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
