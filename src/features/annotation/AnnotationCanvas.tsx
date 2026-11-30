@@ -112,10 +112,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         decoded = source;
         const labels = new Uint8Array(source.width * source.height);
         if (annotation) {
-          const normalizedClasses = annotation.classes.map((item, index) => ({
-            ...item,
-            value: item.value ?? index + 1,
-          }));
+          const normalizedClasses = annotation.classes.length
+            ? annotation.classes.map((item, index) => ({ ...item, value: item.value ?? index + 1 }))
+            : [DEFAULT_CLASS];
           if (annotation.mask instanceof Blob) {
             const migrated = await decodeLegacyMask(annotation.mask, source.width, source.height, normalizedClasses);
             labels.set(migrated.subarray(0, labels.length));
@@ -203,8 +202,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       imageData.data[offset + 3] = 158;
     }
     context.putImageData(imageData, 0, 0);
-    setMaskRevision((value) => value + 1);
-  }, [bitmap, classes]);
+  }, [bitmap, classes, maskRevision]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -362,7 +360,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         width: bitmap.width,
         height: bitmap.height,
         classes,
-        mask: labels.slice().buffer,
+        mask: (() => {
+          const buffer = new ArrayBuffer(labels.byteLength);
+          new Uint8Array(buffer).set(labels);
+          return buffer;
+        })(),
         updatedAt: Date.now(),
       };
       await saveAnnotation(record);
