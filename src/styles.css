@@ -8,3 +8,13 @@
   .studio-mask-actions { align-items: flex-start; flex-direction: column; }
   .studio-mask-format { font-size: 7px; }
 }
+
+/* Integer semantic mask controls */
+.studio-mask-actions { min-height: 39px; padding-top: 7px; padding-bottom: 7px; border-top: 1px solid #2b3037; }
+.studio-mask-format { color: #777e88; font: 8px var(--mono); letter-spacing: .55px; }
+.studio-clear-mask { color: #d69a83; border-color: #594239; }
+.studio-clear-mask:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 560px) {
+  .studio-mask-actions { align-items: flex-start; flex-direction: column; }
+  .studio-mask-format { font-size: 7px; }
+}
