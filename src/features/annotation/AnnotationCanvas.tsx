@@ -435,7 +435,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
                 changes.set(index, labels[index]);
               }
             }
-            if (instanceChanges && !instanceChanges.has(index)) instanceChanges.set(index, instanceIds[index]);
+            if (instanceChanges && strokeInstanceChangesRef.current === instanceChanges && !instanceChanges.has(index)) instanceChanges.set(index, instanceIds[index]);
             labels[index] = label;
             instanceIds[index] = 0;
           }
