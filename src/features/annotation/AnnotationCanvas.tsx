@@ -732,6 +732,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     setSelectionRect(null);
     setSelectionPreview(null);
+    selectedMaskRef.current = null;
+    setSelectionCount(0);
     strokeChangesRef.current = new Map();
     strokeRef.current = { pointerId: event.pointerId, last: sourcePoint };
     paintSegment(sourcePoint, sourcePoint);
@@ -902,6 +904,10 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       historyBytesRef.current = 0;
     }
     setHistoryRevision((value) => value + 1);
+    selectedMaskRef.current = null;
+    setSelectionRect(null);
+    setSelectionPreview(null);
+    setSelectionCount(0);
     labels.fill(0);
     const context = maskCanvasRef.current?.getContext("2d");
     context?.clearRect(0, 0, bitmap?.width ?? 0, bitmap?.height ?? 0);
