@@ -1,32 +1,65 @@
-import type { DatasetRecord, ImageRecord, ProjectRecord } from "../features/datasets/types";
+import type { DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord } from "../features/datasets/types";
+
 const DATABASE_NAME = "maskforge-local";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 let databasePromise: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;
   databasePromise = new Promise((resolve, reject) => {
-    if (!("indexedDB" in window)) { reject(new Error("This browser does not support IndexedDB.")); return; }
+    if (!("indexedDB" in window)) {
+      reject(new Error("This browser does not support IndexedDB."));
+      return;
+    }
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = (event) => {
       const db = request.result;
+      const transaction = request.transaction;
       if (!db.objectStoreNames.contains("projects")) db.createObjectStore("projects", { keyPath: "id" });
       if (!db.objectStoreNames.contains("datasets")) {
         const store = db.createObjectStore("datasets", { keyPath: "id" });
         store.createIndex("projectId", "projectId", { unique: false });
       }
+      let imagesStore: IDBObjectStore;
       if (!db.objectStoreNames.contains("images")) {
-        const store = db.createObjectStore("images", { keyPath: "id" });
-        store.createIndex("projectId", "projectId", { unique: false });
-        store.createIndex("datasetId", "datasetId", { unique: false });
+        imagesStore = db.createObjectStore("images", { keyPath: "id" });
+        imagesStore.createIndex("projectId", "projectId", { unique: false });
+        imagesStore.createIndex("datasetId", "datasetId", { unique: false });
+      } else {
+        imagesStore = transaction!.objectStore("images");
+      }
+      if (!db.objectStoreNames.contains("imageOriginals")) {
+        db.createObjectStore("imageOriginals", { keyPath: "id" });
+      }
+
+      // Version 1 stored the original and thumbnail together. Split them during
+      // upgrade so routine gallery reads never materialize original image blobs.
+      if (event.oldVersion < 2 && event.oldVersion > 0) {
+        const originals = transaction!.objectStore("imageOriginals");
+        const cursorRequest = imagesStore.openCursor();
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result;
+          if (!cursor) return;
+          const legacy = cursor.value as ImageRecord;
+          originals.put({ id: legacy.id, blob: legacy.original });
+          const { original: _original, ...preview } = legacy;
+          cursor.update(preview);
+          cursor.continue();
+        };
       }
     };
     request.onsuccess = () => {
       const db = request.result;
-      db.onversionchange = () => { db.close(); databasePromise = undefined; };
+      db.onversionchange = () => {
+        db.close();
+        databasePromise = undefined;
+      };
       resolve(db);
     };
-    request.onerror = () => { databasePromise = undefined; reject(request.error ?? new Error("Could not open local storage.")); };
+    request.onerror = () => {
+      databasePromise = undefined;
+      reject(request.error ?? new Error("Could not open local storage."));
+    };
     request.onblocked = () => reject(new Error("Close other MaskForge tabs to upgrade local storage."));
   });
   return databasePromise;
@@ -39,6 +72,7 @@ function readAll<T>(storeName: "projects" | "datasets" | "images"): Promise<T[]>
     request.onerror = () => reject(request.error ?? new Error("Could not read local storage."));
   }));
 }
+
 function writeOne<T extends { id: string }>(storeName: "projects" | "datasets", value: T): Promise<void> {
   return openDatabase().then((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, "readwrite");
@@ -48,24 +82,40 @@ function writeOne<T extends { id: string }>(storeName: "projects" | "datasets", 
     tx.onabort = () => reject(tx.error ?? new Error("Local save was aborted."));
   }));
 }
+
 export const saveProject = (value: ProjectRecord) => writeOne("projects", value);
 export const saveDataset = (value: DatasetRecord) => writeOne("datasets", value);
 export const getProjects = () => readAll<ProjectRecord>("projects");
 export const getDatasets = () => readAll<DatasetRecord>("datasets");
-export const getImages = () => readAll<ImageRecord>("images");
+export const getImages = () => readAll<ImagePreviewRecord>("images");
+
+export async function getOriginalImage(imageId: string): Promise<Blob | undefined> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("imageOriginals", "readonly")
+      .objectStore("imageOriginals").get(imageId);
+    request.onsuccess = () => resolve((request.result as { blob: Blob } | undefined)?.blob);
+    request.onerror = () => reject(request.error ?? new Error("Could not load the original image."));
+  });
+}
 
 export async function saveImages(images: ImageRecord[]): Promise<void> {
   if (!images.length) return;
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("images", "readwrite");
-    const store = tx.objectStore("images");
-    images.forEach((image) => store.put(image));
+    const tx = db.transaction(["images", "imageOriginals"], "readwrite");
+    const previews = tx.objectStore("images");
+    const originals = tx.objectStore("imageOriginals");
+    images.forEach(({ original, ...preview }) => {
+      previews.put(preview);
+      originals.put({ id: preview.id, blob: original });
+    });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Could not save imported images."));
     tx.onabort = () => reject(tx.error ?? new Error("Image import was aborted."));
   });
 }
+
 export async function getStorageEstimate() {
   if (!navigator.storage?.estimate) return null;
   const estimate = await navigator.storage.estimate();
