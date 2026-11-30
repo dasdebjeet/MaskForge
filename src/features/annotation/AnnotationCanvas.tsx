@@ -479,7 +479,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     const historyAvailable = changes !== null;
     const nextPolygons = [...polygonAnnotations, { id: crypto.randomUUID(), classValue: label, points: polygonPoints.map((point) => ({ ...point })) }];
-    commitHistory(changes, { before: polygonAnnotations, after: nextPolygons });
+    commitHistory(historyAvailable ? changes : null, historyAvailable ? { before: polygonAnnotations, after: nextPolygons } : undefined);
     redrawMaskOverlay();
     setPolygonAnnotations(nextPolygons);
     setSelectedPolygonId(null);
