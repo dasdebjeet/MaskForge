@@ -253,7 +253,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       for (let x = minX; x <= maxX; x += 1) {
         const dx = x + 0.5 - point.x;
         const dy = y + 0.5 - point.y;
-        if (dx * dx + dy * dy <= radiusSquared) labels[y * bitmap.width + x] = label;
+        const isCenterPixel = x === Math.floor(point.x) && y === Math.floor(point.y);
+        if (isCenterPixel || dx * dx + dy * dy <= radiusSquared) labels[y * bitmap.width + x] = label;
       }
     }
   }
