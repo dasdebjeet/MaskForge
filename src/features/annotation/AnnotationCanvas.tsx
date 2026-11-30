@@ -202,7 +202,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       imageData.data[offset + 3] = 158;
     }
     context.putImageData(imageData, 0, 0);
-  }, [bitmap, classes, maskRevision]);
+  }, [bitmap, classes]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -266,6 +266,27 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     for (let step = 0; step <= steps; step += 1) {
       const ratio = step / steps;
       stamp({ x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio }, label);
+    }
+
+    // Update only the visible overlay along this stroke. The integer raster
+    // remains authoritative; this RGBA canvas is a disposable display layer.
+    const overlayContext = maskCanvasRef.current?.getContext("2d");
+    if (overlayContext) {
+      overlayContext.save();
+      overlayContext.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
+      overlayContext.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
+      overlayContext.fillStyle = overlayContext.strokeStyle;
+      overlayContext.lineWidth = brushSize;
+      overlayContext.lineCap = "round";
+      overlayContext.lineJoin = "round";
+      overlayContext.beginPath();
+      overlayContext.moveTo(from.x, from.y);
+      overlayContext.lineTo(to.x, to.y);
+      overlayContext.stroke();
+      overlayContext.beginPath();
+      overlayContext.arc(to.x, to.y, brushSize / 2, 0, Math.PI * 2);
+      overlayContext.fill();
+      overlayContext.restore();
     }
     setMaskRevision((value) => value + 1);
     setSaveMessage("UNSAVED CHANGES");
@@ -345,6 +366,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const labels = labelsRef.current;
     if (!labels) return;
     labels.fill(0);
+    const context = maskCanvasRef.current?.getContext("2d");
+    context?.clearRect(0, 0, bitmap?.width ?? 0, bitmap?.height ?? 0);
     setMaskRevision((value) => value + 1);
     setSaveMessage("UNSAVED CHANGES");
   }
