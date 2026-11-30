@@ -1,9 +1,12 @@
-name: Deploy GitHub Pages
+name: GitHub Pages Preview Deployment
 
 on:
   push:
     branches-ignore:
       - gh-pages
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +20,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build and publish branch preview
+    name: Build & Publish Branch Preview
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
