@@ -437,7 +437,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
   }
 
-  function commitHistory(changes: Map<number, number> | null, polygonChange?: { before: PolygonAnnotation[]; after: PolygonAnnotation[] }, instanceChanges?: Map<number, number> | null) {
+  function commitHistory(changes: Map<number, number> | null, polygonChange?: { before: PolygonAnnotation[]; after: PolygonAnnotation[] }, instanceChanges?: Map<number, number> | null, instanceMetadataChange?: { before: AnnotationInstance[]; after: AnnotationInstance[] }) {
     if (!changes?.size && !polygonChange) return;
     const indices = new Uint32Array(changes?.size ?? 0);
     const before = new Uint8Array(changes?.size ?? 0);
@@ -462,7 +462,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       instanceAfter[instanceCursor] = instanceIds?.[index] ?? 0;
       instanceCursor += 1;
     }
-    const entry: HistoryEntry = { indices, before, after, instanceIndices, instanceBefore, instanceAfter, ...(polygonChange ? { polygonBefore: polygonChange.before, polygonAfter: polygonChange.after } : {}) };
+    const entry: HistoryEntry = { indices, before, after, instanceIndices, instanceBefore, instanceAfter, ...(polygonChange ? { polygonBefore: polygonChange.before, polygonAfter: polygonChange.after } : {}), ...(instanceMetadataChange ? { instancesBefore: instanceMetadataChange.before, instancesAfter: instanceMetadataChange.after } : {}) };
     const bytes = indices.byteLength + before.byteLength + after.byteLength + instanceIndices.byteLength + instanceBefore.byteLength + instanceAfter.byteLength;
     undoStackRef.current.push(entry);
     historyBytesRef.current += bytes;
@@ -503,6 +503,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const instanceIds = instanceIdsRef.current;
     if (!labels || !instanceIds) return;
     const label = classes.find((item) => item.id === activeClassId)?.value ?? 1;
+    const previousInstances = instances;
     const instance = createInstance(label);
     const instanceChanges = new Map<number, number>();
     const minY = Math.max(0, Math.floor(Math.min(...polygonPoints.map((point) => point.y))));
@@ -535,7 +536,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const historyAvailable = changes !== null;
     const createdPolygon: PolygonAnnotation = { id: crypto.randomUUID(), classValue: label, instanceId: instance.id, points: polygonPoints.map((point) => ({ ...point })) };
     const nextPolygons = [...polygonAnnotations, createdPolygon];
-    commitHistory(historyAvailable ? changes : null, historyAvailable ? { before: polygonAnnotations, after: nextPolygons } : undefined, historyAvailable ? instanceChanges : null);
+    commitHistory(historyAvailable ? changes : null, historyAvailable ? { before: polygonAnnotations, after: nextPolygons } : undefined, historyAvailable ? instanceChanges : null, { before: previousInstances, after: [...previousInstances, instance] });
     redrawMaskOverlay();
     setPolygonAnnotations(nextPolygons);
     setSelectedPolygonId(createdPolygon.id);
@@ -726,10 +727,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         const wasInside = oldIntervalIndex < oldIntervals.length && x >= oldIntervals[oldIntervalIndex][0];
         const isInside = newIntervalIndex < newIntervals.length && x >= newIntervals[newIntervalIndex][0];
         const index = y * bitmap.width + x;
-        const nextValue = wasInside && !isInside && labels[index] === polygon.classValue
+        const ownsPixel = instanceValue ? instanceIds[index] === instanceValue : labels[index] === polygon.classValue;
+        const nextValue = wasInside && !isInside && ownsPixel
           ? 0
           : isInside && labels[index] === 0 ? polygon.classValue : labels[index];
-        const nextInstanceValue = wasInside && !isInside && (!instanceValue || instanceIds[index] === instanceValue)
+        const nextInstanceValue = wasInside && !isInside && ownsPixel
           ? 0
           : isInside && labels[index] === 0 ? instanceValue : instanceIds[index];
         if (nextValue === labels[index] && nextInstanceValue === instanceIds[index]) continue;
@@ -865,8 +867,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     const polygonBefore = selectedPolygonId ? polygonAnnotations : null;
     const polygonAfter = polygonBefore?.filter((polygon) => polygon.id !== selectedPolygonId);
-    commitHistory(changes, polygonBefore && polygonAfter ? { before: polygonBefore, after: polygonAfter } : undefined, instanceChanges);
+    const removedInstance = selectedPolygonId ? polygonBefore?.find((polygon) => polygon.id === selectedPolygonId)?.instanceId : undefined;
+    const nextInstances = removedInstance ? instances.filter((item) => item.id !== removedInstance) : instances;
+    commitHistory(changes, polygonBefore && polygonAfter ? { before: polygonBefore, after: polygonAfter } : undefined, instanceChanges, removedInstance ? { before: instances, after: nextInstances } : undefined);
     if (polygonAfter) setPolygonAnnotations(polygonAfter);
+    if (removedInstance) setInstances(nextInstances);
     setSelectedPolygonId(null);
     redrawMaskOverlay();
     selectedMaskRef.current = null;
@@ -1216,7 +1221,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (!labels || !instanceIds) return;
     let changedCount = 0;
     for (let index = 0; index < labels.length; index += 1) if (labels[index] !== 0 || instanceIds[index] !== 0) changedCount += 1;
-    if (changedCount * 6 <= HISTORY_MEMORY_LIMIT) {
+    if (changedCount * 14 <= HISTORY_MEMORY_LIMIT) {
       const indices = new Uint32Array(changedCount);
       const before = new Uint8Array(changedCount);
       const after = new Uint8Array(changedCount);
@@ -1265,13 +1270,12 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     labels.fill(0);
     instanceIds.fill(0);
     setInstances([]);
-    nextInstanceValueRef.current = 1;
     setPolygonAnnotations([]);
     setSelectedPolygonId(null);
     const context = maskCanvasRef.current?.getContext("2d");
     context?.clearRect(0, 0, bitmap?.width ?? 0, bitmap?.height ?? 0);
     setMaskRevision((value) => value + 1);
-    setSaveMessage(changedCount * 6 <= HISTORY_MEMORY_LIMIT ? "UNSAVED CHANGES" : "CLEARED · HISTORY RESET TO PROTECT MEMORY");
+    setSaveMessage(changedCount * 14 <= HISTORY_MEMORY_LIMIT ? "UNSAVED CHANGES" : "CLEARED · HISTORY RESET TO PROTECT MEMORY");
   }
 
   async function handleSave() {
