@@ -272,7 +272,18 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         if (isCenterPixel || dx * dx + dy * dy <= radiusSquared) {
           const index = y * bitmap.width + x;
           if (labels[index] !== label) {
-            if (changes && !changes.has(index)) changes.set(index, labels[index]);
+            if (changes && !changes.has(index)) {
+              if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
+                changes.clear();
+                strokeChangesRef.current = null;
+                undoStackRef.current = [];
+                redoStackRef.current = [];
+                historyBytesRef.current = 0;
+                setHistoryRevision((value) => value + 1);
+              } else {
+                changes.set(index, labels[index]);
+              }
+            }
             labels[index] = label;
           }
         }
