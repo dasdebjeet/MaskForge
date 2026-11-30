@@ -463,7 +463,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       instanceCursor += 1;
     }
     const entry: HistoryEntry = { indices, before, after, instanceIndices, instanceBefore, instanceAfter, ...(polygonChange ? { polygonBefore: polygonChange.before, polygonAfter: polygonChange.after } : {}), ...(instanceMetadataChange ? { instancesBefore: instanceMetadataChange.before, instancesAfter: instanceMetadataChange.after } : {}) };
-    const bytes = indices.byteLength + before.byteLength + after.byteLength + instanceIndices.byteLength + instanceBefore.byteLength + instanceAfter.byteLength;
+    const bytes = indices.byteLength + before.byteLength + after.byteLength + instanceIndices.byteLength + instanceBefore.byteLength + instanceAfter.byteLength + (instanceMetadataChange ? (instanceMetadataChange.before.length + instanceMetadataChange.after.length) * 96 : 0);
     undoStackRef.current.push(entry);
     historyBytesRef.current += bytes;
     for (const redoEntry of redoStackRef.current) historyBytesRef.current -= redoEntry.indices.byteLength + redoEntry.before.byteLength + redoEntry.after.byteLength + (redoEntry.instanceIndices?.byteLength ?? 0) + (redoEntry.instanceBefore?.byteLength ?? 0) + (redoEntry.instanceAfter?.byteLength ?? 0);
@@ -518,6 +518,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           if (changes && !changes.has(index)) {
             if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
               changes.clear();
+              instanceChanges.clear();
               changes = null;
               undoStackRef.current = [];
               redoStackRef.current = [];
@@ -1280,7 +1281,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
 
   async function handleSave() {
     const labels = labelsRef.current;
-    if (!bitmap || !labels || isSaving) return;
+    if (!bitmap || !labels || !instanceIdsRef.current || isSaving) return;
     setIsSaving(true);
     try {
       const record: AnnotationRecord = {
@@ -1436,6 +1437,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         <aside className="class-panel">
           <div className="class-panel-heading"><div><span className="section-kicker">SEMANTIC LABELS</span><h3><Tag size={15} /> Classes</h3></div><span>{classes.length.toString().padStart(2, "0")}/255</span></div>
           <div className="class-list">{classes.map((item) => <button key={item.id} className={activeClassId === item.id ? "class-item active" : "class-item"} onClick={() => { setActiveClassId(item.id); if (tool === "pan") setTool("brush"); }}><span className="class-swatch" style={{ backgroundColor: item.color }} /><span>{item.name}</span><span className="class-selected">{activeClassId === item.id ? "ACTIVE" : ""}</span></button>)}</div>
+          {instances.length > 0 && <div className="instance-list"><span className="section-kicker">OBJECT INSTANCES</span>{instances.map((instance) => { const instanceClass = classes.find((item) => item.value === instance.classValue); return <button key={instance.id} className={selectedPolygonId === polygonAnnotations.find((polygon) => polygon.instanceId === instance.id)?.id ? "class-item active" : "class-item"} onClick={() => { const polygon = polygonAnnotations.find((item) => item.instanceId === instance.id); if (!polygon) return; const snapshot = createPolygonSelection(polygon); setTool("select"); setSelectedPolygonId(polygon.id); selectedMaskRef.current = snapshot; setSelectionRect(snapshot?.bounds ?? null); setSelectionCount(snapshot?.indices.length ?? 0); }}><span className="class-swatch" style={{ backgroundColor: instanceClass?.color ?? "#ff7048" }} /><span>{instance.name}</span><span className="class-selected">{instanceClass?.name ?? "Object"}</span></button>; })}</div>}
           <form className="class-add-form" onSubmit={(event) => { event.preventDefault(); addClass(); }}><input value={className} onChange={(event) => setClassName(event.target.value)} placeholder="New class name" aria-label="New class name" maxLength={32} /><button type="submit" disabled={!className.trim() || classes.length >= 255 || classes.some((item) => item.name.toLowerCase() === className.trim().toLowerCase())}>Add</button></form>
           <p className="class-panel-hint">Choose a class and paint. In Select mode, click a painted region to select it; drag the selected mask to move it, use arrow keys to nudge (Shift + arrow for 10 px), or press Delete to remove it. Click a polygon to reveal its nodes, then drag any node to reshape it. Drag on empty canvas to select a marquee. Each pixel stores one integer label; polygon geometry is saved separately and the original image remains read-only.</p>
           <div className="class-panel-footer"><span>MASK STORAGE</span><strong>UINT8 · {bitmap ? `${bitmap.width} × ${bitmap.height}` : "—"}</strong></div>
