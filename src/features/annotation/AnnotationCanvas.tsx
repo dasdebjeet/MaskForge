@@ -306,7 +306,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       context.restore();
     }
     const selectedPolygon = polygonAnnotations.find((item) => item.id === selectedPolygonId);
-    if (tool === "select" && selectedPolygon) {
+    if (selectedPolygon) {
       const points = selectedPolygon.points.map((point, index) =>
         polygonVertexPreview?.polygonId === selectedPolygon.id && polygonVertexPreview.vertexIndex === index
           ? polygonVertexPreview.point : point
@@ -498,14 +498,16 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       }
     }
     const historyAvailable = changes !== null;
-    const nextPolygons = [...polygonAnnotations, { id: crypto.randomUUID(), classValue: label, points: polygonPoints.map((point) => ({ ...point })) }];
+    const createdPolygon: PolygonAnnotation = { id: crypto.randomUUID(), classValue: label, points: polygonPoints.map((point) => ({ ...point })) };
+    const nextPolygons = [...polygonAnnotations, createdPolygon];
     commitHistory(historyAvailable ? changes : null, historyAvailable ? { before: polygonAnnotations, after: nextPolygons } : undefined);
     redrawMaskOverlay();
     setPolygonAnnotations(nextPolygons);
-    setSelectedPolygonId(null);
-    selectedMaskRef.current = null;
-    setSelectionRect(null);
-    setSelectionCount(0);
+    setSelectedPolygonId(createdPolygon.id);
+    const createdSelection = createPolygonSelection(createdPolygon);
+    selectedMaskRef.current = createdSelection;
+    setSelectionRect(createdSelection?.bounds ?? null);
+    setSelectionCount(createdSelection?.indices.length ?? 0);
     setPolygonPoints([]);
     setSaveMessage(historyAvailable ? "UNSAVED CHANGES" : "POLYGON APPLIED · HISTORY RESET TO PROTECT MEMORY");
   }
@@ -953,8 +955,18 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           selectedMaskRef.current = snapshot;
           setSelectionRect(snapshot.bounds);
           setSelectionCount(snapshot.indices.length);
-          setSelectionPreview(null);
-          setSaveMessage("POLYGON SELECTED · DRAG A NODE TO RESHAPE");
+          setSelectionPreview({ x: 0, y: 0 });
+          // Select and begin a potential body drag in the same pointer gesture.
+          // A click simply leaves the polygon selected; moving the pointer moves it.
+          selectionDragRef.current = {
+            pointerId: event.pointerId,
+            mode: "move",
+            start: sourcePoint,
+            origin: snapshot.bounds,
+            snapshot,
+            preview: { x: 0, y: 0 },
+          };
+          setSaveMessage("POLYGON SELECTED · DRAG BODY TO MOVE OR DRAG A NODE TO RESHAPE");
           return;
         }
       }
@@ -1247,11 +1259,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       }
       if (key === "enter" && tool === "polygon") { event.preventDefault(); finishPolygon(); return; }
       if (event.repeat) return;
-      if (key === "v") { setTool("pan"); setPolygonPoints([]); }
+      if (key === "v") { setTool("pan"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }
       else if (key === "s") { setTool("select"); setPolygonPoints([]); }
-      else if (key === "b") { setTool("brush"); setPolygonPoints([]); }
-      else if (key === "e") { setTool("eraser"); setPolygonPoints([]); }
-      else if (key === "p") { setTool("polygon"); setPolygonPoints([]); }
+      else if (key === "b") { setTool("brush"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }
+      else if (key === "e") { setTool("eraser"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }
+      else if (key === "p") { setTool("polygon"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }
       else if (key === "m") setShowMask((value) => !value);
       else if (key === "+" || key === "=") zoomBy(1.2);
       else if (key === "-") zoomBy(1 / 1.2);
@@ -1281,10 +1293,10 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       <div className="studio-toolbar studio-tools">
         <div className="studio-tool-group">
           <button className={tool === "select" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("select"); setPolygonPoints([]); }} aria-pressed={tool === "select"} title="Select and move mask regions (S)"><MousePointer2 size={14} /> Select</button>
-          <button className={tool === "pan" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); }} aria-pressed={tool === "pan"} title="Pan canvas (V)"><Hand size={14} /> Pan</button>
-          <button className={tool === "brush" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); }} aria-pressed={tool === "brush"} title="Brush (B)"><Brush size={14} /> Brush</button>
-          <button className={tool === "eraser" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); }} aria-pressed={tool === "eraser"} title="Eraser (E)"><Eraser size={14} /> Eraser</button>
-          <button className={tool === "polygon" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); }} aria-pressed={tool === "polygon"} title="Polygon (P)"><Pentagon size={14} /> Polygon</button>
+          <button className={tool === "pan" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-pressed={tool === "pan"} title="Pan canvas (V)"><Hand size={14} /> Pan</button>
+          <button className={tool === "brush" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-pressed={tool === "brush"} title="Brush (B)"><Brush size={14} /> Brush</button>
+          <button className={tool === "eraser" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-pressed={tool === "eraser"} title="Eraser (E)"><Eraser size={14} /> Eraser</button>
+          <button className={tool === "polygon" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-pressed={tool === "polygon"} title="Polygon (P)"><Pentagon size={14} /> Polygon</button>
           {tool !== "polygon" && <label className="brush-size-control"><span>SIZE</span><input type="range" min="1" max="160" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} /><output>{brushSize}px</output></label>}
         </div>
         <div className="studio-tool-group studio-zoom-controls">
