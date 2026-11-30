@@ -8,7 +8,7 @@ type Point = { x: number; y: number };
 type DragState = { pointerId: number; start: Point; offset: Point };
 type SelectionRect = { x: number; y: number; width: number; height: number };
 type SelectionSnapshot = { indices: Uint32Array; values: Uint8Array; bounds: SelectionRect };
-type SelectionDrag = { pointerId: number; mode: "marquee" | "move"; start: Point; origin: SelectionRect; snapshot?: SelectionSnapshot };
+type SelectionDrag = { pointerId: number; mode: "marquee" | "move"; start: Point; origin: SelectionRect; snapshot?: SelectionSnapshot; preview?: Point; currentRect?: SelectionRect };
 type PinchState = { distance: number; zoom: number; offset: Point; midpoint: Point };
 type Tool = "select" | "pan" | "brush" | "eraser" | "polygon";
 type HistoryEntry = { indices: Uint32Array; before: Uint8Array; after: Uint8Array };
@@ -203,20 +203,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-
-  useEffect(() => {
-    if (tool !== "polygon") return;
-    function handlePolygonKeys(event: KeyboardEvent) {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-      if (event.key === "Escape") setPolygonPoints([]);
-      if (event.key === "Enter") {
-        event.preventDefault();
-        finishPolygon();
-      }
-    }
-    window.addEventListener("keydown", handlePolygonKeys);
-    return () => window.removeEventListener("keydown", handlePolygonKeys);
-  }, [polygonPoints, tool, bitmap, classes, activeClassId]);
 
   const fitScale = useMemo(() => {
     if (!bitmap || !viewport.width || !viewport.height) return 1;
@@ -463,6 +449,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       labels[entry.indices[index]] = values[index];
     }
     redrawMaskOverlay();
+    setSelectionRect(null);
+    setSelectionPreview(null);
     setSaveMessage("UNSAVED CHANGES");
   }
 
@@ -646,9 +634,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           return;
         }
         selectionDragRef.current = { pointerId: event.pointerId, mode: "move", start: sourcePoint, origin: selectionRect, snapshot };
+        selectionDragRef.current.preview = { x: 0, y: 0 };
         setSelectionPreview({ x: 0, y: 0 });
       } else {
         selectionDragRef.current = { pointerId: event.pointerId, mode: "marquee", start: sourcePoint, origin: { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 } };
+        selectionDragRef.current.currentRect = { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 };
         setSelectionRect({ x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 });
         setSelectionPreview(null);
       }
@@ -689,9 +679,13 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       const source = clampedSourcePoint(event.clientX, event.clientY, canvas);
       if (!source) return;
       if (selectionDrag.mode === "marquee") {
-        setSelectionRect(normalizedRect(selectionDrag.start, source));
+        const nextRect = normalizedRect(selectionDrag.start, source);
+        selectionDrag.currentRect = nextRect;
+        setSelectionRect(nextRect);
       } else {
-        setSelectionPreview({ x: source.x - selectionDrag.start.x, y: source.y - selectionDrag.start.y });
+        const delta = { x: source.x - selectionDrag.start.x, y: source.y - selectionDrag.start.y };
+        selectionDrag.preview = delta;
+        setSelectionPreview(delta);
       }
       return;
     }
@@ -719,9 +713,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (pinchRef.current) pinchRef.current = null;
     const selectionDrag = selectionDragRef.current;
     if (selectionDrag?.pointerId === event.pointerId) {
-      if (selectionDrag.mode === "move" && selectionDrag.snapshot && selectionPreview) {
-        applySelectionMove(selectionDrag.snapshot, selectionPreview);
-      } else if (selectionDrag.mode === "marquee" && selectionRect && (selectionRect.width < 1 || selectionRect.height < 1)) {
+      if (selectionDrag.mode === "move" && selectionDrag.snapshot && selectionDrag.preview) {
+        applySelectionMove(selectionDrag.snapshot, selectionDrag.preview);
+      } else if (selectionDrag.mode === "marquee" && selectionDrag.currentRect && (selectionDrag.currentRect.width < 1 || selectionDrag.currentRect.height < 1)) {
         setSelectionRect(null);
       }
       selectionDragRef.current = null;
@@ -881,7 +875,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
-  }, [polygonPoints, tool, zoom, viewport, selectionRect, selectionPreview, classes, activeClassId, bitmap, isSaving, showMask]);
+  }, [polygonPoints, tool, zoom, viewport, selectionRect, selectionPreview, classes, activeClassId, bitmap, isSaving, showMask, image.id]);
 
   const sourcePoint = bitmap && cursor && canvasRef.current
     ? sourcePointAt(
