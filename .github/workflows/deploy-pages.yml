@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 # All branch deployments update the same gh-pages branch. Serialize them
-# so simultaneous feature pushes cannot overwrite one another.
+# so simultaneous pushes cannot publish over one another.
 concurrency:
   group: github-pages-deploy
   cancel-in-progress: false
@@ -36,15 +36,10 @@ jobs:
           if [[ "$BRANCH" == "main" ]]; then
             DEST="."
             BASE="/MaskForge/"
-          elif [[ "$BRANCH" == "development" ]]; then
+          else
+            # development and every feature branch share one preview URL.
             DEST="dev"
             BASE="/MaskForge/dev/"
-          else
-            # Keep previews grouped under dev and make slash-based branch
-            # names URL/filesystem safe, e.g. feature/canvas -> feature-canvas.
-            SLUG="${BRANCH//\//-}"
-            DEST="dev/$SLUG"
-            BASE="/MaskForge/$DEST/"
           fi
           echo "destination=$DEST" >> "$GITHUB_OUTPUT"
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
