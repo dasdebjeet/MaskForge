@@ -256,6 +256,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   function stamp(point: Point, label: number) {
     const labels = labelsRef.current;
     if (!labels || !bitmap) return;
+    const changes = strokeChangesRef.current;
     const radius = brushSize / 2;
     const minX = Math.max(0, Math.floor(point.x - radius));
     const maxX = Math.min(bitmap.width - 1, Math.ceil(point.x + radius));
@@ -267,7 +268,13 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         const dx = x + 0.5 - point.x;
         const dy = y + 0.5 - point.y;
         const isCenterPixel = x === Math.floor(point.x) && y === Math.floor(point.y);
-        if (isCenterPixel || dx * dx + dy * dy <= radiusSquared) {\n          const index = y * bitmap.width + x;\n          if (labels[index] !== label) {\n            if (changes && !changes.has(index)) changes.set(index, labels[index]);\n            labels[index] = label;\n          }\n        }
+        if (isCenterPixel || dx * dx + dy * dy <= radiusSquared) {
+          const index = y * bitmap.width + x;
+          if (labels[index] !== label) {
+            if (changes && !changes.has(index)) changes.set(index, labels[index]);
+            labels[index] = label;
+          }
+        }
       }
     }
   }
@@ -290,6 +297,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const bytes = indices.byteLength + before.byteLength + after.byteLength;
     undoStackRef.current.push(entry);
     historyBytesRef.current += bytes;
+    for (const redoEntry of redoStackRef.current) historyBytesRef.current -= redoEntry.indices.byteLength + redoEntry.before.byteLength + redoEntry.after.byteLength;
     redoStackRef.current = [];
     while (undoStackRef.current.length > HISTORY_LIMIT || historyBytesRef.current > HISTORY_MEMORY_LIMIT) {
       const removed = undoStackRef.current.shift();
@@ -335,7 +343,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const entry = undoStackRef.current.pop();
     if (!entry) return;
     redoStackRef.current.push(entry);
-    historyBytesRef.current -= entry.indices.byteLength + entry.before.byteLength + entry.after.byteLength;
     applyHistory(entry, "undo");
     setHistoryRevision((value) => value + 1);
   }
@@ -344,7 +351,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const entry = redoStackRef.current.pop();
     if (!entry) return;
     undoStackRef.current.push(entry);
-    historyBytesRef.current += entry.indices.byteLength + entry.before.byteLength + entry.after.byteLength;
     applyHistory(entry, "redo");
     setHistoryRevision((value) => value + 1);
   }
@@ -393,6 +399,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);
     if (!sourcePoint) return;
+    strokeChangesRef.current = new Map();
     strokeRef.current = { pointerId: event.pointerId, last: sourcePoint };
     paintSegment(sourcePoint, sourcePoint);
   }
@@ -410,6 +417,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);
       if (!sourcePoint) {
         strokeRef.current = null;
+        commitHistory(strokeChangesRef.current);
+        strokeChangesRef.current = null;
         return;
       }
       paintSegment(stroke.last, sourcePoint);
@@ -419,7 +428,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
 
   function handlePointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
-    if (strokeRef.current?.pointerId === event.pointerId) {\n      strokeRef.current = null;\n      commitHistory(strokeChangesRef.current);\n      strokeChangesRef.current = null;\n    }
+    if (strokeRef.current?.pointerId === event.pointerId) {
+      strokeRef.current = null;
+      commitHistory(strokeChangesRef.current);
+      strokeChangesRef.current = null;
+    }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
@@ -456,11 +469,43 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   function clearMask() {
     const labels = labelsRef.current;
     if (!labels) return;
+    let changedCount = 0;
+    for (let index = 0; index < labels.length; index += 1) if (labels[index] !== 0) changedCount += 1;
+    if (changedCount * 6 <= HISTORY_MEMORY_LIMIT) {
+      const indices = new Uint32Array(changedCount);
+      const before = new Uint8Array(changedCount);
+      const after = new Uint8Array(changedCount);
+      let cursor = 0;
+      for (let index = 0; index < labels.length; index += 1) {
+        if (labels[index] === 0) continue;
+        indices[cursor] = index;
+        before[cursor] = labels[index];
+        cursor += 1;
+      }
+      const entry: HistoryEntry = { indices, before, after };
+      undoStackRef.current.push(entry);
+      historyBytesRef.current += indices.byteLength + before.byteLength + after.byteLength;
+      for (const redoEntry of redoStackRef.current) historyBytesRef.current -= redoEntry.indices.byteLength + redoEntry.before.byteLength + redoEntry.after.byteLength;
+      redoStackRef.current = [];
+      while (undoStackRef.current.length > HISTORY_LIMIT || historyBytesRef.current > HISTORY_MEMORY_LIMIT) {
+        const removed = undoStackRef.current.shift();
+        if (!removed) break;
+        historyBytesRef.current -= removed.indices.byteLength + removed.before.byteLength + removed.after.byteLength;
+      }
+    } else {
+      // Clearing a very dense, large mask would exceed the history budget.
+      // Keep the clear operation responsive and reset history rather than
+      // retaining an oversized command that could exhaust browser memory.
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      historyBytesRef.current = 0;
+    }
+    setHistoryRevision((value) => value + 1);
     labels.fill(0);
     const context = maskCanvasRef.current?.getContext("2d");
     context?.clearRect(0, 0, bitmap?.width ?? 0, bitmap?.height ?? 0);
     setMaskRevision((value) => value + 1);
-    setSaveMessage("UNSAVED CHANGES");
+    setSaveMessage(changedCount * 6 <= HISTORY_MEMORY_LIMIT ? "UNSAVED CHANGES" : "CLEARED · HISTORY RESET TO PROTECT MEMORY");
   }
 
   async function handleSave() {
@@ -520,7 +565,14 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           <button aria-label="Reset view" onClick={resetView}><RotateCcw size={13} /></button>
         </div>
       </div>
-      <div className="studio-toolbar studio-history-actions">\n        <div className="studio-tool-group">\n          <button className="studio-tool-button" onClick={undo} disabled={undoStackRef.current.length === 0} title="Undo last stroke"><Undo2 size={14} /> Undo</button>\n          <button className="studio-tool-button" onClick={redo} disabled={redoStackRef.current.length === 0} title="Redo last undone stroke"><Redo2 size={14} /> Redo</button>\n        </div>\n        <span className="studio-mask-format" title={`History revision ${historyRevision}`}>HISTORY · {undoStackRef.current.length} UNDO · {redoStackRef.current.length} REDO · 32 MB LIMIT</span>\n      </div>\n      <div className="studio-toolbar studio-mask-actions">
+      <div className="studio-toolbar studio-history-actions">
+        <div className="studio-tool-group">
+          <button className="studio-tool-button" onClick={undo} disabled={undoStackRef.current.length === 0} title="Undo last stroke"><Undo2 size={14} /> Undo</button>
+          <button className="studio-tool-button" onClick={redo} disabled={redoStackRef.current.length === 0} title="Redo last undone stroke"><Redo2 size={14} /> Redo</button>
+        </div>
+        <span className="studio-mask-format" title={`History revision ${historyRevision}`}>HISTORY · {undoStackRef.current.length} UNDO · {redoStackRef.current.length} REDO · 32 MB LIMIT</span>
+      </div>
+      <div className="studio-toolbar studio-mask-actions">
         <span className="studio-mask-format">PIXEL LABELS · UINT8 · 0 = BACKGROUND</span>
         <div className="studio-tool-group">
           <button className="studio-tool-button" onClick={() => setShowMask((value) => !value)} aria-pressed={showMask}>{showMask ? <Eye size={14} /> : <EyeOff size={14} />}{showMask ? "Hide mask" : "Show mask"}</button>
