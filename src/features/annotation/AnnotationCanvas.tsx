@@ -48,6 +48,29 @@ function pointInPolygon(point: Point, vertices: Point[]): boolean {
   return inside;
 }
 
+function polygonRowIntervals(vertices: Point[], row: number, width: number): [number, number][] {
+  const scanY = row + 0.5;
+  const intersections: number[] = [];
+  for (let current = 0, previous = vertices.length - 1; current < vertices.length; previous = current, current += 1) {
+    const a = vertices[current];
+    const b = vertices[previous];
+    if ((a.y > scanY) === (b.y > scanY)) continue;
+    intersections.push(((b.x - a.x) * (scanY - a.y)) / (b.y - a.y) + a.x);
+  }
+  intersections.sort((a, b) => a - b);
+  const intervals: [number, number][] = [];
+  for (let index = 0; index + 1 < intersections.length; index += 2) {
+    const left = Math.max(0, Math.ceil(intersections[index] - 0.5));
+    const right = Math.min(width - 1, Math.ceil(intersections[index + 1] - 0.5) - 1);
+    if (right >= left) intervals.push([left, right]);
+  }
+  return intervals;
+}
+
+function intervalContains(intervals: [number, number][], x: number): boolean {
+  return intervals.some(([left, right]) => x >= left && x <= right);
+}
+
 function hexToRgb(color: string): [number, number, number] {
   const normalized = color.startsWith("#") ? color.slice(1) : color;
   const value = normalized.length === 3 ? normalized.split("").map((part) => part + part).join("") : normalized;
@@ -603,30 +626,29 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
 
   function createPolygonSelection(polygon: PolygonAnnotation): SelectionSnapshot | null {
     const labels = labelsRef.current;
-    if (!labels || !bitmap) return null;
-    const xs = polygon.points.map((point) => point.x);
-    const ys = polygon.points.map((point) => point.y);
-    const x0 = Math.max(0, Math.floor(Math.min(...xs)));
-    const y0 = Math.max(0, Math.floor(Math.min(...ys)));
-    const x1 = Math.min(bitmap.width, Math.ceil(Math.max(...xs)));
-    const y1 = Math.min(bitmap.height, Math.ceil(Math.max(...ys)));
+    if (!labels || !bitmap || polygon.points.length < 3) return null;
+    const minY = Math.max(0, Math.floor(Math.min(...polygon.points.map((point) => point.y))));
+    const maxY = Math.min(bitmap.height - 1, Math.ceil(Math.max(...polygon.points.map((point) => point.y))));
     const indices: number[] = [];
-    let minX = bitmap.width, minY = bitmap.height, maxX = -1, maxY = -1;
-    for (let y = y0; y < y1; y += 1) {
-      for (let x = x0; x < x1; x += 1) {
-        const index = y * bitmap.width + x;
-        if (labels[index] !== polygon.classValue || !pointInPolygon({ x: x + 0.5, y: y + 0.5 }, polygon.points)) continue;
-        indices.push(index);
-        minX = Math.min(minX, x); minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
-        if (indices.length > MAX_SELECTION_PIXELS) return null;
+    let minX = bitmap.width, maxX = -1, actualMinY = bitmap.height, actualMaxY = -1;
+    for (let y = minY; y <= maxY; y += 1) {
+      const intervals = polygonRowIntervals(polygon.points, y, bitmap.width);
+      for (const [left, right] of intervals) {
+        for (let x = left; x <= right; x += 1) {
+          const index = y * bitmap.width + x;
+          if (labels[index] !== polygon.classValue) continue;
+          indices.push(index);
+          minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+          actualMinY = Math.min(actualMinY, y); actualMaxY = Math.max(actualMaxY, y);
+          if (indices.length > MAX_SELECTION_PIXELS) return null;
+        }
       }
     }
     if (!indices.length) return null;
     const selected = Uint32Array.from(indices);
     const values = new Uint8Array(indices.length);
     values.fill(polygon.classValue);
-    return { indices: selected, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
+    return { indices: selected, values, bounds: { x: minX, y: actualMinY, width: maxX - minX + 1, height: actualMaxY - actualMinY + 1 } };
   }
 
   function applyPolygonVertexEdit(polygonId: string, vertexIndex: number, point: Point) {
