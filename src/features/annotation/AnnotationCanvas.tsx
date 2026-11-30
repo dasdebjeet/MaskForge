@@ -1122,7 +1122,12 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         before[cursor] = labels[index];
         cursor += 1;
       }
-      const entry: HistoryEntry = { indices, before, after };
+      const polygonBefore = polygonAnnotations;
+      const entry: HistoryEntry = {
+        indices, before, after,
+        polygonBefore,
+        polygonAfter: [],
+      };
       undoStackRef.current.push(entry);
       historyBytesRef.current += indices.byteLength + before.byteLength + after.byteLength;
       for (const redoEntry of redoStackRef.current) historyBytesRef.current -= redoEntry.indices.byteLength + redoEntry.before.byteLength + redoEntry.after.byteLength;
