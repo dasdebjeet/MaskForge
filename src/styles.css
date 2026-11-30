@@ -416,3 +416,10 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 @media (max-width: 560px) {
   .studio-polygon-actions { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Canvas selection, touch gestures and shortcut affordances */
+.studio-canvas.tool-select { cursor: crosshair; }
+.studio-canvas.tool-pan { cursor: grab; }
+.studio-canvas.tool-pan:active { cursor: grabbing; }
+.studio-canvas { touch-action: none; }

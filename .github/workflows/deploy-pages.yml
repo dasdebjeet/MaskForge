@@ -1,4 +1,4 @@
-name: GitHub Pages Preview Deployment
+name: Development Preview Deployment
 
 on:
   push:
@@ -18,9 +18,11 @@ concurrency:
   group: github-pages-deploy
   cancel-in-progress: false
 
+run-name: Publish preview for ${{ github.ref_name }}
+
 jobs:
   deploy:
-    name: Build & Publish Branch Preview
+    name: Build and Publish Development Preview
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

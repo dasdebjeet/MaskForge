@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { ArrowLeft, Brush, Eraser, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Tag, Trash2, Undo2, Pentagon } from "lucide-react";
+import { ArrowLeft, Brush, Eraser, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Tag, Trash2, Undo2, Pentagon, MousePointer2 } from "lucide-react";
 import { getAnnotation, getOriginalImage, saveAnnotation } from "../../storage/database";
 import type { AnnotationClass, AnnotationRecord, ImportedImage } from "../datasets/types";
 
 type AnnotationCanvasProps = { image: ImportedImage; onClose: () => void };
 type Point = { x: number; y: number };
 type DragState = { pointerId: number; start: Point; offset: Point };
-type Tool = "pan" | "brush" | "eraser" | "polygon";
+type SelectionRect = { x: number; y: number; width: number; height: number };
+type SelectionSnapshot = { indices: Uint32Array; values: Uint8Array; bounds: SelectionRect };
+type SelectionDrag = { pointerId: number; mode: "marquee" | "move"; start: Point; origin: SelectionRect; snapshot?: SelectionSnapshot; preview?: Point; currentRect?: SelectionRect };
+type PinchState = { distance: number; zoom: number; offset: Point; midpoint: Point };
+type Tool = "select" | "pan" | "brush" | "eraser" | "polygon";
 type HistoryEntry = { indices: Uint32Array; before: Uint8Array; after: Uint8Array };
 const HISTORY_LIMIT = 30;
 const HISTORY_MEMORY_LIMIT = 32 * 1024 * 1024;
 const MAX_STROKE_HISTORY_PIXELS = Math.floor(HISTORY_MEMORY_LIMIT / 32);
+const MAX_SELECTION_PIXELS = Math.floor(MAX_STROKE_HISTORY_PIXELS / 2);
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
@@ -88,6 +93,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const labelsRef = useRef<Uint8Array | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const strokeRef = useRef<{ pointerId: number; last: Point } | null>(null);
+  const activePointersRef = useRef(new Map<number, { point: Point; pointerType: string }>());
+  const pinchRef = useRef<PinchState | null>(null);
+  const selectionDragRef = useRef<SelectionDrag | null>(null);
   const strokeChangesRef = useRef<Map<number, number> | null>(null);
   const undoStackRef = useRef<HistoryEntry[]>([]);
   const redoStackRef = useRef<HistoryEntry[]>([]);
@@ -100,6 +108,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [cursor, setCursor] = useState<Point | null>(null);
   const [polygonPoints, setPolygonPoints] = useState<Point[]>([]);
+  const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
+  const [selectionPreview, setSelectionPreview] = useState<Point | null>(null);
   const [tool, setTool] = useState<Tool>("brush");
   const [brushSize, setBrushSize] = useState(24);
   const [classes, setClasses] = useState<AnnotationClass[]>([DEFAULT_CLASS]);
@@ -124,6 +134,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setMaskRevision(0);
     setHistoryRevision(0);
     setPolygonPoints([]);
+    setSelectionRect(null);
+    setSelectionPreview(null);
+    activePointersRef.current.clear();
+    pinchRef.current = null;
+    selectionDragRef.current = null;
     undoStackRef.current = [];
     redoStackRef.current = [];
     historyBytesRef.current = 0;
@@ -189,20 +204,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (tool !== "polygon") return;
-    function handlePolygonKeys(event: KeyboardEvent) {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-      if (event.key === "Escape") setPolygonPoints([]);
-      if (event.key === "Enter") {
-        event.preventDefault();
-        finishPolygon();
-      }
-    }
-    window.addEventListener("keydown", handlePolygonKeys);
-    return () => window.removeEventListener("keydown", handlePolygonKeys);
-  }, [polygonPoints, tool, bitmap, classes, activeClassId]);
-
   const fitScale = useMemo(() => {
     if (!bitmap || !viewport.width || !viewport.height) return 1;
     return Math.min(viewport.width / bitmap.width, viewport.height / bitmap.height);
@@ -262,6 +263,18 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (!rect) return;
     context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height);
     if (showMask && maskCanvasRef.current) context.drawImage(maskCanvasRef.current, rect.x, rect.y, rect.width, rect.height);
+    if (selectionRect) {
+      const delta = selectionPreview ?? { x: 0, y: 0 };
+      const left = rect.x + (selectionRect.x + delta.x) * rect.scale;
+      const top = rect.y + (selectionRect.y + delta.y) * rect.scale;
+      context.save();
+      context.strokeStyle = "#ff9a78";
+      context.lineWidth = 1.25;
+      context.setLineDash([7, 4]);
+      context.strokeRect(left, top, selectionRect.width * rect.scale, selectionRect.height * rect.scale);
+      context.setLineDash([]);
+      context.restore();
+    }
     if (tool === "polygon" && polygonPoints.length > 0) {
       context.beginPath();
       polygonPoints.forEach((point, index) => {
@@ -299,7 +312,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         context.setLineDash([]);
       }
     }
-  }, [activeClassId, bitmap, brushSize, classes, cursor, imageRect, maskRevision, polygonPoints, showMask, sourcePointAt, tool, viewport]);
+  }, [activeClassId, bitmap, brushSize, classes, cursor, imageRect, maskRevision, polygonPoints, selectionPreview, selectionRect, showMask, sourcePointAt, tool, viewport]);
 
   function localPoint(clientX: number, clientY: number, canvas: HTMLCanvasElement): Point {
     const bounds = canvas.getBoundingClientRect();
@@ -436,6 +449,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       labels[entry.indices[index]] = values[index];
     }
     redrawMaskOverlay();
+    setSelectionRect(null);
+    setSelectionPreview(null);
     setSaveMessage("UNSAVED CHANGES");
   }
 
@@ -489,12 +504,122 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setSaveMessage("UNSAVED CHANGES");
   }
 
+  function normalizedRect(a: Point, b: Point): SelectionRect {
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) };
+  }
+
+  function clampedSourcePoint(clientX: number, clientY: number, canvas: HTMLCanvasElement): Point | null {
+    const bounds = canvas.getBoundingClientRect();
+    const rect = imageRect();
+    if (!rect || !bitmap) return null;
+    return {
+      x: Math.min(bitmap.width, Math.max(0, (clientX - bounds.left - rect.x) / rect.scale)),
+      y: Math.min(bitmap.height, Math.max(0, (clientY - bounds.top - rect.y) / rect.scale)),
+    };
+  }
+
+  function createSelectionSnapshot(rectangle: SelectionRect): SelectionSnapshot | null {
+    const labels = labelsRef.current;
+    if (!labels || !bitmap) return null;
+    const x0 = Math.max(0, Math.floor(rectangle.x));
+    const y0 = Math.max(0, Math.floor(rectangle.y));
+    const x1 = Math.min(bitmap.width, Math.ceil(rectangle.x + rectangle.width));
+    const y1 = Math.min(bitmap.height, Math.ceil(rectangle.y + rectangle.height));
+    let count = 0;
+    for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (labels[y * bitmap.width + x] !== 0) count += 1;
+    if (!count || count > MAX_SELECTION_PIXELS) return null;
+    const indices = new Uint32Array(count);
+    const values = new Uint8Array(count);
+    let cursor = 0;
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        const index = y * bitmap.width + x;
+        const value = labels[index];
+        if (value === 0) continue;
+        indices[cursor] = index;
+        values[cursor] = value;
+        cursor += 1;
+      }
+    }
+    return { indices, values, bounds: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } };
+  }
+
+  function applySelectionMove(snapshot: SelectionSnapshot, delta: Point) {
+    const labels = labelsRef.current;
+    if (!labels || !bitmap) return;
+    const dx = Math.round(delta.x);
+    const dy = Math.round(delta.y);
+    if (!dx && !dy) return;
+    const changes = new Map<number, number>();
+    const destinationIndices = new Uint32Array(snapshot.indices.length);
+    for (let cursor = 0; cursor < snapshot.indices.length; cursor += 1) {
+      const sourceIndex = snapshot.indices[cursor];
+      if (!changes.has(sourceIndex)) changes.set(sourceIndex, labels[sourceIndex]);
+      const x = sourceIndex % bitmap.width;
+      const y = Math.floor(sourceIndex / bitmap.width);
+      const targetX = x + dx;
+      const targetY = y + dy;
+      if (targetX < 0 || targetY < 0 || targetX >= bitmap.width || targetY >= bitmap.height) {
+        destinationIndices[cursor] = 0xffffffff;
+        continue;
+      }
+      const targetIndex = targetY * bitmap.width + targetX;
+      destinationIndices[cursor] = targetIndex;
+      if (!changes.has(targetIndex)) changes.set(targetIndex, labels[targetIndex]);
+    }
+    for (const sourceIndex of snapshot.indices) labels[sourceIndex] = 0;
+    for (let cursor = 0; cursor < destinationIndices.length; cursor += 1) {
+      const targetIndex = destinationIndices[cursor];
+      if (targetIndex !== 0xffffffff) labels[targetIndex] = snapshot.values[cursor];
+    }
+    commitHistory(changes);
+    redrawMaskOverlay();
+    setSelectionRect({
+      x: Math.max(0, Math.min(bitmap.width, snapshot.bounds.x + dx)),
+      y: Math.max(0, Math.min(bitmap.height, snapshot.bounds.y + dy)),
+      width: Math.min(snapshot.bounds.width, bitmap.width - Math.max(0, Math.min(bitmap.width, snapshot.bounds.x + dx))),
+      height: Math.min(snapshot.bounds.height, bitmap.height - Math.max(0, Math.min(bitmap.height, snapshot.bounds.y + dy))),
+    });
+    setSelectionPreview(null);
+    setSaveMessage("UNSAVED CHANGES");
+  }
+
   function handlePointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (event.button !== 0) return;
-    const point = localPoint(event.clientX, event.clientY, event.currentTarget);
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const canvas = event.currentTarget;
+    canvas.setPointerCapture(event.pointerId);
+    activePointersRef.current.set(event.pointerId, { point: { x: event.clientX, y: event.clientY }, pointerType: event.pointerType });
+    const touchPointers = [...activePointersRef.current.values()].filter((pointer) => pointer.pointerType === "touch");
+    if (touchPointers.length >= 2) {
+      // A second finger means this is a gesture, not a paint stroke. Restore
+      // any first-finger brush stamps so pinch-to-zoom never leaves stray dots.
+      const pendingChanges = strokeChangesRef.current;
+      const labels = labelsRef.current;
+      if (pendingChanges && labels) {
+        for (const [index, previous] of pendingChanges) labels[index] = previous;
+        redrawMaskOverlay();
+      }
+      strokeRef.current = null;
+      strokeChangesRef.current = null;
+      dragRef.current = null;
+      selectionDragRef.current = null;
+      setSelectionPreview(null);
+      const first = touchPointers[0].point;
+      const second = touchPointers[1].point;
+      const firstLocal = localPoint(first.x, first.y, canvas);
+      const secondLocal = localPoint(second.x, second.y, canvas);
+      const midpoint = { x: (firstLocal.x + secondLocal.x) / 2, y: (firstLocal.y + secondLocal.y) / 2 };
+      pinchRef.current = {
+        distance: Math.max(1, Math.hypot(first.x - second.x, first.y - second.y)),
+        zoom,
+        offset,
+        midpoint,
+      };
+      return;
+    }
+    const point = localPoint(event.clientX, event.clientY, canvas);
     if (tool === "polygon") {
-      const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);
+      const sourcePoint = sourcePointAt(event.clientX, event.clientY, canvas);
       if (sourcePoint) setPolygonPoints((points) => points.length < 4096 ? [...points, sourcePoint] : points);
       return;
     }
@@ -502,16 +627,74 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       dragRef.current = { pointerId: event.pointerId, start: point, offset };
       return;
     }
-    const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);
+    const sourcePoint = sourcePointAt(event.clientX, event.clientY, canvas);
     if (!sourcePoint) return;
+    if (tool === "select") {
+      const selected = selectionRect
+        && sourcePoint.x >= selectionRect.x && sourcePoint.x <= selectionRect.x + selectionRect.width
+        && sourcePoint.y >= selectionRect.y && sourcePoint.y <= selectionRect.y + selectionRect.height;
+      if (selected) {
+        const snapshot = createSelectionSnapshot(selectionRect);
+        if (!snapshot) {
+          setSaveMessage("SELECTION EMPTY OR TOO LARGE · NARROW THE SELECTION");
+          return;
+        }
+        selectionDragRef.current = { pointerId: event.pointerId, mode: "move", start: sourcePoint, origin: selectionRect, snapshot };
+        selectionDragRef.current.preview = { x: 0, y: 0 };
+        setSelectionPreview({ x: 0, y: 0 });
+      } else {
+        selectionDragRef.current = { pointerId: event.pointerId, mode: "marquee", start: sourcePoint, origin: { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 } };
+        selectionDragRef.current.currentRect = { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 };
+        setSelectionRect({ x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 });
+        setSelectionPreview(null);
+      }
+      return;
+    }
+    setSelectionRect(null);
+    setSelectionPreview(null);
     strokeChangesRef.current = new Map();
     strokeRef.current = { pointerId: event.pointerId, last: sourcePoint };
     paintSegment(sourcePoint, sourcePoint);
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
-    const point = localPoint(event.clientX, event.clientY, event.currentTarget);
+    const canvas = event.currentTarget;
+    activePointersRef.current.set(event.pointerId, { point: { x: event.clientX, y: event.clientY }, pointerType: event.pointerType });
+    const touchPointers = [...activePointersRef.current.values()].filter((pointer) => pointer.pointerType === "touch");
+    const point = localPoint(event.clientX, event.clientY, canvas);
     setCursor(point);
+    if (pinchRef.current && touchPointers.length >= 2) {
+      const first = touchPointers[0].point;
+      const second = touchPointers[1].point;
+      const firstLocal = localPoint(first.x, first.y, canvas);
+      const secondLocal = localPoint(second.x, second.y, canvas);
+      const midpoint = { x: (firstLocal.x + secondLocal.x) / 2, y: (firstLocal.y + secondLocal.y) / 2 };
+      const pinch = pinchRef.current;
+      const distance = Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
+      const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pinch.zoom * distance / pinch.distance));
+      const ratio = nextZoom / pinch.zoom;
+      setOffset({
+        x: midpoint.x - viewport.width / 2 - (pinch.midpoint.x - viewport.width / 2 - pinch.offset.x) * ratio,
+        y: midpoint.y - viewport.height / 2 - (pinch.midpoint.y - viewport.height / 2 - pinch.offset.y) * ratio,
+      });
+      setZoom(nextZoom);
+      return;
+    }
+    const selectionDrag = selectionDragRef.current;
+    if (selectionDrag?.pointerId === event.pointerId) {
+      const source = clampedSourcePoint(event.clientX, event.clientY, canvas);
+      if (!source) return;
+      if (selectionDrag.mode === "marquee") {
+        const nextRect = normalizedRect(selectionDrag.start, source);
+        selectionDrag.currentRect = nextRect;
+        setSelectionRect(nextRect);
+      } else {
+        const delta = { x: source.x - selectionDrag.start.x, y: source.y - selectionDrag.start.y };
+        selectionDrag.preview = delta;
+        setSelectionPreview(delta);
+      }
+      return;
+    }
     const drag = dragRef.current;
     if (drag?.pointerId === event.pointerId) {
       setOffset({ x: drag.offset.x + point.x - drag.start.x, y: drag.offset.y + point.y - drag.start.y });
@@ -519,7 +702,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     const stroke = strokeRef.current;
     if (stroke?.pointerId === event.pointerId) {
-      const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);
+      const sourcePoint = sourcePointAt(event.clientX, event.clientY, canvas);
       if (!sourcePoint) {
         strokeRef.current = null;
         commitHistory(strokeChangesRef.current);
@@ -532,6 +715,18 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
+    activePointersRef.current.delete(event.pointerId);
+    if (pinchRef.current) pinchRef.current = null;
+    const selectionDrag = selectionDragRef.current;
+    if (selectionDrag?.pointerId === event.pointerId) {
+      if (selectionDrag.mode === "move" && selectionDrag.snapshot && selectionDrag.preview) {
+        applySelectionMove(selectionDrag.snapshot, selectionDrag.preview);
+      } else if (selectionDrag.mode === "marquee" && selectionDrag.currentRect && (selectionDrag.currentRect.width < 1 || selectionDrag.currentRect.height < 1)) {
+        setSelectionRect(null);
+      }
+      selectionDragRef.current = null;
+      setSelectionPreview(null);
+    }
     if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
     if (strokeRef.current?.pointerId === event.pointerId) {
       strokeRef.current = null;
@@ -544,12 +739,22 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   function handleWheel(event: ReactWheelEvent<HTMLCanvasElement>) {
     event.preventDefault();
     const point = localPoint(event.clientX, event.clientY, event.currentTarget);
-    const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+    const factor = Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0018));
     const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
     const ratio = next / zoom;
     setOffset((currentOffset) => ({
       x: (point.x - viewport.width / 2) * (1 - ratio) + currentOffset.x * ratio,
       y: (point.y - viewport.height / 2) * (1 - ratio) + currentOffset.y * ratio,
+    }));
+    setZoom(next);
+  }
+
+  function zoomBy(factor: number) {
+    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+    const ratio = next / zoom;
+    setOffset((currentOffset) => ({
+      x: currentOffset.x * ratio,
+      y: currentOffset.y * ratio,
     }));
     setZoom(next);
   }
@@ -641,6 +846,43 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
   }
 
+  useEffect(() => {
+    function handleEditorShortcut(event: KeyboardEvent) {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)) return;
+      const key = event.key.toLowerCase();
+      const modifier = event.ctrlKey || event.metaKey;
+      if (modifier && key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo(); else undo();
+        return;
+      }
+      if (modifier && key === "y") { event.preventDefault(); redo(); return; }
+      if (modifier && key === "s") { event.preventDefault(); void handleSave(); return; }
+      if (modifier || event.altKey) return;
+      if (key === "escape") {
+        if (polygonPoints.length) setPolygonPoints([]);
+        else { setSelectionRect(null); setSelectionPreview(null); selectionDragRef.current = null; }
+        return;
+      }
+      if (key === "enter" && tool === "polygon") { event.preventDefault(); finishPolygon(); return; }
+      if (event.repeat) return;
+      if (key === "v") { setTool("pan"); setPolygonPoints([]); }
+      else if (key === "s") { setTool("select"); setPolygonPoints([]); }
+      else if (key === "b") { setTool("brush"); setPolygonPoints([]); }
+      else if (key === "e") { setTool("eraser"); setPolygonPoints([]); }
+      else if (key === "p") { setTool("polygon"); setPolygonPoints([]); }
+      else if (key === "m") setShowMask((value) => !value);
+      else if (key === "+" || key === "=") zoomBy(1.2);
+      else if (key === "-") zoomBy(1 / 1.2);
+      else if (key === "0") resetView();
+      else if (key === "[") setBrushSize((value) => Math.max(1, value - 2));
+      else if (key === "]") setBrushSize((value) => Math.min(160, value + 2));
+    }
+    window.addEventListener("keydown", handleEditorShortcut);
+    return () => window.removeEventListener("keydown", handleEditorShortcut);
+  }, [polygonPoints, tool, zoom, viewport, selectionRect, selectionPreview, classes, activeClassId, bitmap, isSaving, showMask, image.id]);
+
   const sourcePoint = bitmap && cursor && canvasRef.current
     ? sourcePointAt(
         canvasRef.current.getBoundingClientRect().left + cursor.x,
@@ -658,23 +900,24 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       </header>
       <div className="studio-toolbar studio-tools">
         <div className="studio-tool-group">
-          <button className={tool === "pan" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); }} aria-pressed={tool === "pan"}><Hand size={14} /> Pan</button>
-          <button className={tool === "brush" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); }} aria-pressed={tool === "brush"}><Brush size={14} /> Brush</button>
-          <button className={tool === "eraser" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); }} aria-pressed={tool === "eraser"}><Eraser size={14} /> Eraser</button>
-          <button className={tool === "polygon" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); }} aria-pressed={tool === "polygon"}><Pentagon size={14} /> Polygon</button>
+          <button className={tool === "select" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("select"); setPolygonPoints([]); }} aria-pressed={tool === "select"} title="Select and move mask regions (S)"><MousePointer2 size={14} /> Select</button>
+          <button className={tool === "pan" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); }} aria-pressed={tool === "pan"} title="Pan canvas (V)"><Hand size={14} /> Pan</button>
+          <button className={tool === "brush" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); }} aria-pressed={tool === "brush"} title="Brush (B)"><Brush size={14} /> Brush</button>
+          <button className={tool === "eraser" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); }} aria-pressed={tool === "eraser"} title="Eraser (E)"><Eraser size={14} /> Eraser</button>
+          <button className={tool === "polygon" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); }} aria-pressed={tool === "polygon"} title="Polygon (P)"><Pentagon size={14} /> Polygon</button>
           {tool !== "polygon" && <label className="brush-size-control"><span>SIZE</span><input type="range" min="1" max="160" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} /><output>{brushSize}px</output></label>}
         </div>
         <div className="studio-tool-group studio-zoom-controls">
           <button aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(MIN_ZOOM, value / 1.2))}><Minus size={14} /></button>
-          <span>{Math.round(zoom * 100)}%</span>
+          <span title="Mouse wheel / pinch to zoom · + / − keys">{Math.round(zoom * 100)}%</span>
           <button aria-label="Zoom in" onClick={() => setZoom((value) => Math.min(MAX_ZOOM, value * 1.2))}><Plus size={14} /></button>
           <button aria-label="Reset view" onClick={resetView}><RotateCcw size={13} /></button>
         </div>
       </div>
       <div className="studio-toolbar studio-history-actions">
         <div className="studio-tool-group">
-          <button className="studio-tool-button" onClick={undo} disabled={undoStackRef.current.length === 0} title="Undo last stroke"><Undo2 size={14} /> Undo</button>
-          <button className="studio-tool-button" onClick={redo} disabled={redoStackRef.current.length === 0} title="Redo last undone stroke"><Redo2 size={14} /> Redo</button>
+          <button className="studio-tool-button" onClick={undo} disabled={undoStackRef.current.length === 0} title="Undo (Ctrl/⌘+Z)"><Undo2 size={14} /> Undo</button>
+          <button className="studio-tool-button" onClick={redo} disabled={redoStackRef.current.length === 0} title="Redo (Ctrl/⌘+Shift+Z)"><Redo2 size={14} /> Redo</button>
         </div>
         <span className="studio-mask-format" title={`History revision ${historyRevision}; individual strokes are capped to protect browser memory`}>HISTORY · {undoStackRef.current.length} UNDO · {redoStackRef.current.length} REDO · 32 MB RETAINED LIMIT</span>
       </div>
@@ -700,7 +943,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           {error && <div className="studio-state studio-error">{error}</div>}
           <canvas
             ref={canvasRef}
-            className={bitmap ? `studio-canvas ${tool === "brush" ? "tool-brush" : tool === "eraser" ? "tool-eraser" : tool === "polygon" ? "tool-polygon" : ""}` : "studio-canvas is-hidden"}
+            className={bitmap ? `studio-canvas ${tool === "brush" ? "tool-brush" : tool === "eraser" ? "tool-eraser" : tool === "polygon" ? "tool-polygon" : tool === "select" ? "tool-select" : ""}` : "studio-canvas is-hidden"}
             aria-label={`Image annotation viewport for ${image.name}`}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -722,9 +965,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       <footer className="studio-statusbar">
         <span>{bitmap ? "SOURCE IMAGE · READ ONLY" : "SOURCE IMAGE"}</span>
         <span>{sourcePoint ? `X ${Math.floor(sourcePoint.x)} · Y ${Math.floor(sourcePoint.y)}` : "X — · Y —"}</span>
-        <span>{saveMessage}</span>
+        <span title="Shortcuts: V pan · S select · B brush · E eraser · P polygon · M mask · Ctrl/⌘+Z undo · Ctrl/⌘+S save">{saveMessage}</span>
       </footer>
-      <div className="studio-next-step">SEMANTIC MASK <span>—</span> INTEGER PIXEL LABELS, LEGACY UPGRADE, VISIBILITY AND CLEAR · UNDO, REDO AND POLYGON TOOLS</div>
+      <div className="studio-next-step">CANVAS SHORTCUTS <span>—</span> V PAN · S SELECT/MOVE · B BRUSH · E ERASER · P POLYGON · M MASK · +/− ZOOM · 0 RESET · CTRL/⌘+Z UNDO · CTRL/⌘+S SAVE</div>
     </section>
   );
 }
