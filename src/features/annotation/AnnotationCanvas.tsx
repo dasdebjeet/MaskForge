@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { ArrowLeft, Brush, Eraser, Hand, Minus, Plus, RotateCcw, Save, Tag } from "lucide-react";
+import { ArrowLeft, Brush, Eraser, Eye, EyeOff, Hand, Minus, Plus, RotateCcw, Save, Tag, Trash2 } from "lucide-react";
 import { getAnnotation, getOriginalImage, saveAnnotation } from "../../storage/database";
 import type { AnnotationClass, AnnotationRecord, ImportedImage } from "../datasets/types";
 
@@ -10,13 +10,66 @@ type Tool = "pan" | "brush" | "eraser";
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
-const DEFAULT_CLASS: AnnotationClass = { id: "foreground", name: "Foreground", color: "#ff7048" };
-const CLASS_COLORS = ["#ff7048", "#6b91ff", "#a4c66a", "#c58be8", "#e6bd65", "#55c4b0"];
+const DEFAULT_CLASS: AnnotationClass = { id: "foreground", value: 1, name: "Foreground", color: "#ff7048" };
+
+function hueToHex(hue: number): string {
+  const saturation = 0.72;
+  const lightness = 0.66;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const section = hue / 60;
+  const secondary = chroma * (1 - Math.abs((section % 2) - 1));
+  const [red, green, blue] = section < 1 ? [chroma, secondary, 0]
+    : section < 2 ? [secondary, chroma, 0]
+      : section < 3 ? [0, chroma, secondary]
+        : section < 4 ? [0, secondary, chroma]
+          : section < 5 ? [secondary, 0, chroma] : [chroma, 0, secondary];
+  const match = lightness - chroma / 2;
+  return "#" + [red, green, blue].map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0")).join("");
+}
+
+function hexToRgb(color: string): [number, number, number] {
+  const normalized = color.startsWith("#") ? color.slice(1) : color;
+  const value = normalized.length === 3 ? normalized.split("").map((part) => part + part).join("") : normalized;
+  const parsed = Number.parseInt(value, 16);
+  return [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255];
+}
+
+async function decodeLegacyMask(mask: Blob, width: number, height: number, classes: AnnotationClass[]) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("This browser could not decode the saved annotation.");
+  const bitmap = await createImageBitmap(mask);
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const pixels = context.getImageData(0, 0, width, height).data;
+  const colors = classes.map((item) => ({ value: item.value, rgb: hexToRgb(item.color) }));
+  const labels = new Uint8Array(width * height);
+  for (let pixel = 0; pixel < labels.length; pixel += 1) {
+    const offset = pixel * 4;
+    if (pixels[offset + 3] < 96) continue;
+    let nearestValue = 0;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const candidate of colors) {
+      const distance = (pixels[offset] - candidate.rgb[0]) ** 2
+        + (pixels[offset + 1] - candidate.rgb[1]) ** 2
+        + (pixels[offset + 2] - candidate.rgb[2]) ** 2;
+      if (distance < nearestDistance) {
+        nearestValue = candidate.value;
+        nearestDistance = distance;
+      }
+    }
+    labels[pixel] = nearestValue;
+  }
+  return labels;
+}
 
 export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const labelsRef = useRef<Uint8Array | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const strokeRef = useRef<{ pointerId: number; last: Point } | null>(null);
   const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
@@ -32,6 +85,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [activeClassId, setActiveClassId] = useState(DEFAULT_CLASS.id);
   const [className, setClassName] = useState("");
   const [maskRevision, setMaskRevision] = useState(0);
+  const [showMask, setShowMask] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("UNSAVED CHANGES");
 
@@ -46,7 +100,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setClasses([DEFAULT_CLASS]);
     setActiveClassId(DEFAULT_CLASS.id);
     setMaskRevision(0);
+    setShowMask(true);
     setSaveMessage("UNSAVED CHANGES");
+    labelsRef.current = null;
 
     Promise.all([getOriginalImage(image.id), getAnnotation(image.id)])
       .then(async ([blob, annotation]) => {
@@ -54,20 +110,30 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         const source = await createImageBitmap(blob);
         if (cancelled) { source.close(); return; }
         decoded = source;
+        const labels = new Uint8Array(source.width * source.height);
+        if (annotation) {
+          const normalizedClasses = annotation.classes.length
+            ? annotation.classes.map((item, index) => ({ ...item, value: item.value ?? index + 1 }))
+            : [DEFAULT_CLASS];
+          if (annotation.mask instanceof Blob) {
+            const migrated = await decodeLegacyMask(annotation.mask, source.width, source.height, normalizedClasses);
+            labels.set(migrated.subarray(0, labels.length));
+          } else {
+            const stored = new Uint8Array(annotation.mask.slice(0));
+            labels.set(stored.subarray(0, labels.length));
+          }
+          setClasses(normalizedClasses.length ? normalizedClasses : [DEFAULT_CLASS]);
+          setActiveClassId(normalizedClasses[0]?.id ?? DEFAULT_CLASS.id);
+          setSaveMessage(annotation.mask instanceof Blob
+            ? "LEGACY MASK LOADED · SAVE TO UPGRADE"
+            : `SAVED ${new Date(annotation.updatedAt).toLocaleString()}`);
+        }
+        if (cancelled) { source.close(); return; }
+        labelsRef.current = labels;
         const maskCanvas = document.createElement("canvas");
         maskCanvas.width = source.width;
         maskCanvas.height = source.height;
         maskCanvasRef.current = maskCanvas;
-        if (annotation) {
-          const maskBitmap = await createImageBitmap(annotation.mask);
-          const context = maskCanvas.getContext("2d");
-          context?.drawImage(maskBitmap, 0, 0);
-          maskBitmap.close();
-          setClasses(annotation.classes.length ? annotation.classes : [DEFAULT_CLASS]);
-          setActiveClassId(annotation.classes[0]?.id ?? DEFAULT_CLASS.id);
-          setSaveMessage(`SAVED ${new Date(annotation.updatedAt).toLocaleString()}`);
-        }
-        if (cancelled) { source.close(); return; }
         setBitmap(source);
         setLoading(false);
       })
@@ -81,6 +147,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       cancelled = true;
       decoded?.close();
       maskCanvasRef.current = null;
+      labelsRef.current = null;
     };
   }, [image.id]);
 
@@ -110,12 +177,32 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const sourcePointAt = useCallback((clientX: number, clientY: number, canvas: HTMLCanvasElement): Point | null => {
     const bounds = canvas.getBoundingClientRect();
     const rect = imageRect();
-    if (!rect) return null;
+    if (!rect || !bitmap) return null;
     const x = (clientX - bounds.left - rect.x) / rect.scale;
     const y = (clientY - bounds.top - rect.y) / rect.scale;
-    if (x < 0 || y < 0 || x >= bitmap!.width || y >= bitmap!.height) return null;
+    if (x < 0 || y < 0 || x >= bitmap.width || y >= bitmap.height) return null;
     return { x, y };
   }, [bitmap, imageRect]);
+
+  useEffect(() => {
+    const canvas = maskCanvasRef.current;
+    const labels = labelsRef.current;
+    if (!canvas || !bitmap || !labels) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const imageData = context.createImageData(bitmap.width, bitmap.height);
+    const colorByValue = new Map(classes.map((item) => [item.value, hexToRgb(item.color)]));
+    for (let pixel = 0; pixel < labels.length; pixel += 1) {
+      const color = colorByValue.get(labels[pixel]);
+      if (!color) continue;
+      const offset = pixel * 4;
+      imageData.data[offset] = color[0];
+      imageData.data[offset + 1] = color[1];
+      imageData.data[offset + 2] = color[2];
+      imageData.data[offset + 3] = 158;
+    }
+    context.putImageData(imageData, 0, 0);
+  }, [bitmap, classes]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -132,47 +219,76 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const rect = imageRect();
     if (!rect) return;
     context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height);
-    const maskCanvas = maskCanvasRef.current;
-    if (maskCanvas) context.drawImage(maskCanvas, rect.x, rect.y, rect.width, rect.height);
+    if (showMask && maskCanvasRef.current) context.drawImage(maskCanvasRef.current, rect.x, rect.y, rect.width, rect.height);
     if (cursor && tool !== "pan") {
       const bounds = canvas.getBoundingClientRect();
       const source = sourcePointAt(bounds.left + cursor.x, bounds.top + cursor.y, canvas);
       if (source) {
         context.beginPath();
         context.arc(rect.x + source.x * rect.scale, rect.y + source.y * rect.scale, Math.max(2, brushSize * rect.scale / 2), 0, Math.PI * 2);
-        context.strokeStyle = tool === "eraser" ? "#f4eee5" : (classes.find((item) => item.id === activeClassId)?.color ?? "#ff7048");
+        context.strokeStyle = tool === "eraser" ? "#f4eee5" : (classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color);
         context.lineWidth = 1.25;
         context.setLineDash([3, 3]);
         context.stroke();
         context.setLineDash([]);
       }
     }
-  }, [activeClassId, bitmap, brushSize, classes, cursor, imageRect, maskRevision, sourcePointAt, tool, viewport]);
+  }, [activeClassId, bitmap, brushSize, classes, cursor, imageRect, maskRevision, showMask, sourcePointAt, tool, viewport]);
 
   function localPoint(clientX: number, clientY: number, canvas: HTMLCanvasElement): Point {
     const bounds = canvas.getBoundingClientRect();
     return { x: clientX - bounds.left, y: clientY - bounds.top };
   }
 
+  function stamp(point: Point, label: number) {
+    const labels = labelsRef.current;
+    if (!labels || !bitmap) return;
+    const radius = brushSize / 2;
+    const minX = Math.max(0, Math.floor(point.x - radius));
+    const maxX = Math.min(bitmap.width - 1, Math.ceil(point.x + radius));
+    const minY = Math.max(0, Math.floor(point.y - radius));
+    const maxY = Math.min(bitmap.height - 1, Math.ceil(point.y + radius));
+    const radiusSquared = radius * radius;
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        const dx = x + 0.5 - point.x;
+        const dy = y + 0.5 - point.y;
+        const isCenterPixel = x === Math.floor(point.x) && y === Math.floor(point.y);
+        if (isCenterPixel || dx * dx + dy * dy <= radiusSquared) labels[y * bitmap.width + x] = label;
+      }
+    }
+  }
+
   function paintSegment(from: Point, to: Point) {
-    const maskCanvas = maskCanvasRef.current;
-    const context = maskCanvas?.getContext("2d");
-    if (!context) return;
-    context.save();
-    context.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
-    context.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
-    context.fillStyle = context.strokeStyle;
-    context.lineWidth = brushSize;
-    context.lineCap = "round";
-    context.lineJoin = "round";
-    context.beginPath();
-    context.moveTo(from.x, from.y);
-    context.lineTo(to.x, to.y);
-    context.stroke();
-    context.beginPath();
-    context.arc(to.x, to.y, brushSize / 2, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
+    const label = tool === "eraser" ? 0 : (classes.find((item) => item.id === activeClassId)?.value ?? 1);
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    const spacing = Math.max(1, brushSize / 4);
+    const steps = Math.max(1, Math.ceil(distance / spacing));
+    for (let step = 0; step <= steps; step += 1) {
+      const ratio = step / steps;
+      stamp({ x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio }, label);
+    }
+
+    // Update only the visible overlay along this stroke. The integer raster
+    // remains authoritative; this RGBA canvas is a disposable display layer.
+    const overlayContext = maskCanvasRef.current?.getContext("2d");
+    if (overlayContext) {
+      overlayContext.save();
+      overlayContext.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
+      overlayContext.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
+      overlayContext.fillStyle = overlayContext.strokeStyle;
+      overlayContext.lineWidth = brushSize;
+      overlayContext.lineCap = "round";
+      overlayContext.lineJoin = "round";
+      overlayContext.beginPath();
+      overlayContext.moveTo(from.x, from.y);
+      overlayContext.lineTo(to.x, to.y);
+      overlayContext.stroke();
+      overlayContext.beginPath();
+      overlayContext.arc(to.x, to.y, brushSize / 2, 0, Math.PI * 2);
+      overlayContext.fill();
+      overlayContext.restore();
+    }
     setMaskRevision((value) => value + 1);
     setSaveMessage("UNSAVED CHANGES");
   }
@@ -202,7 +318,10 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const stroke = strokeRef.current;
     if (stroke?.pointerId === event.pointerId) {
       const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);
-      if (!sourcePoint) return;
+      if (!sourcePoint) {
+        strokeRef.current = null;
+        return;
+      }
       paintSegment(stroke.last, sourcePoint);
       strokeRef.current = { ...stroke, last: sourcePoint };
     }
@@ -231,25 +350,46 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
 
   function addClass() {
     const name = className.trim();
-    if (!name || classes.some((item) => item.name.toLowerCase() === name.toLowerCase())) return;
-    const nextClass = { id: crypto.randomUUID(), name, color: CLASS_COLORS[classes.length % CLASS_COLORS.length] };
+    if (!name || classes.length >= 255 || classes.some((item) => item.name.toLowerCase() === name.toLowerCase())) return;
+    const nextClass: AnnotationClass = {
+      id: crypto.randomUUID(),
+      value: Math.max(0, ...classes.map((item) => item.value)) + 1,
+      name,
+      color: hueToHex((classes.length * 137.508) % 360),
+    };
     setClasses((current) => [...current, nextClass]);
     setActiveClassId(nextClass.id);
     setClassName("");
     setSaveMessage("UNSAVED CHANGES");
   }
 
+  function clearMask() {
+    const labels = labelsRef.current;
+    if (!labels) return;
+    labels.fill(0);
+    const context = maskCanvasRef.current?.getContext("2d");
+    context?.clearRect(0, 0, bitmap?.width ?? 0, bitmap?.height ?? 0);
+    setMaskRevision((value) => value + 1);
+    setSaveMessage("UNSAVED CHANGES");
+  }
+
   async function handleSave() {
-    const maskCanvas = maskCanvasRef.current;
-    if (!bitmap || !maskCanvas || isSaving) return;
+    const labels = labelsRef.current;
+    if (!bitmap || !labels || isSaving) return;
     setIsSaving(true);
     try {
-      const mask = await new Promise<Blob>((resolve, reject) => {
-        maskCanvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not encode the annotation mask.")), "image/png");
-      });
       const record: AnnotationRecord = {
-        id: image.id, imageId: image.id, width: bitmap.width, height: bitmap.height,
-        classes, mask, updatedAt: Date.now(),
+        id: image.id,
+        imageId: image.id,
+        width: bitmap.width,
+        height: bitmap.height,
+        classes,
+        mask: (() => {
+          const buffer = new ArrayBuffer(labels.byteLength);
+          new Uint8Array(buffer).set(labels);
+          return buffer;
+        })(),
+        updatedAt: Date.now(),
       };
       await saveAnnotation(record);
       setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);
@@ -261,11 +401,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
   }
 
-  const sourcePoint = bitmap && cursor
+  const sourcePoint = bitmap && cursor && canvasRef.current
     ? sourcePointAt(
-        (canvasRef.current?.getBoundingClientRect().left ?? 0) + cursor.x,
-        (canvasRef.current?.getBoundingClientRect().top ?? 0) + cursor.y,
-        canvasRef.current!,
+        canvasRef.current.getBoundingClientRect().left + cursor.x,
+        canvasRef.current.getBoundingClientRect().top + cursor.y,
+        canvasRef.current,
       )
     : null;
 
@@ -290,6 +430,13 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           <button aria-label="Reset view" onClick={resetView}><RotateCcw size={13} /></button>
         </div>
       </div>
+      <div className="studio-toolbar studio-mask-actions">
+        <span className="studio-mask-format">PIXEL LABELS · UINT8 · 0 = BACKGROUND</span>
+        <div className="studio-tool-group">
+          <button className="studio-tool-button" onClick={() => setShowMask((value) => !value)} aria-pressed={showMask}>{showMask ? <Eye size={14} /> : <EyeOff size={14} />}{showMask ? "Hide mask" : "Show mask"}</button>
+          <button className="studio-tool-button studio-clear-mask" onClick={clearMask} disabled={!bitmap}><Trash2 size={14} /> Clear mask</button>
+        </div>
+      </div>
       <div className="studio-editor-body">
         <div className="studio-viewport" ref={viewportRef}>
           {loading && <div className="studio-state">Loading original image and annotation…</div>}
@@ -308,11 +455,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           <div className="studio-crosshair" aria-hidden="true"><span /><span /></div>
         </div>
         <aside className="class-panel">
-          <div className="class-panel-heading"><div><span className="section-kicker">SEMANTIC LABELS</span><h3><Tag size={15} /> Classes</h3></div><span>{classes.length.toString().padStart(2, "0")}</span></div>
+          <div className="class-panel-heading"><div><span className="section-kicker">SEMANTIC LABELS</span><h3><Tag size={15} /> Classes</h3></div><span>{classes.length.toString().padStart(2, "0")}/255</span></div>
           <div className="class-list">{classes.map((item) => <button key={item.id} className={activeClassId === item.id ? "class-item active" : "class-item"} onClick={() => { setActiveClassId(item.id); if (tool === "pan") setTool("brush"); }}><span className="class-swatch" style={{ backgroundColor: item.color }} /><span>{item.name}</span><span className="class-selected">{activeClassId === item.id ? "ACTIVE" : ""}</span></button>)}</div>
-          <form className="class-add-form" onSubmit={(event) => { event.preventDefault(); addClass(); }}><input value={className} onChange={(event) => setClassName(event.target.value)} placeholder="New class name" aria-label="New class name" maxLength={32} /><button type="submit" disabled={!className.trim() || classes.some((item) => item.name.toLowerCase() === className.trim().toLowerCase())}>Add</button></form>
-          <p className="class-panel-hint">Choose a class, then paint on the image. Eraser removes mask pixels without changing the source.</p>
-          <div className="class-panel-footer"><span>MASK STORAGE</span><strong>PNG · {bitmap ? `${bitmap.width} × ${bitmap.height}` : "—"}</strong></div>
+          <form className="class-add-form" onSubmit={(event) => { event.preventDefault(); addClass(); }}><input value={className} onChange={(event) => setClassName(event.target.value)} placeholder="New class name" aria-label="New class name" maxLength={32} /><button type="submit" disabled={!className.trim() || classes.length >= 255 || classes.some((item) => item.name.toLowerCase() === className.trim().toLowerCase())}>Add</button></form>
+          <p className="class-panel-hint">Choose a class, then paint on the image. Each pixel stores one integer label; eraser writes background label 0. The original image remains read-only.</p>
+          <div className="class-panel-footer"><span>MASK STORAGE</span><strong>UINT8 · {bitmap ? `${bitmap.width} × ${bitmap.height}` : "—"}</strong></div>
         </aside>
       </div>
       <footer className="studio-statusbar">
@@ -320,7 +467,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         <span>{sourcePoint ? `X ${Math.floor(sourcePoint.x)} · Y ${Math.floor(sourcePoint.y)}` : "X — · Y —"}</span>
         <span>{saveMessage}</span>
       </footer>
-      <div className="studio-next-step">SEMANTIC MASK <span>—</span> BRUSH, ERASER, CLASS LABELS AND LOCAL PERSISTENCE · INSTANCE IDs AND HISTORY FOLLOW NEXT</div>
+      <div className="studio-next-step">SEMANTIC MASK <span>—</span> INTEGER PIXEL LABELS, LEGACY UPGRADE, VISIBILITY AND CLEAR · HISTORY AND POLYGONS FOLLOW NEXT</div>
     </section>
   );
 }

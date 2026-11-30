@@ -1,4 +1,4 @@
-import type { AnnotationRecord, DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord } from "../features/datasets/types";
+import type { AnnotationRecord, DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
 
 const DATABASE_NAME = "maskforge-local";
 const DATABASE_VERSION = 3;
@@ -102,11 +102,11 @@ export async function getOriginalImage(imageId: string): Promise<Blob | undefine
   });
 }
 
-export async function getAnnotation(imageId: string): Promise<AnnotationRecord | undefined> {
+export async function getAnnotation(imageId: string): Promise<StoredAnnotationRecord | undefined> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const request = db.transaction("annotations", "readonly").objectStore("annotations").get(imageId);
-    request.onsuccess = () => resolve(request.result as AnnotationRecord | undefined);
+    request.onsuccess = () => resolve(request.result as StoredAnnotationRecord | undefined);
     request.onerror = () => reject(request.error ?? new Error("Could not load the annotation."));
   });
 }
