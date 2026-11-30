@@ -2,14 +2,8 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches:
-      - main
-      - development
-      - "feature/**"
-      - "fix/**"
-      - "refactor/**"
-      - "chore/**"
-      - "experiment/**"
+    branches-ignore:
+      - gh-pages
   workflow_dispatch:
 
 permissions:
