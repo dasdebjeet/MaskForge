@@ -31,7 +31,19 @@ function hueToHex(hue: number): string {
   return "#" + [red, green, blue].map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0")).join("");
 }
 
-function pointInPolygon(point: Point, vertices: Point[]): boolean {\n  let inside = false;\n  for (let current = 0, previous = vertices.length - 1; current < vertices.length; previous = current, current += 1) {\n    const a = vertices[current];\n    const b = vertices[previous];\n    const intersects = (a.y > point.y) !== (b.y > point.y)\n      && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x;\n    if (intersects) inside = !inside;\n  }\n  return inside;\n}\n\nfunction hexToRgb(color: string): [number, number, number] {
+function pointInPolygon(point: Point, vertices: Point[]): boolean {
+  let inside = false;
+  for (let current = 0, previous = vertices.length - 1; current < vertices.length; previous = current, current += 1) {
+    const a = vertices[current];
+    const b = vertices[previous];
+    const intersects = (a.y > point.y) !== (b.y > point.y)
+      && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+function hexToRgb(color: string): [number, number, number] {
   const normalized = color.startsWith("#") ? color.slice(1) : color;
   const value = normalized.length === 3 ? normalized.split("").map((part) => part + part).join("") : normalized;
   const parsed = Number.parseInt(value, 16);
@@ -86,7 +98,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
-  const [cursor, setCursor] = useState<Point | null>(null);\n  const [polygonPoints, setPolygonPoints] = useState<Point[]>([]);
+  const [cursor, setCursor] = useState<Point | null>(null);
+  const [polygonPoints, setPolygonPoints] = useState<Point[]>([]);
   const [tool, setTool] = useState<Tool>("brush");
   const [brushSize, setBrushSize] = useState(24);
   const [classes, setClasses] = useState<AnnotationClass[]>([DEFAULT_CLASS]);
@@ -109,7 +122,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setClasses([DEFAULT_CLASS]);
     setActiveClassId(DEFAULT_CLASS.id);
     setMaskRevision(0);
-    setHistoryRevision(0);\n    setPolygonPoints([]);
+    setHistoryRevision(0);
+    setPolygonPoints([]);
     undoStackRef.current = [];
     redoStackRef.current = [];
     historyBytesRef.current = 0;
@@ -247,7 +261,31 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (!rect) return;
     context.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height);
     if (showMask && maskCanvasRef.current) context.drawImage(maskCanvasRef.current, rect.x, rect.y, rect.width, rect.height);
-    if (tool === "polygon" && polygonPoints.length > 0) {\n      context.beginPath();\n      polygonPoints.forEach((point, index) => {\n        const x = rect.x + point.x * rect.scale;\n        const y = rect.y + point.y * rect.scale;\n        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);\n      });\n      if (cursor) {\n        const bounds = canvas.getBoundingClientRect();\n        const hover = sourcePointAt(bounds.left + cursor.x, bounds.top + cursor.y, canvas);\n        if (hover) context.lineTo(rect.x + hover.x * rect.scale, rect.y + hover.y * rect.scale);\n      }\n      context.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;\n      context.lineWidth = 1.5;\n      context.setLineDash([5, 4]);\n      context.stroke();\n      context.setLineDash([]);\n      for (const point of polygonPoints) {\n        context.beginPath();\n        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 3.5, 0, Math.PI * 2);\n        context.fillStyle = "#f4eee5";\n        context.fill();\n      }\n    }\n    if (cursor && (tool === "brush" || tool === "eraser")) {
+    if (tool === "polygon" && polygonPoints.length > 0) {
+      context.beginPath();
+      polygonPoints.forEach((point, index) => {
+        const x = rect.x + point.x * rect.scale;
+        const y = rect.y + point.y * rect.scale;
+        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
+      });
+      if (cursor) {
+        const bounds = canvas.getBoundingClientRect();
+        const hover = sourcePointAt(bounds.left + cursor.x, bounds.top + cursor.y, canvas);
+        if (hover) context.lineTo(rect.x + hover.x * rect.scale, rect.y + hover.y * rect.scale);
+      }
+      context.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
+      context.lineWidth = 1.5;
+      context.setLineDash([5, 4]);
+      context.stroke();
+      context.setLineDash([]);
+      for (const point of polygonPoints) {
+        context.beginPath();
+        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 3.5, 0, Math.PI * 2);
+        context.fillStyle = "#f4eee5";
+        context.fill();
+      }
+    }
+    if (cursor && (tool === "brush" || tool === "eraser")) {
       const bounds = canvas.getBoundingClientRect();
       const source = sourcePointAt(bounds.left + cursor.x, bounds.top + cursor.y, canvas);
       if (source) {
@@ -453,7 +491,12 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (event.button !== 0) return;
     const point = localPoint(event.clientX, event.clientY, event.currentTarget);
     event.currentTarget.setPointerCapture(event.pointerId);
-    if (tool === "polygon") {\n      const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);\n      if (sourcePoint) setPolygonPoints((points) => [...points, sourcePoint]);\n      return;\n    }\n    if (tool === "pan") {
+    if (tool === "polygon") {
+      const sourcePoint = sourcePointAt(event.clientX, event.clientY, event.currentTarget);
+      if (sourcePoint) setPolygonPoints((points) => [...points, sourcePoint]);
+      return;
+    }
+    if (tool === "pan") {
       dragRef.current = { pointerId: event.pointerId, start: point, offset };
       return;
     }
@@ -615,7 +658,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         <div className="studio-tool-group">
           <button className={tool === "pan" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); }} aria-pressed={tool === "pan"}><Hand size={14} /> Pan</button>
           <button className={tool === "brush" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); }} aria-pressed={tool === "brush"}><Brush size={14} /> Brush</button>
-          <button className={tool === "eraser" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); }} aria-pressed={tool === "eraser"}><Eraser size={14} /> Eraser</button>\n          <button className={tool === "polygon" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); }} aria-pressed={tool === "polygon"}><Pentagon size={14} /> Polygon</button>
+          <button className={tool === "eraser" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); }} aria-pressed={tool === "eraser"}><Eraser size={14} /> Eraser</button>
+          <button className={tool === "polygon" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); }} aria-pressed={tool === "polygon"}><Pentagon size={14} /> Polygon</button>
           <label className="brush-size-control"><span>SIZE</span><input type="range" min="1" max="160" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} /><output>{brushSize}px</output></label>
         </div>
         <div className="studio-tool-group studio-zoom-controls">
@@ -632,7 +676,16 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         </div>
         <span className="studio-mask-format" title={`History revision ${historyRevision}; individual strokes are capped to protect browser memory`}>HISTORY · {undoStackRef.current.length} UNDO · {redoStackRef.current.length} REDO · 32 MB RETAINED LIMIT</span>
       </div>
-      {tool === "polygon" && (\n        <div className="studio-toolbar studio-polygon-actions">\n          <span className="studio-mask-format">POLYGON · {polygonPoints.length} VERTICES · ENTER TO FINISH · ESC TO CANCEL</span>\n          <div className="studio-tool-group">\n            <button className="studio-tool-button" onClick={() => setPolygonPoints([])} disabled={polygonPoints.length === 0}>Cancel</button>\n            <button className="studio-tool-button active" onClick={finishPolygon} disabled={polygonPoints.length < 3}>Finish polygon</button>\n          </div>\n        </div>\n      )}\n      <div className="studio-toolbar studio-mask-actions">
+      {tool === "polygon" && (
+        <div className="studio-toolbar studio-polygon-actions">
+          <span className="studio-mask-format">POLYGON · {polygonPoints.length} VERTICES · ENTER TO FINISH · ESC TO CANCEL</span>
+          <div className="studio-tool-group">
+            <button className="studio-tool-button" onClick={() => setPolygonPoints([])} disabled={polygonPoints.length === 0}>Cancel</button>
+            <button className="studio-tool-button active" onClick={finishPolygon} disabled={polygonPoints.length < 3}>Finish polygon</button>
+          </div>
+        </div>
+      )}
+      <div className="studio-toolbar studio-mask-actions">
         <span className="studio-mask-format">PIXEL LABELS · UINT8 · 0 = BACKGROUND</span>
         <div className="studio-tool-group">
           <button className="studio-tool-button" onClick={() => setShowMask((value) => !value)} aria-pressed={showMask}>{showMask ? <Eye size={14} /> : <EyeOff size={14} />}{showMask ? "Hide mask" : "Show mask"}</button>
