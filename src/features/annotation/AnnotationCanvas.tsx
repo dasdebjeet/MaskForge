@@ -192,7 +192,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   useEffect(() => {
     if (tool !== "polygon") return;
     function handlePolygonKeys(event: KeyboardEvent) {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;\n      if (event.key === "Escape") setPolygonPoints([]);
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      if (event.key === "Escape") setPolygonPoints([]);
       if (event.key === "Enter") {
         event.preventDefault();
         finishPolygon();
