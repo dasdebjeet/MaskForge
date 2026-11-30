@@ -483,6 +483,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     redrawMaskOverlay();
     setPolygonAnnotations(nextPolygons);
     setSelectedPolygonId(null);
+    selectedMaskRef.current = null;
+    setSelectionRect(null);
+    setSelectionCount(0);
     setPolygonPoints([]);
     setSaveMessage(historyAvailable ? "UNSAVED CHANGES" : "POLYGON APPLIED · HISTORY RESET TO PROTECT MEMORY");
   }
@@ -681,44 +684,32 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const targetValue = labels[startIndex];
     if (targetValue === 0) return null;
 
-    // Scanline flood fill processes horizontal runs instead of checking eight
-    // neighbours for every pixel. This substantially reduces per-pixel work
-    // for the large, solid regions common in segmentation masks.
-    const visited = new Uint8Array(Math.ceil(labels.length / 8));
-    const queued = new Uint8Array(visited.length);
-    const queue = new Uint32Array(Math.min(labels.length, MAX_SELECTION_PIXELS + 1));
-    const runLengths = new Uint32Array(queue.length);
-    const isVisited = (index: number) => (visited[index >> 3] & (1 << (index & 7))) !== 0;
-    const markVisited = (index: number) => { visited[index >> 3] |= 1 << (index & 7); };
-    const isQueued = (index: number) => (queued[index >> 3] & (1 << (index & 7))) !== 0;
-    const markQueued = (index: number) => { queued[index >> 3] |= 1 << (index & 7); };
-    let head = 0;
-    let tail = 0;
-    queue[tail++] = startIndex;
-    markQueued(startIndex);
-    let selectedCount = 0;
-    let minX = bitmap.width;
-    let minY = bitmap.height;
-    let maxX = -1;
-    let maxY = -1;
+    // Queue one seed per unique horizontal run. This avoids allocating
+    // visited/queued bitmaps proportional to the entire source image.
     const width = bitmap.width;
     const height = bitmap.height;
+    const queue: number[] = [];
+    const queuedRuns = new Set<number>();
+    const runLengths: number[] = [];
+    const runStarts: number[] = [];
+    const firstRunStart = startY * width + startX;
+    queue.push(firstRunStart);
+    queuedRuns.add(firstRunStart);
+    let head = 0;
+    let selectedCount = 0;
+    let minX = width, minY = height, maxX = -1, maxY = -1;
 
-    while (head < tail) {
+    while (head < queue.length) {
       const seed = queue[head++];
-      if (isVisited(seed) || labels[seed] !== targetValue) continue;
       const y = Math.floor(seed / width);
       const rowStart = y * width;
-      let left = seed - rowStart;
+      const left = seed - rowStart;
       let right = left;
-
-      while (left > 0 && labels[rowStart + left - 1] === targetValue && !isVisited(rowStart + left - 1)) left -= 1;
-      while (right + 1 < width && labels[rowStart + right + 1] === targetValue && !isVisited(rowStart + right + 1)) right += 1;
+      while (right + 1 < width && labels[rowStart + right + 1] === targetValue) right += 1;
 
       const runLength = right - left + 1;
-      queue[head - 1] = rowStart + left;
-      runLengths[head - 1] = runLength;
-      for (let x = left; x <= right; x += 1) markVisited(rowStart + x);
+      runStarts.push(seed);
+      runLengths.push(runLength);
       selectedCount += runLength;
       if (selectedCount > MAX_SELECTION_PIXELS) return null;
       minX = Math.min(minX, left);
@@ -726,26 +717,26 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       minY = Math.min(minY, y);
       maxY = Math.max(maxY, y);
 
-      // Queue one seed per contiguous run in the rows above and below.
-      for (let adjacentY = y - 1; adjacentY <= y + 1; adjacentY += 2) {
+      // Adjacent rows are scanned with a one-pixel horizontal margin to
+      // retain 8-connectivity. A run key prevents duplicate queue entries.
+      for (const adjacentY of [y - 1, y + 1]) {
         if (adjacentY < 0 || adjacentY >= height) continue;
         const adjacentStart = adjacentY * width;
         const scanLeft = Math.max(0, left - 1);
         const scanRight = Math.min(width - 1, right + 1);
         let x = scanLeft;
         while (x <= scanRight) {
-          const index = adjacentStart + x;
-          if (labels[index] !== targetValue) {
+          if (labels[adjacentStart + x] !== targetValue) {
             x += 1;
             continue;
           }
-          if (!isVisited(index) && !isQueued(index)) {
-            if (tail >= queue.length) return null;
-            queue[tail++] = index;
-            markQueued(index);
+          let runStartX = x;
+          while (runStartX > 0 && labels[adjacentStart + runStartX - 1] === targetValue) runStartX -= 1;
+          const runStart = adjacentStart + runStartX;
+          if (!queuedRuns.has(runStart)) {
+            queuedRuns.add(runStart);
+            queue.push(runStart);
           }
-          // Skip the entire contiguous run, including any already queued
-          // pixels, so overlapping parent spans cannot enqueue it twice.
           while (x <= scanRight && labels[adjacentStart + x] === targetValue) x += 1;
         }
       }
@@ -754,8 +745,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const indices = new Uint32Array(selectedCount);
     const values = new Uint8Array(selectedCount);
     let cursor = 0;
-    for (let run = 0; run < head; run += 1) {
-      const runStart = queue[run];
+    for (let run = 0; run < runStarts.length; run += 1) {
+      const runStart = runStarts[run];
       const runLength = runLengths[run];
       for (let offset = 0; offset < runLength; offset += 1) {
         indices[cursor] = runStart + offset;
