@@ -11,7 +11,7 @@ type SelectionSnapshot = { indices: Uint32Array; values: Uint8Array; instanceVal
 type SelectionDrag = { pointerId: number; mode: "marquee" | "move" | "vertex"; start: Point; origin: SelectionRect; snapshot?: SelectionSnapshot; preview?: Point; currentRect?: SelectionRect; polygonId?: string; vertexIndex?: number; currentPoint?: Point };
 type PinchState = { distance: number; zoom: number; offset: Point; midpoint: Point };
 type Tool = "select" | "pan" | "brush" | "eraser" | "polygon";
-type HistoryEntry = { indices: Uint32Array; before: Uint8Array; after: Uint8Array; instanceIndices?: Uint32Array; instanceBefore?: Uint32Array; instanceAfter?: Uint32Array; polygonBefore?: PolygonAnnotation[]; polygonAfter?: PolygonAnnotation[] };
+type HistoryEntry = { indices: Uint32Array; before: Uint8Array; after: Uint8Array; instanceIndices?: Uint32Array; instanceBefore?: Uint32Array; instanceAfter?: Uint32Array; instancesBefore?: AnnotationInstance[]; instancesAfter?: AnnotationInstance[]; polygonBefore?: PolygonAnnotation[]; polygonAfter?: PolygonAnnotation[] };
 const HISTORY_LIMIT = 30;
 const HISTORY_MEMORY_LIMIT = 32 * 1024 * 1024;
 const MAX_STROKE_HISTORY_PIXELS = Math.floor(HISTORY_MEMORY_LIMIT / 32);
@@ -539,7 +539,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     redrawMaskOverlay();
     setPolygonAnnotations(nextPolygons);
     setSelectedPolygonId(createdPolygon.id);
-    const createdSelection = createPolygonSelection(createdPolygon);
+    const createdSelection = createPolygonSelection(createdPolygon, instance.value);
     selectedMaskRef.current = createdSelection;
     setSelectionRect(createdSelection?.bounds ?? null);
     setSelectionCount(createdSelection?.indices.length ?? 0);
@@ -561,6 +561,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     redrawMaskOverlay();
     if (entry.polygonBefore && entry.polygonAfter) setPolygonAnnotations(direction === "undo" ? entry.polygonBefore : entry.polygonAfter);
+    if (entry.instancesBefore && entry.instancesAfter) setInstances(direction === "undo" ? entry.instancesBefore : entry.instancesAfter);
     setSelectionRect(null);
     setSelectionPreview(null);
     selectedMaskRef.current = null;
@@ -634,7 +635,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
 
   function createSelectionSnapshot(rectangle: SelectionRect): SelectionSnapshot | null {
     const labels = labelsRef.current;
-    if (!labels || !bitmap) return null;
+    const instanceIds = instanceIdsRef.current;
+    if (!labels || !instanceIds || !bitmap) return null;
     const x0 = Math.max(0, Math.floor(Math.min(rectangle.x, rectangle.x + rectangle.width)));
     const y0 = Math.max(0, Math.floor(Math.min(rectangle.y, rectangle.y + rectangle.height)));
     const x1 = Math.min(bitmap.width, Math.ceil(Math.max(rectangle.x, rectangle.x + rectangle.width)));
@@ -646,6 +648,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     if (!count || count > MAX_SELECTION_PIXELS) return null;
     const indices = new Uint32Array(count);
     const values = new Uint8Array(count);
+    const instanceValues = new Uint32Array(count);
     let cursor = 0;
     let minX = bitmap.width, minY = bitmap.height, maxX = -1, maxY = -1;
     for (let y = y0; y < y1; y += 1) {
@@ -655,18 +658,19 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         if (value === 0) continue;
         indices[cursor] = index;
         values[cursor] = value;
+        instanceValues[cursor] = instanceIds[index];
         cursor += 1;
         minX = Math.min(minX, x); minY = Math.min(minY, y);
         maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
       }
     }
-    return { indices, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
+    return { indices, values, instanceValues, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
   }
 
-  function createPolygonSelection(polygon: PolygonAnnotation): SelectionSnapshot | null {
+  function createPolygonSelection(polygon: PolygonAnnotation, instanceValueOverride?: number): SelectionSnapshot | null {
     const labels = labelsRef.current;
     const instanceIds = instanceIdsRef.current;
-    const instanceValue = instances.find((item) => item.id === polygon.instanceId)?.value ?? 0;
+    const instanceValue = instanceValueOverride ?? instances.find((item) => item.id === polygon.instanceId)?.value ?? 0;
     if (!labels || !instanceIds || !bitmap || polygon.points.length < 3) return null;
     const minY = Math.max(0, Math.floor(Math.min(...polygon.points.map((point) => point.y))));
     const maxY = Math.min(bitmap.height - 1, Math.ceil(Math.max(...polygon.points.map((point) => point.y))));
@@ -760,7 +764,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
 
   function createConnectedSelection(point: Point): SelectionSnapshot | null {
     const labels = labelsRef.current;
-    if (!labels || !bitmap) return null;
+    const instanceIds = instanceIdsRef.current;
+    if (!labels || !instanceIds || !bitmap) return null;
     const startX = Math.floor(point.x);
     const startY = Math.floor(point.y);
     if (startX < 0 || startY < 0 || startX >= bitmap.width || startY >= bitmap.height) return null;
@@ -830,6 +835,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
 
     const indices = new Uint32Array(selectedCount);
     const values = new Uint8Array(selectedCount);
+    const instanceValues = new Uint32Array(selectedCount);
     let cursor = 0;
     for (let run = 0; run < runStarts.length; run += 1) {
       const runStart = runStarts[run];
@@ -837,10 +843,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       for (let offset = 0; offset < runLength; offset += 1) {
         indices[cursor] = runStart + offset;
         values[cursor] = targetValue;
+        instanceValues[cursor] = instanceIds[runStart + offset];
         cursor += 1;
       }
     }
-    return { indices, values, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
+    return { indices, values, instanceValues, bounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } };
   }
 
   function deleteSelection() {
@@ -905,7 +912,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const polygonAfter = polygonBefore?.map((polygon) => polygon.id === selectedPolygonId
       ? { ...polygon, points: polygon.points.map((point) => ({ x: point.x + dx, y: point.y + dy })) }
       : polygon);
-    commitHistory(changes, polygonBefore && polygonAfter ? { before: polygonBefore, after: polygonAfter } : undefined);
+    commitHistory(changes, polygonBefore && polygonAfter ? { before: polygonBefore, after: polygonAfter } : undefined, instanceChanges);
     if (polygonAfter) setPolygonAnnotations(polygonAfter);
     redrawMaskOverlay();
     const movedIndices: number[] = [];
@@ -1208,32 +1215,39 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const instanceIds = instanceIdsRef.current;
     if (!labels || !instanceIds) return;
     let changedCount = 0;
-    for (let index = 0; index < labels.length; index += 1) if (labels[index] !== 0) changedCount += 1;
+    for (let index = 0; index < labels.length; index += 1) if (labels[index] !== 0 || instanceIds[index] !== 0) changedCount += 1;
     if (changedCount * 6 <= HISTORY_MEMORY_LIMIT) {
       const indices = new Uint32Array(changedCount);
       const before = new Uint8Array(changedCount);
       const after = new Uint8Array(changedCount);
+      const instanceIndices = new Uint32Array(changedCount);
+      const instanceBefore = new Uint32Array(changedCount);
+      const instanceAfter = new Uint32Array(changedCount);
       let cursor = 0;
       for (let index = 0; index < labels.length; index += 1) {
-        if (labels[index] === 0) continue;
+        if (labels[index] === 0 && instanceIds[index] === 0) continue;
         indices[cursor] = index;
         before[cursor] = labels[index];
+        instanceIndices[cursor] = index;
+        instanceBefore[cursor] = instanceIds[index];
         cursor += 1;
       }
       const polygonBefore = polygonAnnotations;
       const entry: HistoryEntry = {
-        indices, before, after,
+        indices, before, after, instanceIndices, instanceBefore, instanceAfter,
+        instancesBefore: instances,
+        instancesAfter: [],
         polygonBefore,
         polygonAfter: [],
       };
       undoStackRef.current.push(entry);
-      historyBytesRef.current += indices.byteLength + before.byteLength + after.byteLength;
-      for (const redoEntry of redoStackRef.current) historyBytesRef.current -= redoEntry.indices.byteLength + redoEntry.before.byteLength + redoEntry.after.byteLength;
+      historyBytesRef.current += indices.byteLength + before.byteLength + after.byteLength + instanceIndices.byteLength + instanceBefore.byteLength + instanceAfter.byteLength;
+      for (const redoEntry of redoStackRef.current) historyBytesRef.current -= redoEntry.indices.byteLength + redoEntry.before.byteLength + redoEntry.after.byteLength + (redoEntry.instanceIndices?.byteLength ?? 0) + (redoEntry.instanceBefore?.byteLength ?? 0) + (redoEntry.instanceAfter?.byteLength ?? 0);
       redoStackRef.current = [];
       while (undoStackRef.current.length > HISTORY_LIMIT || historyBytesRef.current > HISTORY_MEMORY_LIMIT) {
         const removed = undoStackRef.current.shift();
         if (!removed) break;
-        historyBytesRef.current -= removed.indices.byteLength + removed.before.byteLength + removed.after.byteLength;
+        historyBytesRef.current -= removed.indices.byteLength + removed.before.byteLength + removed.after.byteLength + (removed.instanceIndices?.byteLength ?? 0) + (removed.instanceBefore?.byteLength ?? 0) + (removed.instanceAfter?.byteLength ?? 0);
       }
     } else {
       // Clearing a very dense, large mask would exceed the history budget.
