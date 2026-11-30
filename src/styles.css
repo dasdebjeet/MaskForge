@@ -408,3 +408,11 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .studio-history-actions { align-items: flex-start; flex-direction: column; }
   .studio-history-actions .studio-mask-format { text-align: left; }
 }
+
+/* Polygon annotation mode */
+.studio-canvas.tool-polygon { cursor: crosshair; }
+.studio-polygon-actions { min-height: 38px; justify-content: space-between; padding-top: 5px; padding-bottom: 5px; border-top: 1px solid #2b3037; }
+.studio-polygon-actions .studio-tool-button:disabled { opacity: .35; cursor: not-allowed; }
+@media (max-width: 560px) {
+  .studio-polygon-actions { align-items: flex-start; flex-direction: column; }
+}
