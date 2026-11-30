@@ -296,3 +296,49 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .image-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) { .image-grid { grid-template-columns: 1fr; } .rejected-panel > div { flex-direction: column; gap: 3px; } .rejected-panel small { text-align: left; } }
+
+
+/* Annotation studio */
+.annotation-studio { min-height: calc(100vh - 165px); display: flex; flex-direction: column; border: 1px solid #30343b; border-radius: 5px; overflow: hidden; background: #171a1f; }
+.studio-header, .studio-toolbar, .studio-statusbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; border-bottom: 1px solid #30343b; }
+.studio-back { display: inline-flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid #3b4048; border-radius: 4px; color: #c8c4bc; background: #202329; font-size: 10px; }
+.studio-back:hover, .studio-zoom-controls button:hover { border-color: #705344; color: var(--orange); }
+.studio-file { display: grid; gap: 4px; min-width: 0; text-align: center; }
+.studio-file strong { max-width: 34vw; overflow: hidden; color: var(--bone); font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.studio-file span, .studio-header-tag { color: #858b94; font: 8px var(--mono); letter-spacing: .7px; }
+.studio-header-tag { display: inline-flex; align-items: center; gap: 7px; }
+.studio-header-tag span { width: 6px; height: 6px; border-radius: 50%; background: #8ca7e8; }
+.studio-toolbar { min-height: 48px; border-bottom: 0; background: #1c1f24; }
+.studio-tool-group { display: flex; align-items: center; gap: 12px; }
+.studio-tool-active { display: inline-flex; align-items: center; gap: 7px; color: var(--orange); font: 9px var(--mono); letter-spacing: .7px; }
+.studio-tool-hint { color: #747a83; font-size: 9px; }
+.studio-zoom-controls { gap: 7px; }
+.studio-zoom-controls > span { min-width: 42px; color: #c6c2b9; text-align: center; font: 9px var(--mono); }
+.studio-zoom-controls button { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid #373c44; border-radius: 4px; color: #a9adb4; background: #22262c; }
+.studio-viewport { position: relative; flex: 1; min-height: 440px; overflow: hidden; background-color: #111317; background-image: radial-gradient(#343941 1px, transparent 1px); background-size: 18px 18px; }
+.studio-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.studio-canvas:active { cursor: grabbing; }
+.studio-canvas.is-hidden { visibility: hidden; }
+.studio-crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); pointer-events: none; opacity: .24; }
+.studio-crosshair span:first-child { position: absolute; left: 8px; top: 0; width: 1px; height: 18px; background: #c6cbd3; }
+.studio-crosshair span:last-child { position: absolute; left: 0; top: 8px; width: 18px; height: 1px; background: #c6cbd3; }
+.studio-state { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; padding: 25px; color: #9da3ad; font-size: 11px; text-align: center; }
+.studio-error { color: #e4a08b; }
+.studio-statusbar { min-height: 32px; border-top: 1px solid #30343b; border-bottom: 0; color: #7f858e; background: #1b1e23; font: 8px var(--mono); letter-spacing: .4px; }
+.studio-next-step { padding: 10px 15px; border-top: 1px solid #292e35; color: #646b75; font: 8px var(--mono); letter-spacing: .5px; }
+.studio-next-step span { color: var(--orange); padding: 0 4px; }
+.image-tile { position: relative; cursor: pointer; transition: border .15s, transform .15s; }
+.image-tile:hover, .image-tile:focus-visible { border-color: #725344; outline: none; transform: translateY(-2px); }
+.image-tile-open { display: block; padding: 0 11px 10px; color: var(--orange); font: 8px var(--mono); letter-spacing: .6px; }
+@media (max-width: 560px) {
+  .studio-header { padding: 9px; gap: 7px; }
+  .studio-back { padding: 7px; font-size: 0; }
+  .studio-back svg { flex: 0 0 auto; }
+  .studio-header-tag { font-size: 0; }
+  .studio-file strong { max-width: 42vw; }
+  .studio-toolbar { padding: 9px; }
+  .studio-tool-hint { display: none; }
+  .studio-viewport { min-height: 380px; }
+  .studio-statusbar { padding: 9px; font-size: 7px; }
+  .studio-next-step { line-height: 1.6; }
+}
