@@ -3,5 +3,7 @@ export type DatasetRecord = { id: string; projectId: string; name: string; image
 export type ImagePreviewRecord = { id: string; projectId: string; datasetId: string; name: string; mimeType: string; size: number; width: number; height: number; createdAt: number; thumbnail: Blob };
 export type ImageRecord = ImagePreviewRecord & { original: Blob };
 export type ImportedImage = Omit<ImagePreviewRecord, "thumbnail"> & { thumbnailUrl: string };
+export type AnnotationClass = { id: string; name: string; color: string };
+export type AnnotationRecord = { id: string; imageId: string; width: number; height: number; classes: AnnotationClass[]; mask: Blob; updatedAt: number };
 export type RejectedFile = { name: string; reason: string };
 export type ImportResult = { imported: ImageRecord[]; rejected: RejectedFile[] };
