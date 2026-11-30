@@ -24,9 +24,11 @@ The current development milestone includes:
 - Browser-side image decoding, dimension extraction, and WebP thumbnail generation.
 - Original image blobs and thumbnails persisted separately in IndexedDB.
 - Dataset manager with image previews, file metadata, and rejected-file feedback.
+- On-demand original-image loading in a dedicated annotation viewport; only the active source image is decoded into transient browser memory.
+- Canvas fit-to-viewport rendering, cursor-anchored zoom, pointer-drag panning, and source-pixel coordinate readout.
 - Responsive Foundry workspace, design tokens, and GitHub Actions build workflow.
 
-The annotation canvas, mask editing, dataset export, and model-assisted semi-supervised workflows are upcoming milestones. Data remains in the current browser profile; clearing site data removes locally stored projects and images.
+Brush and polygon tools, mask layers, annotation history and persistence, dataset export, and model-assisted semi-supervised workflows remain upcoming milestones. Data remains in the current browser profile; clearing site data removes locally stored projects and images.
 
 ## Tech stack
 
