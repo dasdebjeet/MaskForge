@@ -10,6 +10,7 @@ type Tool = "pan" | "brush" | "eraser";
 type HistoryEntry = { indices: Uint32Array; before: Uint8Array; after: Uint8Array };
 const HISTORY_LIMIT = 30;
 const HISTORY_MEMORY_LIMIT = 32 * 1024 * 1024;
+const MAX_STROKE_HISTORY_PIXELS = Math.floor(HISTORY_MEMORY_LIMIT / 32);
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
@@ -570,7 +571,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           <button className="studio-tool-button" onClick={undo} disabled={undoStackRef.current.length === 0} title="Undo last stroke"><Undo2 size={14} /> Undo</button>
           <button className="studio-tool-button" onClick={redo} disabled={redoStackRef.current.length === 0} title="Redo last undone stroke"><Redo2 size={14} /> Redo</button>
         </div>
-        <span className="studio-mask-format" title={`History revision ${historyRevision}`}>HISTORY · {undoStackRef.current.length} UNDO · {redoStackRef.current.length} REDO · 32 MB LIMIT</span>
+        <span className="studio-mask-format" title={`History revision ${historyRevision}; individual strokes are capped to protect browser memory`}>HISTORY · {undoStackRef.current.length} UNDO · {redoStackRef.current.length} REDO · 32 MB RETAINED LIMIT</span>
       </div>
       <div className="studio-toolbar studio-mask-actions">
         <span className="studio-mask-format">PIXEL LABELS · UINT8 · 0 = BACKGROUND</span>
