@@ -424,6 +424,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
             if (changes && strokeChangesRef.current === changes && !changes.has(index)) {
               if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
                 changes.clear();
+                instanceChanges?.clear();
+                strokeInstanceChangesRef.current = null;
                 strokeChangesRef.current = null;
                 undoStackRef.current = [];
                 redoStackRef.current = [];
@@ -533,7 +535,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
               changes.set(index, labels[index]);
             }
           }
-          if (!instanceChanges.has(index)) instanceChanges.set(index, instanceIds[index]);
+          if (changes && !instanceChanges.has(index)) instanceChanges.set(index, instanceIds[index]);
           labels[index] = label;
           instanceIds[index] = instance.value;
         }
