@@ -421,10 +421,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         labels[index] = label;
       }
     }
+    const historyAvailable = changes !== null;
     commitHistory(changes);
     redrawMaskOverlay();
     setPolygonPoints([]);
-    setSaveMessage("UNSAVED CHANGES");
+    setSaveMessage(historyAvailable ? "UNSAVED CHANGES" : "POLYGON APPLIED · HISTORY RESET TO PROTECT MEMORY");
   }
 
   function applyHistory(entry: HistoryEntry, direction: "undo" | "redo") {
