@@ -67,10 +67,6 @@ function polygonRowIntervals(vertices: Point[], row: number, width: number): [nu
   return intervals;
 }
 
-function intervalContains(intervals: [number, number][], x: number): boolean {
-  return intervals.some(([left, right]) => x >= left && x <= right);
-}
-
 function hexToRgb(color: string): [number, number, number] {
   const normalized = color.startsWith("#") ? color.slice(1) : color;
   const value = normalized.length === 3 ? normalized.split("").map((part) => part + part).join("") : normalized;
@@ -665,24 +661,39 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const x1 = Math.min(bitmap.width, Math.ceil(Math.max(...allX)));
     const y1 = Math.min(bitmap.height, Math.ceil(Math.max(...allY)));
     const changes = new Map<number, number>();
+    let historyAvailable = true;
     for (let y = y0; y < y1; y += 1) {
       const oldIntervals = polygonRowIntervals(polygon.points, y, bitmap.width);
       const newIntervals = polygonRowIntervals(nextPoints, y, bitmap.width);
+      let oldIntervalIndex = 0;
+      let newIntervalIndex = 0;
       for (let x = x0; x < x1; x += 1) {
+        while (oldIntervalIndex < oldIntervals.length && x > oldIntervals[oldIntervalIndex][1]) oldIntervalIndex += 1;
+        while (newIntervalIndex < newIntervals.length && x > newIntervals[newIntervalIndex][1]) newIntervalIndex += 1;
+        const wasInside = oldIntervalIndex < oldIntervals.length && x >= oldIntervals[oldIntervalIndex][0];
+        const isInside = newIntervalIndex < newIntervals.length && x >= newIntervals[newIntervalIndex][0];
         const index = y * bitmap.width + x;
-        const wasInside = intervalContains(oldIntervals, x);
-        const isInside = intervalContains(newIntervals, x);
-        if (wasInside && !isInside && labels[index] === polygon.classValue) {
-          changes.set(index, labels[index]);
-          labels[index] = 0;
-        } else if (isInside && labels[index] === 0) {
-          changes.set(index, labels[index]);
-          labels[index] = polygon.classValue;
+        const nextValue = wasInside && !isInside && labels[index] === polygon.classValue
+          ? 0
+          : isInside && labels[index] === 0 ? polygon.classValue : labels[index];
+        if (nextValue === labels[index]) continue;
+        if (historyAvailable) {
+          if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
+            historyAvailable = false;
+            changes.clear();
+            undoStackRef.current = [];
+            redoStackRef.current = [];
+            historyBytesRef.current = 0;
+            setHistoryRevision((value) => value + 1);
+          } else {
+            changes.set(index, labels[index]);
+          }
         }
+        labels[index] = nextValue;
       }
     }
     const nextPolygons = polygonAnnotations.map((item) => item.id === polygonId ? nextPolygon : item);
-    commitHistory(changes, { before: polygonAnnotations, after: nextPolygons });
+    commitHistory(historyAvailable ? changes : null, historyAvailable ? { before: polygonAnnotations, after: nextPolygons } : undefined);
     redrawMaskOverlay();
     setPolygonAnnotations(nextPolygons);
     setSelectedPolygonId(polygonId);
@@ -690,7 +701,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     selectedMaskRef.current = snapshot;
     setSelectionRect(snapshot?.bounds ?? null);
     setSelectionCount(snapshot?.indices.length ?? 0);
-    setSaveMessage("POLYGON VERTEX UPDATED · UNSAVED CHANGES");
+    setSaveMessage(historyAvailable ? "POLYGON VERTEX UPDATED · UNSAVED CHANGES" : "POLYGON UPDATED · HISTORY RESET TO PROTECT MEMORY");
   }
 
   function createConnectedSelection(point: Point): SelectionSnapshot | null {
