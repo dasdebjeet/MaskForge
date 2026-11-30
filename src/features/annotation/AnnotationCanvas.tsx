@@ -179,6 +179,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     redoStackRef.current = [];
     historyBytesRef.current = 0;
     strokeChangesRef.current = null;
+    strokeInstanceChangesRef.current = null;
     setShowMask(true);
     setSaveMessage("UNSAVED CHANGES");
     labelsRef.current = null;
