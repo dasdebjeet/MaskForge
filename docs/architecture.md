@@ -92,7 +92,7 @@ Dataset ZIP export/import is available for MaskForge native JSON, CSV, YOLO dete
 
 - YOLO archives contain `images/{train,val}`, `labels/{train,val}`, and `data.yaml`, with zero-based class indices and normalized coordinates. A deterministic split is generated for datasets with at least two images; a single-image archive has no independent validation holdout.
 - COCO archives contain `images/` and `annotations/instances_default.json` with `images`, `annotations`, and `categories` arrays.
-- Pascal VOC archives contain `JPEGImages/`, `Annotations/`, `ImageSets/Main/train.txt`, and `classes.txt`; the format remains bounding-box-only.
+- Pascal VOC archives contain `JPEGImages/`, `Annotations/`, `ImageSets/Main/train.txt` and `default.txt`, `labelmap.txt`, and `classes.txt`; the external XML representation remains bounding-box-only. The MaskForge sidecar preserves native shapes and instances for re-import.
 - LabelMe archives contain paired `images/` and `annotations/` directories with one LabelMe JSON per image.
 - CVAT for images archives contain `images/` and one `annotations.xml` file with image entries ordered by filename.
 - Supervisely archives use `meta.json`, `dataset-1/img/`, and `dataset-1/ann/`; class metadata uses a consistent polygon shape while a MaskForge extension retains exact native geometry.
