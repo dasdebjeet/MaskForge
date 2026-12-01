@@ -374,6 +374,26 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .instance-list {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 0 1 auto;
+  padding: 10px 3px 0 0;
+  border-top: 1px solid #30343b;
+}
+.instance-list-heading {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.instance-list-heading .section-kicker {
+  display: block;
+  padding: 2px 0 2px;
+}
+.instance-list-items {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
   box-sizing: border-box;
   width: 100%;
@@ -388,16 +408,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #555b65 #202329;
-  padding: 10px 3px 8px 0;
-  border-top: 1px solid #30343b;
-}
-.instance-list .section-kicker {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  flex: 0 0 auto;
-  padding: 2px 0 6px;
-  background: #1b1e23;
+  padding: 0 3px 8px 0;
 }
 .instance-list .class-item {
   flex: 0 0 auto;
@@ -413,9 +424,9 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.instance-list::-webkit-scrollbar { width: 5px; }
-.instance-list::-webkit-scrollbar-track { background: #202329; border-radius: 5px; }
-.instance-list::-webkit-scrollbar-thumb { background: #555b65; border-radius: 5px; }
+.instance-list-items::-webkit-scrollbar { width: 5px; }
+.instance-list-items::-webkit-scrollbar-track { background: #202329; border-radius: 5px; }
+.instance-list-items::-webkit-scrollbar-thumb { background: #555b65; border-radius: 5px; }
 
 .class-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 8px; border: 1px solid transparent; border-radius: 4px; color: #b9b5ad; background: transparent; text-align: left; font-size: 10px; }
 .class-item.active { border-color: #594238; background: #2b2421; color: #f0e5d8; }
@@ -868,9 +879,8 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .annotation-studio .class-list {
     max-height: 112px;
   }
-  .annotation-studio .instance-list {
+  .annotation-studio .instance-list-items {
     max-height: 112px;
-    flex: 0 1 auto;
   }
 }
 @media (max-width: 560px) {
