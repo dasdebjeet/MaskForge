@@ -375,11 +375,17 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   display: flex;
   flex-direction: column;
   gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   min-height: 0;
   max-height: 180px;
   flex: 0 1 auto;
+  overflow-x: hidden;
   overflow-y: auto;
+  overflow-anchor: none;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #555b65 #202329;
   padding: 10px 3px 8px 0;
