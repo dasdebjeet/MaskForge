@@ -256,7 +256,7 @@ function parseXml(source:string):Document {const doc=new DOMParser().parseFromSt
 function parseVoc(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const xmlFiles=[...files].filter(([n])=>/\/annotations\/.*\.xml$/i.test(n));return xmlFiles.map(([path,data])=>{
     const doc=parseXml(decoder.decode(data)),filename=doc.querySelector("filename")?.textContent||stem(baseName(path))+".jpg",width=Number(doc.querySelector("size > width")?.textContent||0),height=Number(doc.querySelector("size > height")?.textContent||0);
-    const classes:AnnotationClass[]=[],annotations:VectorAnnotation[]=[];
+    const classes:AnnotationClass[]=mapNames.map((name,index)=>({id:"voc-"+name,value:index+1,name,color:"#ff7048"})),annotations:VectorAnnotation[]=[];
     doc.querySelectorAll("object").forEach(obj=>{const name=obj.querySelector("name")?.textContent||"Class";let c=classes.find(v=>v.name===name);if(!c){c={id:"voc-"+name,value:classes.length+1,name,color:"#ff7048"};classes.push(c);}const b=obj.querySelector("bndbox");if(!b)return;const xmin=Number(b.querySelector("xmin")?.textContent||1)-1,ymin=Number(b.querySelector("ymin")?.textContent||1)-1,xmax=Number(b.querySelector("xmax")?.textContent||0),ymax=Number(b.querySelector("ymax")?.textContent||0);if(xmax<=xmin||ymax<=ymin)return;annotations.push({id:crypto.randomUUID(),classId:c.id,classValue:c.value,geometry:{type:"rectangle",x:xmin,y:ymin,width:xmax-xmin,height:ymax-ymin},createdAt:Date.now(),updatedAt:Date.now()});});
     return bundleFor(filename,width,height,annotations,classes);
   });
