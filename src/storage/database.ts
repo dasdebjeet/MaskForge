@@ -1,7 +1,7 @@
 import type { AnnotationClass, AnnotationRecord, DatasetRecord, DatasetSplit, ImagePreviewRecord, ImageRecord, ProjectDatasetLink, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
 
 const DATABASE_NAME = "maskforge-local";
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 let databasePromise: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -39,6 +39,27 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains("projectAnnotations")) {
         db.createObjectStore("projectAnnotations", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("projectImageWorkflow")) {
+        db.createObjectStore("projectImageWorkflow", { keyPath: "id" });
+      }
+      if (event.oldVersion < 5 && event.oldVersion > 0) {
+        const workflowCursor = imagesStore.openCursor();
+        workflowCursor.onsuccess = () => {
+          const cursor = workflowCursor.result;
+          if (!cursor) return;
+          const image = cursor.value as ImagePreviewRecord;
+          if (image.projectId && image.workflowStatus) {
+            transaction!.objectStore("projectImageWorkflow").put({
+              id: image.projectId + ":" + image.id,
+              projectId: image.projectId,
+              imageId: image.id,
+              status: image.workflowStatus,
+              updatedAt: image.workflowUpdatedAt ?? Date.now(),
+            });
+          }
+          cursor.continue();
+        };
       }
       if (event.oldVersion < 4 && event.oldVersion > 0) {
         const datasets = transaction!.objectStore("datasets");
@@ -373,18 +394,32 @@ export async function deleteProjectData(projectId: string): Promise<void> {
 
 
 /** Persist image-level annotation workflow state without coupling it to geometry. */
-export async function updateImageWorkflow(imageId: string, workflowStatus: import("../features/datasets/types").ImageWorkflowStatus): Promise<void> {
+export async function getImageWorkflow(imageId: string, projectId: string): Promise<import("../features/datasets/types").ImageWorkflowStatus | undefined> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("projectImageWorkflow", "readonly").objectStore("projectImageWorkflow").get(projectId + ":" + imageId);
+    request.onsuccess = () => resolve((request.result as { status: import("../features/datasets/types").ImageWorkflowStatus } | undefined)?.status);
+    request.onerror = () => reject(request.error ?? new Error("Could not load project image workflow status."));
+  });
+}
+
+export async function updateImageWorkflow(imageId: string, workflowStatus: import("../features/datasets/types").ImageWorkflowStatus, projectId?: string): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("images", "readwrite");
-    const store = tx.objectStore("images");
-    const request = store.get(imageId);
-    request.onsuccess = () => {
-      const image = request.result as ImagePreviewRecord | undefined;
-      if (!image) { tx.abort(); reject(new Error("The image could not be found.")); return; }
-      store.put({ ...image, workflowStatus, workflowUpdatedAt: Date.now() });
-    };
-    request.onerror = () => reject(request.error ?? new Error("Could not load image metadata."));
+    const storeName = projectId ? "projectImageWorkflow" : "images";
+    const tx = db.transaction(storeName, "readwrite");
+    if (projectId) {
+      tx.objectStore(storeName).put({ id: projectId + ":" + imageId, projectId, imageId, status: workflowStatus, updatedAt: Date.now() });
+    } else {
+      const store = tx.objectStore("images");
+      const request = store.get(imageId);
+      request.onsuccess = () => {
+        const image = request.result as ImagePreviewRecord | undefined;
+        if (!image) { tx.abort(); reject(new Error("The image could not be found.")); return; }
+        store.put({ ...image, workflowStatus, workflowUpdatedAt: Date.now() });
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not load image metadata."));
+    }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Could not update image workflow status."));
     tx.onabort = () => reject(tx.error ?? new Error("Image workflow update was aborted."));
