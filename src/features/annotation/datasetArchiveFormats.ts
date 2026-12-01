@@ -254,7 +254,7 @@ function parseVoc(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   });
 }
 function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
-  return [...files].filter(([n])=>/\.json$/i.test(n)&&!/meta\.json$/i.test(n)).flatMap(([path,data])=>{
+  return [...files].filter(([n])=>/\.json$/i.test(n)&&!/meta\.json$/i.test(n)).flatMap(([,data])=>{
     const raw=JSON.parse(decoder.decode(data)) as any;if(!Array.isArray(raw.shapes)||!raw.imagePath)return [];
     const imageName=baseName(raw.imagePath),classes:AnnotationClass[]=raw.maskforge?.classes??[],instances:AnnotationInstance[]=raw.maskforge?.instances??[],annotations:VectorAnnotation[]=[];
     raw.shapes.forEach((shape:any)=>{const mf=shape.maskforge;let cls=classes.find(c=>c.id===mf?.classId)||classes.find(c=>c.name===shape.label);if(!cls){cls={id:"labelme-"+shape.label,value:classes.length+1,name:shape.label||"Class",color:"#ff7048"};classes.push(cls);}let geometry:VectorGeometry|undefined=mf?.geometry;
