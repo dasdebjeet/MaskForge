@@ -204,7 +204,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
               return <li key={classValue}><span>{className}</span><strong>{count}</strong></li>;
             })}</ul> : <p>No annotation objects have been saved for this image.</p>}
           </div>
-          <div className="pm-dialog-actions"><button className="cancel-button" onClick={()=>setDetailsImageId(null)}>Close</button><button className="pm-dialog-primary-button" onClick={()=>{setDetailsImageId(null);onOpenImage(image);}}>Open in Annotation Studio</button></div>
+          <div className="pm-dialog-actions"><button className="cancel-button" onClick={()=>setDetailsImageId(null)}>Close</button><button className="create-button" onClick={()=>{setDetailsImageId(null);onOpenImage(image);}}>Open in Annotation Studio</button></div>
         </section>
       </div>;
     })()}
