@@ -32,11 +32,19 @@ export function exportAnnotationsYolo(bundle: AnnotationBundle, image: {name:str
   downloadText(lines.join("\n"),cleanName(image.name)+".txt");
   downloadText(classes.map((c,i)=>`${i} ${c.name}`).join("\n"),"classes.txt");
 }
-export function exportAnnotationsCoco(bundle: AnnotationBundle, image: {id:string;name:string;width:number;height:number}) {
+export function exportAnnotationsCoco(bundle: AnnotationBundle, image: { id:string; name:string; width:number; height:number }) {
   const categories=bundle.classes.map(c=>({id:c.value,name:c.name,supercategory:"",maskforge_id:c.id}));
-  const annotations=bundle.annotations.map((a,index)=>{const points=geometryPolygon(a.geometry);const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;const segmentation=[points.flatMap(p=>[p.x,p.y])];let twiceArea=0;for(let i=0;i<points.length;i++){const next=points[(i+1)%points.length];twiceArea+=points[i].x*next.y-next.x*points[i].y;}return{id:index+1,image_id:1,category_id:a.classValue,segmentation,bbox:[x,y,w,h],area:Math.abs(twiceArea)/2,iscrowd:0,maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};});
+  const annotations=bundle.annotations.map((a,index)=>{
+    const bounds=imageBounds(a.geometry,image.width,image.height);
+    const points=a.geometry.type==="line"?[]:polygonForExport(a.geometry,image.width,image.height);
+    const segmentation=points.length>=3?[points.flatMap(p=>[p.x,p.y])]:[];
+    const area=points.length>=3?Math.abs(points.reduce((sum,p,i)=>{const next=points[(i+1)%points.length];return sum+p.x*next.y-next.x*p.y;},0))/2:0;
+    return {id:index+1,image_id:1,category_id:a.classValue,segmentation,bbox:[bounds.x,bounds.y,bounds.width,bounds.height],area,iscrowd:0,
+      maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};
+  });
   downloadText(JSON.stringify({info:{description:"MaskForge vector annotation export"},images:[{id:1,file_name:image.name,width:image.width,height:image.height}],categories,annotations},null,2),cleanName(image.name)+"-coco.json","application/json");
 }
+
 function parseCsv(text:string):Record<string,string>[] {
   const rows:string[][]=[];let row:string[]=[],cell="",quoted=false;
   for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===","){row.push(cell);cell="";}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cell);if(row.some(v=>v.length))rows.push(row);row=[];cell="";}else cell+=ch;}
@@ -71,4 +79,118 @@ export async function importAnnotationFile(file:File,current:AnnotationBundle):P
   const bundle=normalizeBundle(parsed,current);
   if(!bundle.annotations.length)throw new Error("No valid vector annotations were found in this file.");
   return bundle;
+}
+
+
+const xmlEscape = (value: string) => value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+const imageBounds = (geometry: VectorGeometry, width: number, height: number) => {
+  const b = getVectorBounds(geometry);
+  const x0 = Math.max(0, Math.min(width, b.x));
+  const y0 = Math.max(0, Math.min(height, b.y));
+  const x1 = Math.max(0, Math.min(width, b.x + b.width));
+  const y1 = Math.max(0, Math.min(height, b.y + b.height));
+  return { x: x0, y: y0, width: Math.max(0, x1 - x0), height: Math.max(0, y1 - y0) };
+};
+const polygonForExport = (geometry: VectorGeometry, width: number, height: number) =>
+  geometryPolygon(geometry, 64).map(point => ({ x: Math.max(0, Math.min(width, point.x)), y: Math.max(0, Math.min(height, point.y)) }));
+
+/** Ultralytics instance-segmentation labels: class followed by normalized polygon vertices. */
+export function exportAnnotationsYoloSegmentation(bundle: AnnotationBundle, image: { name: string; width: number; height: number }) {
+  const classes = [...bundle.classes].sort((a,b) => a.value - b.value);
+  const classIndex = new Map(classes.map((item,index) => [item.id,index]));
+  const lines = bundle.annotations.map(annotation => {
+    const points = polygonForExport(annotation.geometry,image.width,image.height);
+    if (points.length < 3) return "";
+    return [classIndex.get(annotation.classId) ?? 0,...points.flatMap(point => [
+      (point.x / image.width).toFixed(6),(point.y / image.height).toFixed(6)
+    ])].join(" ");
+  }).filter(Boolean);
+  const base = cleanName(image.name);
+  downloadText(lines.join("\n"),base+".txt","text/plain");
+  downloadText(classes.map((item,index) => `${index} ${item.name}`).join("\n"),"classes.txt","text/plain");
+}
+
+/** Pascal VOC detection XML. Native non-box shapes are represented by their enclosing axis-aligned box. */
+export function exportAnnotationsPascalVoc(bundle: AnnotationBundle, image: { name: string; width: number; height: number }) {
+  const objects = bundle.annotations.map(annotation => {
+    const box = imageBounds(annotation.geometry,image.width,image.height);
+    if (!box.width || !box.height) return "";
+    const xmin = Math.max(1,Math.floor(box.x)+1), ymin = Math.max(1,Math.floor(box.y)+1);
+    const xmax = Math.min(image.width,Math.ceil(box.x+box.width)), ymax = Math.min(image.height,Math.ceil(box.y+box.height));
+    const cls = bundle.classes.find(item => item.id === annotation.classId);
+    return `  <object>\n    <name>${xmlEscape(cls?.name ?? annotation.classId)}</name>\n    <pose>Unspecified</pose>\n    <truncated>0</truncated>\n    <difficult>0</difficult>\n    <bndbox><xmin>${xmin}</xmin><ymin>${ymin}</ymin><xmax>${xmax}</xmax><ymax>${ymax}</ymax></bndbox>\n  </object>`;
+  }).filter(Boolean);
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<annotation>\n  <folder>images</folder>\n  <filename>${xmlEscape(image.name)}</filename>\n  <path>${xmlEscape(image.name)}</path>\n  <source><database>Unknown</database></source>\n  <size><width>${image.width}</width><height>${image.height}</height><depth>3</depth></size>\n  <segmented>0</segmented>\n${objects.join("\n")}\n</annotation>\n`;
+  downloadText(xml,cleanName(image.name)+".xml","application/xml");
+}
+
+/** LabelMe JSON with native supported shape types and an extension preserving MaskForge IDs/geometry. */
+export function exportAnnotationsLabelMe(bundle: AnnotationBundle, image: { name: string; width: number; height: number }) {
+  const shapes = bundle.annotations.map(annotation => {
+    const g = annotation.geometry;
+    let shapeType = "polygon";
+    let points: VectorPoint[];
+    if (g.type === "rectangle") { shapeType = "rectangle"; points = [{x:g.x,y:g.y},{x:g.x+g.width,y:g.y+g.height}]; }
+    else if (g.type === "point") { shapeType = "point"; points = [g.center]; }
+    else if (g.type === "line") { shapeType = g.points.length === 2 ? "line" : "linestrip"; points = g.points; }
+    else if (g.type === "circle") { shapeType = "circle"; points = [g.center,{x:g.center.x+g.radius,y:g.center.y}]; }
+    else points = polygonForExport(g,image.width,image.height);
+    const cls = bundle.classes.find(item => item.id === annotation.classId);
+    const instanceNumber = bundle.instances.find(item => item.id === annotation.instanceId)?.value ?? null;
+    return {
+      label: cls?.name ?? annotation.classId, points: points.map(point => [point.x,point.y]),
+      group_id: instanceNumber, description: "", shape_type: shapeType, flags: {}, mask: null,
+      maskforge: { id: annotation.id, classId: annotation.classId, classValue: annotation.classValue, instanceId: annotation.instanceId ?? null, geometry: annotation.geometry }
+    };
+  });
+  const document = { version: "5.0.1", flags: {}, shapes, imagePath: image.name, imageData: null, imageHeight: image.height, imageWidth: image.width,
+    maskforge: { format: "maskforge-vector-annotations", version: 1, classes: bundle.classes, instances: bundle.instances } };
+  downloadText(JSON.stringify(document,null,2),cleanName(image.name)+"-labelme.json","application/json");
+}
+
+/** CVAT for images 1.1 XML. Curves are sampled into polygons; line/point remain native CVAT shapes. */
+export function exportAnnotationsCvat(bundle: AnnotationBundle, image: { name: string; width: number; height: number }) {
+  const labels = [...new Set(bundle.classes.map(item => item.name))].map(name => `      <label><name>${xmlEscape(name)}</name><attributes/></label>`).join("\n");
+  const shapes = bundle.annotations.map(annotation => {
+    const g = annotation.geometry, cls = bundle.classes.find(item => item.id === annotation.classId);
+    const label = xmlEscape(cls?.name ?? annotation.classId);
+    const groupId = bundle.instances.find(item => item.id === annotation.instanceId)?.value ?? 0;
+    const common = `label="${label}" source="manual" occluded="0" z_order="0" group_id="${groupId}"`;
+    if (g.type === "rectangle") return `    <box ${common} xtl="${g.x}" ytl="${g.y}" xbr="${g.x+g.width}" ybr="${g.y+g.height}"/>`;
+    if (g.type === "circle") return `    <ellipse ${common} xtl="${g.center.x-g.radius}" ytl="${g.center.y-g.radius}" xbr="${g.center.x+g.radius}" ybr="${g.center.y+g.radius}"/>`;
+    if (g.type === "ellipse") { const b=getVectorBounds(g); return `    <ellipse ${common} xtl="${b.x}" ytl="${b.y}" xbr="${b.x+b.width}" ybr="${b.y+b.height}"/>`; }
+    if (g.type === "point") return `    <points ${common} points="${g.center.x},${g.center.y}"/>`;
+    if (g.type === "line") return `    <polyline ${common} points="${g.points.map(p=>p.x+","+p.y).join(";")}"/>`;
+    const points = polygonForExport(g,image.width,image.height);
+    return `    <polygon ${common} points="${points.map(p=>p.x+","+p.y).join(";")}"/>`;
+  });
+  const timestamp = new Date().toISOString().replace("T"," ").replace(/\.\d{3}Z$/,"+00:00");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<annotations>\n  <version>1.1</version>\n  <meta><task><name>${xmlEscape(image.name)}</name><size>1</size><mode>annotation</mode><overlap>1</overlap><bugtracker/><created>${timestamp}</created><updated>${timestamp}</updated><labels>\n${labels}\n    </labels></task><dumped>${timestamp}</dumped></meta>\n  <image id="0" name="${xmlEscape(image.name)}" width="${image.width}" height="${image.height}">\n${shapes.join("\n")}\n  </image>\n</annotations>\n`;
+  downloadText(xml,cleanName(image.name)+"-cvat.xml","application/xml");
+}
+
+/** Supervisely single-image annotation JSON using the documented geometryType/geometry schema. */
+export function exportAnnotationsSupervisely(bundle: AnnotationBundle, image: { name: string; width: number; height: number }) {
+  const objects = bundle.annotations.map(annotation => {
+    const cls = bundle.classes.find(item => item.id === annotation.classId);
+    const g = annotation.geometry;
+    let geometryType: "point" | "rectangle" | "line" | "polygon";
+    let exterior: number[][];
+    if (g.type === "point") { geometryType = "point"; exterior = [[g.center.x,g.center.y]]; }
+    else if (g.type === "rectangle") { geometryType = "rectangle"; exterior = [[g.x,g.y],[g.x+g.width,g.y+g.height]]; }
+    else if (g.type === "line") { geometryType = "line"; exterior = g.points.map(point => [point.x,point.y]); }
+    else { geometryType = "polygon"; exterior = polygonForExport(g,image.width,image.height).map(point => [point.x,point.y]); }
+    return {
+      classId: cls?.value ?? annotation.classValue,
+      classTitle: cls?.name ?? annotation.classId,
+      description: "",
+      geometryType,
+      points: { exterior, interior: [] as number[][][] },
+      tags: [],
+      maskforge: { id: annotation.id, classId: annotation.classId, classValue: annotation.classValue, instanceId: annotation.instanceId ?? null, geometry: annotation.geometry }
+    };
+  });
+  const document = { name: image.name, description: "", size: { width: image.width, height: image.height }, objects, tags: [],
+    maskforge: { format: "maskforge-vector-annotations", version: 1, classes: bundle.classes, instances: bundle.instances } };
+  downloadText(JSON.stringify(document,null,2),cleanName(image.name)+"-supervisely.json","application/json");
 }

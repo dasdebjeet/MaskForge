@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Changed
+- Expanded annotation export interoperability with YOLO instance-segmentation labels, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON alongside CSV, MaskForge JSON, YOLO detection, and COCO.
+- Documented format-specific geometry conversion: box-only formats use enclosing boxes; polygon-based formats sample circles/ellipses; MaskForge metadata extensions retain exact native geometry where supported by the receiving format.
 - Removed the fixed maximum width from the main content wrapper so the workspace uses the available screen width, retaining responsive side padding.
 - Styled image navigation as ‹ Prev and Next ›, with directional icons outside their labels.
 - Removed the inset left accent stripe from the active object-instance row while retaining its selected background and text styling.
@@ -40,4 +42,4 @@
 ### Compatibility and limitations
 - Raster-only legacy annotations are vectorized as rectangles that preserve pixel coverage; the original hand-drawn contour and primitive intent cannot be reconstructed.
 - Mobile touch dragging for polygon nodes and selected objects still needs dedicated device QA.
-- COCO-style export, model-assisted suggestions, and semi-supervised experiments are planned, not yet implemented.
+- Dataset-wide archive export, model-assisted suggestions, and semi-supervised experiments remain planned. Per-image annotation exports are implemented for the documented formats.
