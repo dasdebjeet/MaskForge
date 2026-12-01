@@ -279,12 +279,30 @@ function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
 }
 function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const item=fileBySuffix(files,".json");if(!item)throw new Error("COCO archive has no JSON annotation file.");
-  const raw=JSON.parse(decoder.decode(item[1])) as any,categoryMap=new Map<number,AnnotationClass>(),classes:AnnotationClass[]=(raw.categories||[]).map((c:any,index:number)=>{const cls={id:String(c.maskforge_id??"coco-"+c.id),value:Number(c.id)>0&&Number(c.id)<=255?Number(c.id):index+1,name:String(c.name),color:"#ff7048"};categoryMap.set(Number(c.id),cls);return cls;});
-  return (raw.images||[]).map((image:any)=>{const annotations:VectorAnnotation[]=[];(raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{const mf=a.maskforge,cls=categoryMap.get(Number(a.category_id))||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;
-      const seg=Array.isArray(a.segmentation)?a.segmentation[0]:null;if(!geometry&&Array.isArray(seg)&&seg.length>=6){const pts:VectorPoint[]=[];for(let i=0;i<seg.length;i+=2)pts.push({x:Number(seg[i]),y:Number(seg[i+1])});geometry={type:"polygon",points:pts};}
-      if(!geometry&&Array.isArray(a.bbox)&&a.bbox.length>=4){const [x,y,w,h]=a.bbox.map(Number);geometry={type:"rectangle",x,y,width:w,height:h};}
-      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:cls.value,instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
-    });return bundleFor(image.file_name,image.width,image.height,annotations,classes);});
+  const raw=JSON.parse(decoder.decode(item[1])) as any,categoryMap=new Map<number,AnnotationClass>(),classes:AnnotationClass[]=(raw.categories||[]).map((c:any,index:number)=>{
+    const sourceId=Number(c.id),cls={id:String(c.maskforge_id??"coco-"+c.id),value:sourceId>0&&sourceId<=255?sourceId:index+1,name:String(c.name),color:"#ff7048"};
+    categoryMap.set(sourceId,cls);return cls;
+  });
+  return (raw.images||[]).map((image:any)=>{
+    const annotations:VectorAnnotation[]=[];
+    (raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{
+      const mf=a.maskforge,cls=categoryMap.get(Number(a.category_id))||classes[0];if(!cls)return;
+      if(mf?.geometry){
+        annotations.push({id:mf.id||crypto.randomUUID(),classId:mf.classId||cls.id,classValue:cls.value,instanceId:mf.instanceId||undefined,geometry:mf.geometry,createdAt:Date.now(),updatedAt:Date.now()});
+        return;
+      }
+      const polygons=Array.isArray(a.segmentation)?a.segmentation.filter((segment:any)=>Array.isArray(segment)&&segment.length>=6):[];
+      if(polygons.length){
+        polygons.forEach((segment:number[],part:number)=>{
+          const points:VectorPoint[]=[];for(let i=0;i+1<segment.length;i+=2)points.push({x:Number(segment[i]),y:Number(segment[i+1])});
+          if(points.length>=3)annotations.push({id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId:"coco-instance-"+a.id,geometry:{type:"polygon",points},createdAt:Date.now(),updatedAt:Date.now()});
+        });
+      } else if(Array.isArray(a.bbox)&&a.bbox.length>=4){
+        const [x,y,w,h]=a.bbox.map(Number);if(w>0&&h>0)annotations.push({id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,geometry:{type:"rectangle",x,y,width:w,height:h},createdAt:Date.now(),updatedAt:Date.now()});
+      }
+    });
+    return bundleFor(image.file_name,image.width,image.height,annotations,classes);
+  });
 }
 function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const item=fileBySuffix(files,"annotations.xml");if(!item)throw new Error("CVAT archive is missing annotations.xml.");
