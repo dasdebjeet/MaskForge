@@ -154,7 +154,8 @@ export function exportAnnotationsCvat(bundle: AnnotationBundle, image: { name: s
   const shapes = bundle.annotations.map(annotation => {
     const g = annotation.geometry, cls = bundle.classes.find(item => item.id === annotation.classId);
     const label = xmlEscape(cls?.name ?? annotation.classId);
-    const groupId = bundle.instances.find(item => item.id === annotation.instanceId)?.value ?? 0;\n    const common = `label="${label}" source="manual" occluded="0" z_order="0" group_id="${groupId}"`;
+    const groupId = bundle.instances.find(item => item.id === annotation.instanceId)?.value ?? 0;
+    const common = `label="${label}" source="manual" occluded="0" z_order="0" group_id="${groupId}"`;
     if (g.type === "rectangle") return `    <box ${common} xtl="${g.x}" ytl="${g.y}" xbr="${g.x+g.width}" ybr="${g.y+g.height}"/>`;
     if (g.type === "circle") return `    <ellipse ${common} xtl="${g.center.x-g.radius}" ytl="${g.center.y-g.radius}" xbr="${g.center.x+g.radius}" ybr="${g.center.y+g.radius}"/>`;\n    if (g.type === "ellipse") { const b=getVectorBounds(g); return `    <ellipse ${common} xtl="${b.x}" ytl="${b.y}" xbr="${b.x+b.width}" ybr="${b.y+b.height}"/>`; }
     if (g.type === "point") return `    <points ${common} points="${g.center.x},${g.center.y}"/>`;
