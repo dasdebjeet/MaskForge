@@ -32,7 +32,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Keep original image blobs separate from lightweight thumbnail/metadata records.
 - [x] Add dataset image previews, metadata, and rejected-file feedback.
 - [x] Define project, dataset, image, semantic class, and annotation record types.
-- [ ] Add duplicate detection and dataset filtering/splits.
+- [x] Add a dataset integrity scan for missing/unreadable originals, broken thumbnails, file-size and dimension mismatches, and exact SHA-256 duplicate detection.
+- [ ] Add dataset filtering and labelled/unlabelled/validation/test splits.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
