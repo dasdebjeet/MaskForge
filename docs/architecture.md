@@ -38,7 +38,7 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 
 ## Annotation data model
 
-### Target model: vector source of truth
+### Canonical model: vector source of truth
 
 The canonical annotation representation is a collection of vector objects in source-image coordinates. Each object has a stable ID, semantic class reference, optional instance reference, geometry, and timestamps. Supported geometry is native point/circle, ellipse, rectangle, polyline, and polygon geometry. A point is a circle with an explicit radius, never a brush dab. Geometry is rendered directly at the current viewport transform, so zoom does not reduce annotation fidelity. Selection, hit testing, transforms, and undo/redo operate on object IDs and geometry snapshots.
 
@@ -61,7 +61,7 @@ Older IndexedDB records may still contain these legacy fields. They are read onl
 - Undo/redo stores vector-object snapshots. Deletion and clear-all remove objects rather than painting background pixels.
 - Export rasterization is an isolated operation; no pixel mask is retained in editor state or newly saved records.
 - Original image pixels remain on a separate, read-only rendering layer.
-- Desktop mouse and keyboard interactions are the primary target. Mobile touch dragging for polygon nodes and selected masks remains a known interaction gap.
+- Mouse, keyboard, touch-pointer dragging, and two-finger pinch zoom are implemented. Physical mobile-device QA remains outstanding.
 
 ## Export and future learning workflow
 
