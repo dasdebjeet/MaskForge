@@ -15,8 +15,8 @@ const QUICK_DATASET_ID = "maskforge-quick-images";
 function isStandaloneAnnotateRoute() {
   const basePath = import.meta.env.BASE_URL;
   const pathname = window.location.pathname;
-  const relativePath = pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname.replace(/^\\/+/, "");
-  return relativePath.replace(/^\\/+|\\/+$/g, "") === "annotate";
+  const relativePath = pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname.replace(/^\/+/, "");
+  return relativePath.replace(/^\/+|\/+$/g, "") === "annotate";
 }
 
 const navItems = [
