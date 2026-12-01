@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Add a Dataset Manager health check that verifies original image availability and readability, thumbnail decoding, stored dimensions and file sizes, and detects byte-identical images with SHA-256 fingerprints. Scans run one image at a time, show progress, and can be cancelled.
+
 ### Changed
 - Add responsive layouts for project management, image library, dialogs, and phone navigation across desktop, tablet, mobile, and narrow-mobile breakpoints; prevent long project and image metadata from causing horizontal overflow.
 
