@@ -96,3 +96,4 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [ ] Add end-to-end tests and accessibility review.
 - [ ] Publish architecture notes and a technical case study.
 - [x] Use class-derived darker outlines for point dots and vector edit nodes; remove the redundant class-panel heading.
+- [x] Add a subtle selected-vector mesh fill without changing annotation edge colors.
