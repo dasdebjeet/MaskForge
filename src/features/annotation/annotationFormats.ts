@@ -45,19 +45,19 @@ function parseCsv(text:string):Record<string,string>[] {
 function normalizeBundle(input:unknown, current:AnnotationBundle):AnnotationBundle {
   const root=input as Record<string,unknown>;
   const rawAnnotations=Array.isArray(input)?input:Array.isArray(root.annotations)?root.annotations:[];
-  const rawClasses=Array.isArray(root.classes)?root.classes:current.classes;
+  const rawClasses=Array.isArray(root.classes)?root.classes:Array.isArray(root.categories)?(root.categories as Record<string,unknown>[]).map(category=>({id:String(category.id),value:Number(category.id),name:String(category.name??"Class"),color:"#ff7048"})):current.classes;
   const classes:AnnotationClass[]=rawClasses.map((item,index)=>{const c=item as Record<string,unknown>;return{id:String(c.id??c.name??`class-${index+1}`),value:Number(c.value??c.id??index+1),name:String(c.name??`Class ${index+1}`),color:String(c.color??"#ff7048")};}).filter(c=>Number.isInteger(c.value)&&c.value>0&&c.value<=255);
   const classByName=new Map(classes.map(c=>[c.name.toLowerCase(),c]));
   const instances:AnnotationInstance[]=Array.isArray(root.instances)?(root.instances as Record<string,unknown>[]).map((i,index)=>({id:String(i.id??`instance-${index+1}`),value:Number(i.value??index+1),classValue:Number(i.classValue??1),name:String(i.name??`Object ${index+1}`)})):current.instances;
   const output:VectorAnnotation[]=[];
-  rawAnnotations.forEach((raw,index)=>{const item=raw as Record<string,unknown>;let geometry=item.geometry as VectorGeometry|undefined;
+  rawAnnotations.forEach((raw,index)=>{const item=raw as Record<string,unknown>;const maskforge=item.maskforge as Record<string,unknown>|undefined;let geometry=(item.geometry??maskforge?.geometry) as VectorGeometry|undefined;
     if(!geometry&&Array.isArray(item.segmentation)){const segment=(item.segmentation as number[][])[0];if(segment?.length>=6){const points:VectorPoint[]=[];for(let i=0;i<segment.length;i+=2)points.push({x:Number(segment[i]),y:Number(segment[i+1])});geometry={type:"polygon",points};}}
     if(!geometry&&Array.isArray(item.bbox)){const [x,y,w,h]=(item.bbox as number[]).map(Number);if([x,y,w,h].every(Number.isFinite)&&w>0&&h>0)geometry={type:"rectangle",x,y,width:w,height:h};}
     if(!geometry)return;
     const className=String(item.class_name??item.category_name??"");
-    const cls=classes.find(c=>c.id===String(item.classId??item.class_id??""))??classByName.get(className.toLowerCase())??classes.find(c=>c.value===Number(item.classValue??item.category_id))??classes[0];
+    const cls=classes.find(c=>c.id===String(item.classId??maskforge?.classId??item.class_id??""))??classByName.get(className.toLowerCase())??classes.find(c=>c.value===Number(item.classValue??item.category_id))??classes[0];
     if(!cls)return;
-    const annotation:VectorAnnotation={id:String(item.id??(item.maskforge as Record<string,unknown>|undefined)?.id??crypto.randomUUID()),classId:String(item.classId??(item.maskforge as Record<string,unknown>|undefined)?.classId??cls.id),classValue:cls.value,instanceId:item.instanceId||item.instance_id?String(item.instanceId??item.instance_id):undefined,geometry,createdAt:Number(item.createdAt??Date.now()),updatedAt:Number(item.updatedAt??Date.now())};
+    const annotation:VectorAnnotation={id:String(item.id??maskforge?.id??crypto.randomUUID()),classId:String(item.classId??(item.maskforge as Record<string,unknown>|undefined)?.classId??cls.id),classValue:cls.value,instanceId:item.instanceId||item.instance_id||maskforge?.instanceId?String(item.instanceId??item.instance_id??maskforge?.instanceId):undefined,geometry,createdAt:Number(item.createdAt??Date.now()),updatedAt:Number(item.updatedAt??Date.now())};
     if(validateVectorAnnotation(annotation))output.push(annotation);
   });
   return {annotations:output,classes,instances};
