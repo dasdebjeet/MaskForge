@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Search, Trash2, X } from "lucide-react";
 import { deleteImageData, getAnnotation, getOriginalImage, moveImagesToDataset, updateImageWorkflow } from "../../storage/database";
 import type { DatasetRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
@@ -9,6 +9,40 @@ type Props = { projectId: string; images: ImportedImage[]; datasets: DatasetReco
 const statusLabels: Record<Status, string> = { unannotated: "Unannotated", "in-progress": "In progress", annotated: "Annotated", "needs-review": "Needs review" };
 function hasAnnotation(annotation?: StoredAnnotationRecord) {
   return Boolean(annotation && ((annotation.vectorObjects?.length ?? 0) > 0 || (annotation.polygons?.length ?? 0) > 0 || annotation.mask || annotation.instanceMask));
+}
+
+type DropdownOption = { value: string; label: string; };
+function LibraryDropdown({ value, options, onChange, ariaLabel, icon, className = "" }: {
+  value: string; options: DropdownOption[]; onChange: (value: string) => void;
+  ariaLabel: string; icon?: React.ReactNode; className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const selectedIndex = Math.max(0, options.findIndex(option => option.value === value));
+  const selected = options[selectedIndex];
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+  return <div className={`pil-dropdown ${className}`} ref={rootRef}>
+    <button type="button" className="pil-dropdown-trigger" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(current => !current)}>
+      {icon}<span>{selected?.label ?? "Choose…"}</span><ChevronDown size={13} className={open ? "is-open" : ""}/>
+    </button>
+    {open && <div className="pil-dropdown-menu" role="listbox" aria-label={ariaLabel}>
+      {options.map(option => <button type="button" role="option" aria-selected={option.value === value} className={`pil-dropdown-option${option.value === value ? " active" : ""}`} key={option.value} onClick={() => { onChange(option.value); setOpen(false); }}>
+        <span>{option.label}</span>{option.value === value && <Check size={13}/>}
+      </button>)}
+    </div>}
+  </div>;
 }
 function bytes(value: number) { return value < 1024 * 1024 ? Math.round(value / 1024) + " KB" : (value / (1024 * 1024)).toFixed(1) + " MB"; }
 
@@ -75,7 +109,6 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
   }
   async function removeSelected() {
     if (!selected.length || busy) return;
-    if (!window.confirm("Permanently delete " + selected.length + " selected image(s), their original files, thumbnails and annotations?")) return;
     setBusy(true);
     try { await deleteImageData(selected); setSelected([]); setConfirmDelete(false); await onRefresh(); onNotice("Selected images and their annotation data were deleted."); }
     catch (error) { onNotice(error instanceof Error ? error.message : "Could not delete selected images."); }
@@ -110,17 +143,17 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
     </div>
     <div className="pil-toolbar">
       <label className="search-field"><Search size={15}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search filenames..." aria-label="Search images"/></label>
-      <label className="pil-select"><Filter size={13}/><select value={datasetId} onChange={event=>setDatasetId(event.target.value)} aria-label="Filter by dataset"><option value="all">All datasets</option>{datasets.filter(item=>item.projectId===projectId).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><ChevronDown size={13}/></label>
-      <label className="pil-select"><select value={sort} onChange={event=>setSort(event.target.value as SortKey)} aria-label="Sort images"><option value="recent">Recently added</option><option value="oldest">Oldest first</option><option value="name-asc">Filename A–Z</option><option value="name-desc">Filename Z–A</option><option value="largest">Largest files</option><option value="smallest">Smallest files</option><option value="most-annotations">Most annotations</option></select><ChevronDown size={13}/></label>
+      <LibraryDropdown className="pil-filter-dropdown" icon={<Filter size={13}/>} value={datasetId} onChange={setDatasetId} ariaLabel="Filter by dataset" options={[{value:"all",label:"All datasets"},...datasets.filter(item=>item.projectId===projectId).map(item=>({value:item.id,label:item.name}))]}/>
+      <LibraryDropdown className="pil-sort-dropdown" value={sort} onChange={value=>setSort(value as SortKey)} ariaLabel="Sort images" options={[{value:"recent",label:"Recently added"},{value:"oldest",label:"Oldest first"},{value:"name-asc",label:"Filename A–Z"},{value:"name-desc",label:"Filename Z–A"},{value:"largest",label:"Largest files"},{value:"smallest",label:"Smallest files"},{value:"most-annotations",label:"Most annotations"}]}/>
     </div>
-    {selected.length>0 && <div className="pil-bulk"><span>{selected.length} selected</span><button onClick={()=>setSelectionStatus("annotated")} disabled={busy}><Check size={13}/> Mark complete</button><button onClick={()=>setSelectionStatus("needs-review")} disabled={busy}><Flag size={13}/> Needs review</button><button onClick={()=>setSelectionStatus("in-progress")} disabled={busy}><Clock3 size={13}/> In progress</button><label className="pil-move-select"><select value={targetDatasetId} onChange={event=>setTargetDatasetId(event.target.value)} aria-label="Move selected images to dataset"><option value="">Move to dataset…</option>{datasets.filter(item=>item.projectId===projectId).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><button onClick={()=>void moveSelected()} disabled={busy||!targetDatasetId}>Move</button><button className="danger" onClick={()=>setConfirmDelete(true)} disabled={busy}><Trash2 size={13}/> Delete</button><button className="pil-clear" onClick={()=>setSelected([])}>Clear</button></div>}
+    {selected.length>0 && <div className="pil-bulk"><span>{selected.length} selected</span><button onClick={()=>setSelectionStatus("annotated")} disabled={busy}><Check size={13}/> Mark complete</button><button onClick={()=>setSelectionStatus("needs-review")} disabled={busy}><Flag size={13}/> Needs review</button><button onClick={()=>setSelectionStatus("in-progress")} disabled={busy}><Clock3 size={13}/> In progress</button><LibraryDropdown className="pil-move-dropdown" value={targetDatasetId} onChange={setTargetDatasetId} ariaLabel="Move selected images to dataset" options={[{value:"",label:"Move to dataset…"},...datasets.filter(item=>item.projectId===projectId).map(item=>({value:item.id,label:item.name}))]}/><button onClick={()=>void moveSelected()} disabled={busy||!targetDatasetId}>Move</button><button className="danger" onClick={()=>setConfirmDelete(true)} disabled={busy}><Trash2 size={13}/> Delete</button><button className="pil-clear" onClick={()=>setSelected([])}>Clear</button></div>}
     {visible.length ? <div className="pil-grid">{visible.map(image => {
       const imageStatus = getStatus(image), annotationCount = annotations[image.id]?.vectorObjects?.length ?? annotations[image.id]?.polygons?.length ?? 0;
       return <article className={"pil-card"+(selected.includes(image.id)?" selected":"")} key={image.id}>
-        <div className="pil-thumb"><img src={image.thumbnailUrl} alt=""/><label className="pil-check"><input type="checkbox" checked={selected.includes(image.id)} onChange={()=>toggleSelected(image.id)} aria-label={"Select "+image.name}/></label><button className="pil-open" onClick={()=>onOpenImage(image)} aria-label={"Open "+image.name+" in annotation studio"}><Eye size={15}/></button></div>
+        <div className="pil-thumb"><img src={image.thumbnailUrl} alt=""/><label className="pil-check" title={"Select "+image.name}><input type="checkbox" checked={selected.includes(image.id)} onChange={()=>toggleSelected(image.id)} aria-label={"Select "+image.name}/><span className="pil-checkbox-visual" aria-hidden="true"><Check size={13}/></span></label><button className="pil-open" onClick={()=>onOpenImage(image)} aria-label={"Open "+image.name+" in annotation studio"}><Eye size={15}/></button></div>
         <div className="pil-card-body"><div className="pil-file-name" title={image.name}>{image.name}</div><div className="pil-meta">{image.width} × {image.height} · {bytes(image.size)} · {annotationCount} objects</div>
           <div className={"pil-status "+imageStatus.replace("-","-")}>{statusLabels[imageStatus]}</div>
-          <div className="pil-card-actions"><button onClick={()=>void downloadOriginal(image)} title="Download original"><ArrowDownToLine size={13}/></button><select aria-label={"Set annotation status for "+image.name} value={imageStatus} onChange={event=>void changeStatus(image,event.target.value as Status)}><option value="unannotated">Unannotated</option><option value="in-progress">In progress</option><option value="annotated">Annotated</option><option value="needs-review">Needs review</option></select></div>
+          <div className="pil-card-actions"><button onClick={()=>void downloadOriginal(image)} title="Download original"><ArrowDownToLine size={13}/></button><LibraryDropdown className="pil-status-dropdown" value={imageStatus} onChange={value=>void changeStatus(image,value as Status)} ariaLabel={"Set annotation status for "+image.name} options={[{value:"unannotated",label:"Unannotated"},{value:"in-progress",label:"In progress"},{value:"annotated",label:"Annotated"},{value:"needs-review",label:"Needs review"}]}/></div>
         </div>
       </article>;
     })}</div> : <div className="pil-empty"><FileImage size={28}/><h2>{projectImages.length?"No images match these filters.":"No images in this project yet."}</h2><p>{projectImages.length?"Try changing the search or status filters.":"Import images from the Datasets workspace to see them here."}</p></div>}
