@@ -361,6 +361,43 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .class-panel-heading h3 { display: flex; align-items: center; gap: 7px; margin: 6px 0 0; color: var(--bone); font: 500 15px var(--display); }
 .class-panel-heading h3 svg { color: var(--orange); }
 .class-list { display: grid; gap: 5px; padding: 11px 0; }
+.instance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  max-height: 180px;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #555b65 #202329;
+  padding: 10px 3px 8px 0;
+  border-top: 1px solid #30343b;
+}
+.instance-list .section-kicker {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: 2px 0 6px;
+  background: #1b1e23;
+}
+.instance-list .class-item {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 7px 6px;
+}
+.instance-list .class-item > span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.instance-list::-webkit-scrollbar { width: 5px; }
+.instance-list::-webkit-scrollbar-track { background: #202329; border-radius: 5px; }
+.instance-list::-webkit-scrollbar-thumb { background: #555b65; border-radius: 5px; }
+
 .class-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 8px; border: 1px solid transparent; border-radius: 4px; color: #b9b5ad; background: transparent; text-align: left; font-size: 10px; }
 .class-item.active { border-color: #594238; background: #2b2421; color: #f0e5d8; }
 .class-swatch { width: 11px; height: 11px; flex: 0 0 auto; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff22; }
