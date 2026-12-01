@@ -24,13 +24,14 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 ## Milestone 2 — Annotation studio
 
 - [x] Build a zoomable and pannable image viewport with source-pixel coordinate mapping.
-- [x] Add semantic brush and eraser tools.
+- [x] Add polyline, polygon, rectangle, circle, ellipse, and point annotation tools.
 - [x] Add polygon drawing with persisted vector vertices.
 - [x] Implement semantic label raster and class palette.
 - [x] Add mask visibility, selection, movement, deletion, and polygon vertex editing.
 - [x] Add undo/redo and keyboard shortcuts for supported annotation operations.
 - [x] Consolidate the annotation UI into a canvas-first tool dock, in-canvas zoom controls, and a contextual command bar.
-- [x] Center the floating tool dock vertically and refine the contextual brush/eraser size control.
+- [x] Center the floating tool dock vertically and constrain it to a 50px maximum width.
+- [x] Replace freehand brush/eraser controls with compact geometric annotation tools.
 - [x] Persist annotations locally and reload them when reopening an image.
 - [x] Add a separate instance-ID raster and stable instance metadata for polygon-created objects.
 - [ ] Assign instance IDs to brush-painted objects and define richer instance-level selection workflows.
