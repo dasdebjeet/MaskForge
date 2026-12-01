@@ -11,7 +11,7 @@ MaskForge is a browser-first image annotation studio for semantic and instance s
 MaskForge is designed as a precision-focused digital atelier rather than a generic SaaS dashboard.
 
 - **Foundry visual identity:** obsidian and graphite surfaces, warm bone typography, signal-orange actions, and cobalt model cues.
-- **Vector-first workflow:** annotations are intended to remain editable vector objects in source-image coordinates; raster masks are generated only for explicit export. The editor is undergoing a staged migration from its initial raster-backed implementation.
+- **Vector-first workflow:** annotations are editable vector objects in source-image coordinates; raster masks are generated only for explicit export.
 - **Human-in-the-loop:** generated suggestions will remain candidates until a person reviews and accepts or edits them.
 - **Browser-first:** local project persistence and browser-side annotation are the initial architectural direction.
 
@@ -40,7 +40,7 @@ Semantic class identity and object identity remain separate metadata attached to
 
 ### Known limitations
 
-- Mobile touch dragging for polygon nodes and selected masks still needs a dedicated interaction pass; desktop mouse and keyboard are the primary workflow for now.
+- Touch pointer interaction and two-finger pinch zoom are implemented; manual QA on physical mobile devices is still required.
 - Older raster-only annotations are converted to exact-coverage vector rectangles. This preserves labelled pixels but cannot recover the original human-drawn boundary or primitive type when that geometry was never saved.
 - Dataset export, COCO-format export, model-assisted suggestions, and semi-supervised experiment workflows are not implemented yet.
 - Data is stored in the current browser profile. Export important work before clearing site data or browser storage.
