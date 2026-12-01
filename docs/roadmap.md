@@ -23,6 +23,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
+- [x] Navigate between dataset images with `Ctrl/⌘ + ←` and `Ctrl/⌘ + →`, saving the current annotation before switching.
+
 ## Milestone 2 — Annotation studio
 - [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
 
