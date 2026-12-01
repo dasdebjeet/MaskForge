@@ -503,13 +503,23 @@ export async function moveImagesToDataset(imageIds: string[], targetDatasetId: s
       const allRequest = images.getAll();
       allRequest.onsuccess = () => {
         const selected = new Set(imageIds);
-        const moved = (allRequest.result as ImagePreviewRecord[]).filter(image => selected.has(image.id) && image.datasetId !== targetDatasetId);
+        const moved = (allRequest.result as ImagePreviewRecord[]).filter(image => selected.has(image.id));
         const deltas = new Map<string, number>();
-        moved.forEach(image => { images.put({ ...image, datasetId: targetDatasetId }); deltas.set(image.datasetId, (deltas.get(image.datasetId) ?? 0) - 1); });
-        deltas.set(targetDatasetId, (deltas.get(targetDatasetId) ?? 0) + moved.length);
+        moved.forEach(image => {
+          const previousMemberships = image.datasetIds ?? [image.datasetId];
+          const nextMemberships = [...new Set([...previousMemberships.filter(id => id !== image.datasetId), targetDatasetId])];
+          previousMemberships.forEach(id => {
+            if (!nextMemberships.includes(id)) deltas.set(id, (deltas.get(id) ?? 0) - 1);
+          });
+          if (!previousMemberships.includes(targetDatasetId)) deltas.set(targetDatasetId, (deltas.get(targetDatasetId) ?? 0) + 1);
+          const splitByDataset = { ...(image.splitByDataset ?? {}) };
+          delete splitByDataset[image.datasetId];
+          if (splitByDataset[targetDatasetId] === undefined) splitByDataset[targetDatasetId] = "unassigned";
+          images.put({ ...image, datasetId: targetDatasetId, datasetIds: nextMemberships, splitByDataset });
+        });
         deltas.forEach((delta, datasetId) => {
           const request = datasets.get(datasetId);
-          request.onsuccess = () => { const dataset = request.result as DatasetRecord | undefined; if (dataset) datasets.put({ ...dataset, imageCount: Math.max(0, dataset.imageCount + delta) }); };
+          request.onsuccess = () => { const dataset = request.result as DatasetRecord | undefined; if (dataset) datasets.put({ ...dataset, imageCount: Math.max(0, dataset.imageCount + delta), updatedAt: Date.now() }); };
         });
       };
       allRequest.onerror = () => reject(allRequest.error ?? new Error("Could not load project images."));
