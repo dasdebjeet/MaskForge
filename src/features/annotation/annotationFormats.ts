@@ -48,7 +48,7 @@ function normalizeBundle(input:unknown, current:AnnotationBundle):AnnotationBund
   const rawClasses=Array.isArray(root.classes)?root.classes:Array.isArray(root.categories)?(root.categories as Record<string,unknown>[]).map(category=>({id:String(category.id),value:Number(category.id),name:String(category.name??"Class"),color:"#ff7048"})):current.classes;
   const classes:AnnotationClass[]=rawClasses.map((item,index)=>{const c=item as Record<string,unknown>;return{id:String(c.id??c.name??`class-${index+1}`),value:Number(c.value??c.id??index+1),name:String(c.name??`Class ${index+1}`),color:String(c.color??"#ff7048")};}).filter(c=>Number.isInteger(c.value)&&c.value>0&&c.value<=255);
   const classByName=new Map(classes.map(c=>[c.name.toLowerCase(),c]));
-  const instances:AnnotationInstance[]=Array.isArray(root.instances)?(root.instances as Record<string,unknown>[]).map((i,index)=>({id:String(i.id??`instance-${index+1}`),value:Number(i.value??index+1),classValue:Number(i.classValue??1),name:String(i.name??`Object ${index+1}`)})):current.instances;
+  const instancesFromFile:AnnotationInstance[]=Array.isArray(root.instances)?(root.instances as Record<string,unknown>[]).map((i,index)=>({id:String(i.id??`instance-${index+1}`),value:Number(i.value??index+1),classValue:Number(i.classValue??1),name:String(i.name??`Object ${index+1}`)})):[];
   const output:VectorAnnotation[]=[];
   rawAnnotations.forEach((raw)=>{const item=raw as Record<string,unknown>;const maskforge=item.maskforge as Record<string,unknown>|undefined;let geometry=(item.geometry??maskforge?.geometry) as VectorGeometry|undefined;
     if(!geometry&&Array.isArray(item.segmentation)){const segment=(item.segmentation as number[][])[0];if(segment?.length>=6){const points:VectorPoint[]=[];for(let i=0;i<segment.length;i+=2)points.push({x:Number(segment[i]),y:Number(segment[i+1])});geometry={type:"polygon",points};}}
@@ -60,11 +60,11 @@ function normalizeBundle(input:unknown, current:AnnotationBundle):AnnotationBund
     const annotation:VectorAnnotation={id:String(item.id??maskforge?.id??crypto.randomUUID()),classId:String(item.classId??(item.maskforge as Record<string,unknown>|undefined)?.classId??cls.id),classValue:cls.value,instanceId:item.instanceId||item.instance_id||maskforge?.instanceId?String(item.instanceId??item.instance_id??maskforge?.instanceId):undefined,geometry,createdAt:Number(item.createdAt??Date.now()),updatedAt:Number(item.updatedAt??Date.now())};
     if(validateVectorAnnotation(annotation))output.push(annotation);
   });
-  return {annotations:output,classes,instances};
+  const instanceIds=new Set(output.map(annotation=>annotation.instanceId).filter((id):id is string=>Boolean(id)));\n  const instances=instancesFromFile.length?instancesFromFile:[...instanceIds].map((id,index)=>({id,value:index+1,classValue:output.find(annotation=>annotation.instanceId===id)?.classValue??1,name:`Object ${index+1}`}));\n  return {annotations:output,classes,instances};
 }
 export async function importAnnotationFile(file:File,current:AnnotationBundle):Promise<AnnotationBundle>{
   const text=await file.text();let parsed:unknown;
-  if(file.name.toLowerCase().endsWith(".csv")){const rows=parseCsv(text);parsed={annotations:rows.map(row=>({...row,geometry:JSON.parse(row.geometry)})),classes:current.classes,instances:current.instances};}
+  if(file.name.toLowerCase().endsWith(".csv")){const rows=parseCsv(text);const csvClasses=rows.map(row=>({id:row.class_id||row.class_name,value:Number(row.class_value),name:row.class_name||row.class_id,color:current.classes.find(item=>item.id===row.class_id)?.color??"#ff7048"})).filter(item=>item.id&&item.name&&Number.isInteger(item.value)&&item.value>0&&item.value<=255);const mergedClasses=[...current.classes];csvClasses.forEach(item=>{if(!mergedClasses.some(existing=>existing.id===item.id))mergedClasses.push(item);});const csvInstances=[...new Set(rows.map(row=>row.instance_id).filter(Boolean))].map((id,index)=>({id,value:index+1,classValue:Number(rows.find(row=>row.instance_id===id)?.class_value??1),name:`Object ${index+1}`}));parsed={annotations:rows.map(row=>({...row,geometry:JSON.parse(row.geometry)})),classes:mergedClasses,instances:csvInstances.length?csvInstances:current.instances};}
   else parsed=JSON.parse(text);
   const bundle=normalizeBundle(parsed,current);
   if(!bundle.annotations.length)throw new Error("No valid vector annotations were found in this file.");
