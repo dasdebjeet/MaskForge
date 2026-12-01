@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Tag, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Dot, Download, FileUp, FileDown, ScanEye, Maximize2, Minimize2, X } from "lucide-react";
-import { getAnnotation, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
+import { getAnnotation, getImages, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage } from "../datasets/types";
@@ -176,7 +176,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
     annotationsRef.current = []; setAnnotations([]); setClasses([DEFAULT_CLASS]); setInstances([]);
     setSelectedId(null); setDraft(null); draftRef.current = null; setZoom(1); setOffset({ x: 0, y: 0 });
     undoRef.current = []; redoRef.current = [];
-    Promise.all([getOriginalImage(image.id), getAnnotation(image.id), getProject(image.projectId), Promise.all(images.map(item => getAnnotation(item.id)))]).then(async ([blob, record, projectRecord, siblingRecords]) => {
+    Promise.all([getOriginalImage(image.id), getAnnotation(image.id), getProject(image.projectId), getImages()]).then(async ([blob, record, projectRecord, projectImages]) => {
+      const siblingRecords = await Promise.all(projectImages.filter(item => item.projectId === image.projectId).map(item => getAnnotation(item.id)));
       if (!blob) throw new Error("The original image could not be found in local storage.");
       source = await createImageBitmap(blob);
       if (cancelled) { source.close(); return; }
@@ -391,7 +392,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
   function exportLabelMe(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsLabelMe({annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height});}
   function exportCvat(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsCvat({annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height});}
   function exportSupervisely(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsSupervisely({annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height});}
-  async function handleAnnotationImport(event:ChangeEvent<HTMLInputElement>){const files=Array.from(event.target.files??[]);if(!files.length)return;try{const bitmap=bitmapRef.current;if(!bitmap)throw new Error("The source image is not ready.");const original=await getOriginalImage(image.id);if(!original)throw new Error("The original image could not be found.");const bundle=await importSingleImageDatasetFormat(files,singleImportFormat,{annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height,original});setClasses(bundle.classes);setInstances(bundle.instances);setActiveClassId(bundle.classes[0]?.id??DEFAULT_CLASS.id);updateAnnotations(bundle.annotations);setSelectedId(null);setSaveMessage("IMPORTED · UNSAVED");setError("");}catch(error){setError(error instanceof Error?error.message:"Could not import annotations.");}finally{event.target.value="";}}
+  async function handleAnnotationImport(event:ChangeEvent<HTMLInputElement>){const files=Array.from(event.target.files??[]);if(!files.length)return;try{const bitmap=bitmapRef.current;if(!bitmap)throw new Error("The source image is not ready.");const original=await getOriginalImage(image.id);if(!original)throw new Error("The original image could not be found.");const bundle=await importSingleImageDatasetFormat(files,singleImportFormat,{annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height,original});const classMap=new Map(classes.map(item=>[item.id,item]));bundle.classes.forEach(item=>{if(!classMap.has(item.id))classMap.set(item.id,item);});const sharedClasses=[...classMap.values()];setClasses(sharedClasses);setInstances(bundle.instances);setActiveClassId(bundle.classes[0]?.id??sharedClasses[0]?.id??DEFAULT_CLASS.id);updateAnnotations(bundle.annotations);setSelectedId(null);setSaveMessage("IMPORTED · UNSAVED");setError("");}catch(error){setError(error instanceof Error?error.message:"Could not import annotations.");}finally{event.target.value="";}}
   async function exportDataset(format:DatasetFormat){
     if(archiveBusy)return;setArchiveBusy(true);setError("");
     try{
@@ -429,11 +430,11 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
       const hashMismatch=await Promise.all(matches.map(async ({entry,target})=>{if(!entry.sourceHash)return false;const original=await getOriginalImage(target.id);if(!original)throw new Error("Original image is missing from local storage: "+target.name);return (await hashBlob(original))!==entry.sourceHash;}));
       const mismatchIndex=hashMismatch.findIndex(Boolean);if(mismatchIndex>=0)throw new Error("The image content does not match the archive for "+matches[mismatchIndex].target.name+". No annotations were changed.");
       if(!window.confirm("Import "+matches.length+" image annotation sets into this dataset? Existing annotations for matching images will be replaced."))return;
-      const records=matches.map(({entry,target})=>({id:target.id,imageId:target.id,width:target.width,height:target.height,classes:entry.bundle.classes,instances:entry.bundle.instances,vectorObjects:entry.bundle.annotations,updatedAt:Date.now()} satisfies AnnotationRecord));
-      await saveAnnotations(records);
+      const classMap=new Map(classes.map(item=>[item.id,item]));matches.forEach(({entry})=>entry.bundle.classes.forEach(item=>{if(!classMap.has(item.id))classMap.set(item.id,item);}));const sharedClasses=[...classMap.values()];const records=matches.map(({entry,target})=>({id:target.id,imageId:target.id,width:target.width,height:target.height,classes:sharedClasses,instances:entry.bundle.instances,vectorObjects:entry.bundle.annotations,updatedAt:Date.now()} satisfies AnnotationRecord));
+      await saveAnnotations(records);await saveProjectClasses(image.projectId,sharedClasses);
       const currentMatch=matches.find(({target})=>target.id===image.id);
       if(currentMatch){
-        setClasses(currentMatch.entry.bundle.classes);setInstances(currentMatch.entry.bundle.instances);setActiveClassId(currentMatch.entry.bundle.classes[0]?.id??DEFAULT_CLASS.id);
+        setClasses(sharedClasses);setInstances(currentMatch.entry.bundle.instances);setActiveClassId(currentMatch.entry.bundle.classes[0]?.id??sharedClasses[0]?.id??DEFAULT_CLASS.id);
         updateAnnotations(currentMatch.entry.bundle.annotations);setSelectedId(null);
       }
       const currentImported=Boolean(currentMatch);
