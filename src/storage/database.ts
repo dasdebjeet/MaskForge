@@ -503,7 +503,7 @@ export async function moveImagesToDataset(imageIds: string[], targetDatasetId: s
       const allRequest = images.getAll();
       allRequest.onsuccess = () => {
         const selected = new Set(imageIds);
-        const moved = (allRequest.result as ImagePreviewRecord[]).filter(image => selected.has(image.id));
+        const moved = (allRequest.result as ImagePreviewRecord[]).filter(image => selected.has(image.id) && image.datasetId !== targetDatasetId);
         const deltas = new Map<string, number>();
         moved.forEach(image => {
           const previousMemberships = image.datasetIds ?? [image.datasetId];
