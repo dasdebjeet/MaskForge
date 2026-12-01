@@ -82,7 +82,7 @@ function labelMeJson(image:DatasetImage) {
 }
 function cvatXml(images:DatasetImage[]) {
   const classes=new Map<string,AnnotationClass>();images.forEach(i=>i.bundle.classes.forEach(c=>classes.set(c.id,c)));
-  const labels=classOrder([...classes.values()]).map(c=>"<label><name>"+xml(c.name)+"</name><attributes/></label>").join("");
+  const labels=classOrder([...classes.values()]).map(c=>"<label><name>"+xml(c.name)+"</name><type>any</type><attributes/></label>").join("");
   const imageXml=images.map((image,index)=>{
     const shapes=image.bundle.annotations.map(a=>{
       const g=a.geometry,cls=image.bundle.classes.find(c=>c.id===a.classId),label=xml(cls?.name??a.classId),group=image.bundle.instances.find(i=>i.id===a.instanceId)?.value??0;
