@@ -116,9 +116,9 @@ function csvForDataset(images:DatasetImage[]) {
 function maskforgeDataset(images:DatasetImage[]) {
   return {format:"maskforge-vector-dataset",version:1,images:images.map(i=>({id:i.id,name:i.name,width:i.width,height:i.height,mimeType:i.mimeType,bundle:i.bundle}))};
 }
-function yamlDataset(classes:AnnotationClass[]) {
+function yamlDataset(classes:AnnotationClass[],segmentation:boolean) {
   const names=classOrder(classes).map((c,i)=>"  "+i+": "+JSON.stringify(c.name)).join("\n");
-  return "# MaskForge dataset export\npath: .\ntrain: images/train\nval: images/val\nnames:\n"+names+"\n";
+  return "# MaskForge dataset export\npath: .\ntrain: images/train\nval: images/val\nmaskforge_task: "+(segmentation?"segment":"detect")+"\nnames:\n"+names+"\n";
 }
 function crc32(bytes:Uint8Array) {
   let crc=0xffffffff;
@@ -159,7 +159,7 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
   } else if(format==="yolo-detection"||format==="yolo-segmentation") {
     const seg=format==="yolo-segmentation";
     const ordered=[...images].sort((a,b)=>a.name.localeCompare(b.name));const valCount=ordered.length>1?Math.max(1,Math.round(ordered.length*0.2)):0;const valIds=new Set(ordered.slice(0,valCount).map(i=>i.id));
-    addText("data.yaml",yamlDataset(allClasses).replace("val: images/val","val: images/"+(valCount?"val":"train"))+(valCount===0?"# Single-image dataset: validation points to train; create a separate holdout before evaluating models.\n":""));
+    addText("data.yaml",yamlDataset(allClasses,seg).replace("val: images/val","val: images/"+(valCount?"val":"train"))+(valCount===0?"# Single-image dataset: validation points to train; create a separate holdout before evaluating models.\n":""));
     for(const i of ordered){const name=baseName(i.name),split=valIds.has(i.id)?"val":"train";await addBlob("images/"+split+"/"+name,i.original);const lines=i.bundle.annotations.map(a=>yoloLine(a,allClasses,i.width,i.height,seg)).filter(Boolean);addText("labels/"+split+"/"+stem(name)+".txt",lines.join("\n"));}
   } else if(format==="coco") {
     addText("annotations/instances_default.json",json(cocoBundle(images)));
@@ -231,9 +231,9 @@ function parseCsvDataset(input:string):ImportedDatasetItem[] {
   }
   return [...grouped].map(([name,g])=>bundleFor(name,g.width,g.height,g.annotations,g.classes,g.instances));
 }
-async function parseYolo(files:Map<string,Uint8Array>):Promise<ImportedDatasetItem[]> {
+async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detection"|"yolo-segmentation"):Promise<ImportedDatasetItem[]> {
   const yaml=fileBySuffix(files,"data.yaml")||fileBySuffix(files,"data.yml");if(!yaml)throw new Error("YOLO archive is missing data.yaml.");
-  const y=decoder.decode(yaml[1]),names=new Map<number,string>();const namesBlock=y.match(/names:\s*([\s\S]*)/);
+  const y=decoder.decode(yaml[1]),task=y.match(/maskforge_task:\s*(detect|segment)/)?.[1];if(task&&task!==(expectedFormat==="yolo-segmentation"?"segment":"detect"))throw new Error("The selected YOLO import type does not match the archive task.");const names=new Map<number,string>();const namesBlock=y.match(/names:\s*([\s\S]*)/);
   if(namesBlock)for(const m of namesBlock[1].matchAll(/^\s*(\d+)\s*:\s*["']?([^"'\r\n]+)["']?\s*$/gm))names.set(Number(m[1]),m[2].trim());
   const labelFiles=[...files].filter(([name])=>name.toLowerCase().includes("/labels/")&&name.toLowerCase().endsWith(".txt"));
   const imageFiles=[...files].filter(([name])=>/\/images\//i.test(name)&&/\.(jpg|jpeg|png|webp|bmp|avif)$/i.test(name));
@@ -310,7 +310,7 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   const files=await unzip(file);let result:ImportedDatasetItem[]=[];
   if(format==="maskforge"){const f=fileBySuffix(files,"dataset.json");if(!f)throw new Error("MaskForge archive is missing dataset.json.");result=readMaskForgeBundle(JSON.parse(decoder.decode(f[1])) as Record<string,unknown>);}
   else if(format==="csv"){const f=fileBySuffix(files,"annotations.csv");if(!f)throw new Error("CSV dataset archive is missing annotations.csv.");result=parseCsvDataset(decoder.decode(f[1]));}
-  else if(format==="yolo-detection"||format==="yolo-segmentation")result=await parseYolo(files);
+  else if(format==="yolo-detection"||format==="yolo-segmentation")result=await parseYolo(files,format);
   else if(format==="coco"){const f=[...files].find(([n])=>/\.json$/i.test(n)&&!n.endsWith("meta.json"));if(!f)throw new Error("COCO archive is missing its instances JSON.");const temp=new Map(files);temp.set("instances.json",f[1]);result=parseCoco(temp);}
   else if(format==="pascal-voc")result=parseVoc(files);
   else if(format==="labelme")result=parseLabelMe(files);
