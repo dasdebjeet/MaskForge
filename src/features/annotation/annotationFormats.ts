@@ -57,7 +57,7 @@ function normalizeBundle(input:unknown, current:AnnotationBundle):AnnotationBund
     const className=String(item.class_name??item.category_name??"");
     const cls=classes.find(c=>c.id===String(item.classId??item.class_id??""))??classByName.get(className.toLowerCase())??classes.find(c=>c.value===Number(item.classValue??item.category_id))??classes[0];
     if(!cls)return;
-    const annotation:VectorAnnotation={id:String(item.id??(item.maskforge as Record<string,unknown>|undefined)?.id??crypto.randomUUID()),classId:String(item.classId??(item.maskforge as Record<string,unknown>|undefined)?.classId??cls.id),classValue:cls.value,instanceId:item.instanceId?String(item.instanceId):undefined,geometry,createdAt:Number(item.createdAt??Date.now()),updatedAt:Number(item.updatedAt??Date.now())};
+    const annotation:VectorAnnotation={id:String(item.id??(item.maskforge as Record<string,unknown>|undefined)?.id??crypto.randomUUID()),classId:String(item.classId??(item.maskforge as Record<string,unknown>|undefined)?.classId??cls.id),classValue:cls.value,instanceId:item.instanceId||item.instance_id?String(item.instanceId??item.instance_id):undefined,geometry,createdAt:Number(item.createdAt??Date.now()),updatedAt:Number(item.updatedAt??Date.now())};
     if(validateVectorAnnotation(annotation))output.push(annotation);
   });
   return {annotations:output,classes,instances};
