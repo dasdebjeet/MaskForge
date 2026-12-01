@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Added a fullscreen control beside the annotation canvas zoom controls. The entire annotation studio enters browser fullscreen, with the `F` shortcut to toggle and `Esc` to exit.
+
 ### Changed
 - Aligned the single-image Import annotations menu with every format offered by Export annotations: CSV, MaskForge JSON, YOLO detection, COCO, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT XML, and Supervisely JSON. Added format-aware parsing and optional YOLO classes.txt import.
 
