@@ -81,3 +81,4 @@
 - Mobile touch dragging for polygon nodes and selected objects still needs dedicated device QA.
 - Dataset-wide archive export, model-assisted suggestions, and semi-supervised experiments remain planned. Per-image annotation exports are implemented for the documented formats.
 - Match point-dot and edit-node outlines to a darker shade of each annotation class color; remove the duplicate Classes heading from the class panel.
+- Show a subtle clipped mesh fill only while a vector annotation is selected, preserving its class-colored outline.
