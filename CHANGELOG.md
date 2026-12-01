@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- Clear the active vector selection, edit handles, and selection mesh whenever the user switches from Select to another annotation tool, including keyboard shortcuts.
+
+### Fixed
 - Center the annotation studio filename on the header's horizontal midpoint at desktop and narrow responsive widths.
 
 ### Fixed
