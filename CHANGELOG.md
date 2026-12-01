@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Improved
+- Make Dataset collection navigation responsive on narrow screens, redesign project access as clear linked-project rows, and use one accessible custom dropdown component across dataset controls, image-library filters/statuses, and project task selection.
+
 ### Changed
 - Align the Dataset workspace visual language with MaskForge's existing slate surfaces, warm orange accent, DM Sans / Space Grotesk / DM Mono typography, compact borders, and established page-heading patterns.
 
