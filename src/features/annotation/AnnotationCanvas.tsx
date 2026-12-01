@@ -4,7 +4,7 @@ import { getAnnotation, getOriginalImage, saveAnnotation, saveAnnotations } from
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage } from "../datasets/types";
-import { exportAnnotationsCsv, exportAnnotationsJson, exportAnnotationsYolo, exportAnnotationsYoloSegmentation, exportAnnotationsCoco, exportAnnotationsPascalVoc, exportAnnotationsLabelMe, exportAnnotationsCvat, exportAnnotationsSupervisely, importAnnotationFile } from "./annotationFormats";
+import { exportAnnotationsCsv, exportAnnotationsJson, exportAnnotationsYolo, exportAnnotationsYoloSegmentation, exportAnnotationsCoco, exportAnnotationsPascalVoc, exportAnnotationsLabelMe, exportAnnotationsCvat, exportAnnotationsSupervisely } from "./annotationFormats";
 import { createDatasetArchive, downloadArchive, hashBlob, importDatasetArchive, importSingleImageDatasetFormat, type DatasetFormat } from "./datasetArchiveFormats";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
