@@ -176,7 +176,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
     annotationsRef.current = []; setAnnotations([]); setClasses([DEFAULT_CLASS]); setInstances([]);
     setSelectedId(null); setDraft(null); draftRef.current = null; setZoom(1); setOffset({ x: 0, y: 0 });
     undoRef.current = []; redoRef.current = [];
-    Promise.all([getOriginalImage(image.id), getAnnotation(image.id)]).then(async ([blob, record]) => {
+    Promise.all([getOriginalImage(image.id), getAnnotation(image.id), getProject(image.projectId), Promise.all(images.map(item => getAnnotation(item.id)))]).then(async ([blob, record, projectRecord, siblingRecords]) => {
       if (!blob) throw new Error("The original image could not be found in local storage.");
       source = await createImageBitmap(blob);
       if (cancelled) { source.close(); return; }
