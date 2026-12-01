@@ -15,6 +15,9 @@
 - Added `Ctrl/⌘ + ←` and `Ctrl/⌘ + →` shortcuts to browse previous/next images in the active dataset; navigation saves the current annotation first and respects dataset boundaries. Added both shortcuts to the bottom strip and shortcut guide.
 
 ### Added
+- Made point annotations render as consistent 12px screen-space dots with a contrasting outline and selection ring, while retaining a 4px image-space radius for saved/exported geometry.
+
+### Added
 - Added a compact annotation keyboard-shortcut guide modal, available from the bottom shortcut strip or with `?`; simplified the bottom strip to the primary drawing and selection tools.
 
 ### Fixed
