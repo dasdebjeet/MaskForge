@@ -19,7 +19,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Isolate annotation records by project and image so a shared dataset does not share annotation edits or class palettes between projects.
 - [x] Assign train/validation/test splits independently for each dataset membership.
 - [ ] Add a first-class global image import flow and dataset membership removal controls.
-- [ ] Add dataset-specific health/readiness checks and export manifests.
+- [x] Scan a selected dataset for missing or unreadable originals, metadata mismatches, broken previews, storage errors, and exact SHA-256 duplicates with progress and cancellation.
+- [ ] Add annotation readiness validation and export manifests.
 
 ## Project management v1
 
