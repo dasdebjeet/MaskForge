@@ -2,7 +2,7 @@ import type { AnnotationRecord, DatasetRecord, ImagePreviewRecord, ProjectRecord
 
 const DB_NAME = "maskforge-local";
 type StoredOriginal = { id: string; blob: Blob };
-type Bundle = { format: "maskforge-project"; version: 1; exportedAt: string; project: ProjectRecord; datasets: DatasetRecord[]; images: Array<ImagePreviewRecord & { original: string }>; annotations: Array<Record<string, unknown>> };
+type Bundle = { format: "maskforge-project"; version: 1; exportedAt: string; project: ProjectRecord; datasets: DatasetRecord[]; images: Array<Omit<ImagePreviewRecord, "thumbnail"> & { thumbnail: string; original: string }>; annotations: Array<Record<string, unknown>> };
 const requestValue = <T,>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error ?? new Error("Local project data could not be read."));

@@ -104,3 +104,10 @@ Imports match archive image filenames and dimensions against images already pres
 ## Project management
 
 The Projects workspace is local-first and backed by the existing IndexedDB `projects`, `datasets`, and `images` stores. Project records remain backward-compatible: task type and archive timestamp are optional fields, so existing projects continue to load without a migration. Projects can be created, edited, searched, archived, restored, and permanently deleted. Archive/restore changes only project metadata and retains all associated data. Permanent deletion removes the project and its dependent datasets, image previews, original blobs, and image-keyed annotations in one IndexedDB read-write transaction after explicit user confirmation. Multi-user collaboration, cloud sync, project duplication, and full project archive portability remain out of scope for this local single-user version.
+
+
+## Project management and portability
+
+Project records are stored in the existing IndexedDB `projects` store. Optional task-type and archive timestamp fields preserve compatibility with earlier local records. The Projects workspace supports create/edit, search, archive/restore, and confirmed cascading deletion. Project duplication and portable backup/restore operate on complete project-owned data: project metadata and classes, datasets, image metadata and thumbnails, original image blobs, and image-keyed annotation records. Imported or duplicated records receive new project, dataset, and image identities; annotation image references are remapped so the copy remains independent of its source. Project overview statistics are derived from the stored annotation records and do not mutate them.
+
+Portable backups use the versioned `.maskforge-project.json` format. They are local user-controlled files, not cloud backups. Large image collections can produce large JSON files because binary image and mask data are encoded for portability. The importer validates the archive format/version and image-to-dataset and annotation-to-image relationships before writing all records in one IndexedDB transaction.
