@@ -22,6 +22,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [ ] Add duplicate detection and dataset filtering/splits.
 
 ## Milestone 2 — Annotation studio
+- [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
 
 ### Vector-first architecture migration
 
