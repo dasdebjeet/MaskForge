@@ -95,7 +95,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
     <section className="project-management">
       <div className="date-line"><span className="date-rule" /> WORKSPACE / PROJECTS <span className="date-dot">•</span> LOCAL LIBRARY</div>
       <div className="pm-heading">
-        <div><h1>Projects,<br /><em>in good order.</em></h1><p className="welcome-copy">Organise computer-vision work by task. Each project keeps its datasets, classes and annotations together on this device.</p></div>
+        <div><h1>Projects,<br /><em>in good order.</em></h1><p className="welcome-copy">Organise computer-vision work by task. Projects connect to reusable datasets while keeping their classes and annotation work separate.</p></div>
         <button className="create-button" onClick={openCreate}><Plus size={15} /> New project</button>
       </div>
       <div className="pm-toolbar">
@@ -162,7 +162,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
             <div className="pm-dialog-icon"><Trash2 size={17} /></div>
             <span className="section-kicker">PERMANENT DELETION</span>
             <h2 id="pm-delete-title">Delete this project?</h2>
-            <p id="pm-delete-description">“{projectToDelete.name}” and all of its datasets, images, original files, and annotations will be permanently removed from this browser. This cannot be undone.</p>
+            <p id="pm-delete-description">“{projectToDelete.name}” and its project-specific annotations and dataset links will be removed. Shared datasets and global image files will remain available to other projects and in the Image Library.</p>
             <p className="pm-dialog-note">If you may need this work later, cancel and export a project backup first.</p>
             <div className="pm-dialog-actions">
               <button className="cancel-button" type="button" onClick={() => setProjectToDelete(null)} disabled={deleting}>Keep project</button>
