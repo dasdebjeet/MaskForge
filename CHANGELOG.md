@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- Added confirmed duplicate-class merging; annotations, instances, and legacy mask labels are reassigned to the existing class across the project and persisted atomically.
+
+### Fixed
 - Improved COCO interoperability: export standard license/image metadata and sequential category references, retain maskforge IDs and native geometry as optional extensions, and import category mappings, polygon parts, bbox-only/RLE-fallback annotations, and object instances consistently across single-image and dataset workflows.
 
 

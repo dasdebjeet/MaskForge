@@ -54,6 +54,7 @@ export function exportAnnotationsCoco(bundle: AnnotationBundle, image: { id:stri
   downloadText(JSON.stringify(document,null,2),cleanName(image.name)+"-coco.json","application/json");
 }
 
+
 function parseCsv(text:string):Record<string,string>[] {
   const rows:string[][]=[];let row:string[]=[],cell="",quoted=false;
   for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===","){row.push(cell);cell="";}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cell);if(row.some(v=>v.length))rows.push(row);row=[];cell="";}else cell+=ch;}
