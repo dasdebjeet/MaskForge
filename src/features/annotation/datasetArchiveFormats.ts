@@ -241,8 +241,15 @@ function parseCsvDataset(input:string):ImportedDatasetItem[] {
 }
 async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detection"|"yolo-segmentation"):Promise<ImportedDatasetItem[]> {
   const yaml=fileBySuffix(files,"data.yaml")||fileBySuffix(files,"data.yml");if(!yaml)throw new Error("YOLO archive is missing data.yaml.");
-  const y=decoder.decode(yaml[1]),task=y.match(/maskforge_task:\s*(detect|segment)/)?.[1];if(task&&task!==(expectedFormat==="yolo-segmentation"?"segment":"detect"))throw new Error("The selected YOLO import type does not match the archive task.");const names=new Map<number,string>();const namesBlock=y.match(/names:\s*([\s\S]*)/);
-  if(namesBlock)for(const m of namesBlock[1].matchAll(/^\s*(\d+)\s*:\s*["']?([^"'\r\n]+)["']?\s*$/gm))names.set(Number(m[1]),m[2].trim());
+  const y=decoder.decode(yaml[1]),task=y.match(/maskforge_task:\s*(detect|segment)/)?.[1];if(task&&task!==(expectedFormat==="yolo-segmentation"?"segment":"detect"))throw new Error("The selected YOLO import type does not match the archive task.");
+  const names=new Map<number,string>(),yamlLines=y.split(/\r?\n/);let readingNames=false,listIndex=0;
+  const cleanYamlName=(raw:string)=>{let value=raw.trim();if(value.charCodeAt(0)===34){try{value=JSON.parse(value);}catch{}}else if(value.charCodeAt(0)===39&&value.charCodeAt(value.length-1)===39)value=value.slice(1,-1).replaceAll("''","'");return value;};
+  for(const line of yamlLines){
+    if(/^names:\s*/.test(line)){readingNames=true;const inline=line.slice(line.indexOf(":")+1).trim();if(inline.startsWith("[")&&inline.endsWith("]")){inline.slice(1,-1).split(",").map(cleanYamlName).filter(Boolean).forEach(name=>names.set(listIndex++,name));readingNames=false;}continue;}
+    if(!readingNames)continue;if(/^#/.test(line)||!line.trim())continue;if(/^\S/.test(line))break;
+    const mapping=line.match(/^\s*(?:(\d+)\s*:|-\s*)\s*(.*?)\s*$/);if(!mapping||!mapping[2])continue;
+    const index=mapping[1]===undefined?listIndex++:Number(mapping[1]);names.set(index,cleanYamlName(mapping[2]));
+  }
   const labelFiles=[...files].filter(([name])=>name.toLowerCase().includes("/labels/")&&name.toLowerCase().endsWith(".txt"));
   const imageFiles=[...files].filter(([name])=>/\/images\//i.test(name)&&/\.(jpg|jpeg|png|webp|bmp|avif)$/i.test(name));
   return Promise.all(imageFiles.map(async ([imagePath,imageBytes])=>{
@@ -276,7 +283,7 @@ function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
       if(!geometry&&shape.shape_type==="rectangle"&&pts.length>=2)geometry={type:"rectangle",x:Math.min(pts[0].x,pts[1].x),y:Math.min(pts[0].y,pts[1].y),width:Math.abs(pts[1].x-pts[0].x),height:Math.abs(pts[1].y-pts[0].y)};
       if(!geometry&&shape.shape_type==="circle"&&pts.length>=2)geometry={type:"circle",center:pts[0],radius:Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y)};
       if(!geometry&&shape.shape_type==="point"&&pts.length)geometry={type:"point",center:pts[0],radius:3};
-      if(!geometry&&["line","linestrip"].includes(shape.shape_type)&&pts.length>=2)geometry={type:"line",points:pts,strokeWidth:2};
+      if(!geometry&&["line","linestrip","linestring"].includes(shape.shape_type)&&pts.length>=2)geometry={type:"line",points:pts,strokeWidth:2};
       if(!geometry&&pts.length>=3)geometry={type:"polygon",points:pts};
       if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:Number(mf?.classValue??cls.value),instanceId:mf?.instanceId||shape.group_id||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
     });
