@@ -254,6 +254,7 @@ async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detec
 }
 function parseXml(source:string):Document {const doc=new DOMParser().parseFromString(source,"application/xml");if(doc.querySelector("parsererror"))throw new Error("The XML annotation file is malformed.");return doc;}
 function parseVoc(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
+  const mapFile=fileBySuffix(files,"labelmap.txt"),mapNames=mapFile?decoder.decode(mapFile[1]).split(/\r?\n/).map(line=>line.split(":::")[0].trim()).filter(name=>name&&name.toLowerCase()!=="background"):[];
   const xmlFiles=[...files].filter(([n])=>/\/annotations\/.*\.xml$/i.test(n));return xmlFiles.map(([path,data])=>{
     const doc=parseXml(decoder.decode(data)),filename=doc.querySelector("filename")?.textContent||stem(baseName(path))+".jpg",width=Number(doc.querySelector("size > width")?.textContent||0),height=Number(doc.querySelector("size > height")?.textContent||0);
     const classes:AnnotationClass[]=mapNames.map((name,index)=>({id:"voc-"+name,value:index+1,name,color:"#ff7048"})),annotations:VectorAnnotation[]=[];
