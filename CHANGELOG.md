@@ -22,3 +22,141 @@
 ### Changed
 - Extend project metadata with optional computer-vision task type and archive timestamp fields while remaining compatible with existing IndexedDB project records.
 
+
+### Fixed
+- Isolate GitHub Pages publishing by environment: production updates the root while preserving `/dev`, and development/feature previews update only `/dev`; both environments include a direct `/annotate` entry point.
+
+### Fixed
+- Separate the object-instance heading and the scrollable instance-button list into sibling containers; only the button container scrolls, keeping the heading fixed and preventing it from being pushed away as instances accumulate.
+
+### Fixed
+- Highlight the corresponding object-instance rows for every selected vector and show editable vertex nodes/resize handles for all selected vectors; nodes on any selected vector can be dragged directly.
+- Fix Ctrl/Cmd-click vector multi-selection across browsers by accepting macOS secondary-button Ctrl-click events and preventing the browser context menu from intercepting modifier-clicks.
+
+### Added
+- Add Ctrl/Cmd-click multi-selection for vector annotations, including group dragging, marquee multi-selection, multi-vector copy/paste across images, and group deletion. Cross-image paste preserves relative spacing while scaling the group to the destination image, remaps classes by stable ID/name, assigns fresh vector and instance IDs, and remains one undoable edit.
+
+### Added
+- Add a tab-persistent vector clipboard for Ctrl/⌘+C and Ctrl/⌘+V, so copied vectors remain available after switching images or reopening the annotation studio in the same tab. Paste maps geometry proportionally to the target image dimensions, keeps it inside the image bounds, preserves the matching class, creates a fresh object instance, and records one undoable edit.
+
+### Added
+- Added a direct `/annotate` entry point that opens the shared vector annotation studio without project setup. Quick annotations use a separate local workspace with direct image upload, browser persistence, and the existing export tools.
+
+### Fixed
+- Close every open annotation-format dropdown before opening the Preview Annotations dialog, preventing export/import menus from remaining expanded behind the modal.
+
+### Fixed
+- Connected duplicate-name class renaming to an explicit Yes/No merge confirmation. Confirming reassigns vector annotations, object instances, polygon records, and supported legacy mask labels to the existing class across every image in the project, then atomically persists the merged class palette and annotation records; cancelling leaves the original class unchanged.
+
+### Fixed
+- Improved COCO interoperability: export standard license/image metadata and sequential category references, retain maskforge IDs and native geometry as optional extensions, and import category mappings, polygon parts, bbox-only/RLE-fallback annotations, and object instances consistently across single-image and dataset workflows.
+
+
+### Changed
+- Render the hollow-circle Point toolbar SVG at 5px; explicitly override the dock's shared 14px SVG sizing so it is visibly smaller than Circle and Ellipse.
+
+### Changed
+- Reduce the point annotation's on-canvas diameter from 8px to 4px, with a proportionally smaller selection ring; use a small hollow-circle icon for the Point tool.
+
+### Changed
+- Reduce the point annotation's on-canvas diameter from 12px to 8px, with a proportionally smaller selection ring.
+
+### Fixed
+- Clear the active vector selection, edit handles, and selection mesh whenever the user switches from Select to another annotation tool, including keyboard shortcuts.
+
+### Fixed
+- Center the annotation studio filename on the header's horizontal midpoint at desktop and narrow responsive widths.
+
+### Fixed
+- Set the annotation class sidebar minimum width to 250px and removed flex growth from the class list so class rows no longer spread to fill unused panel space.
+
+### Fixed
+- Reserve a fixed width for the Show/Hide vectors toggle so changing its label cannot resize or reflow the annotation toolbar.
+- Stabilized annotation-studio layout: interaction states are visual-only, editor flex regions can shrink safely, and menus/dialogs stay out of document flow so hover, focus, click, and menu opening do not cause unexpected panel growth.
+
+### Changed
+- Standardized the product name, UI copy, technical identifiers, documentation, and GitHub Pages references on lowercase `maskforge`.
+
+### Changed
+- Added class renaming and deletion controls. Deleting a class now requires confirmation and permanently removes its annotations and instances across the project without reassigning them; the final remaining class cannot be deleted.
+
+### Changed
+- Made annotation classes project-wide so every image in a project shares the same class names, IDs, values, and colors. Added per-class color editing and persisted the shared class palette with the project. Renamed the class section label to **CLASSES**, changed class swatches to unoutlined circles, reduced vector edit nodes, and removed the duplicate help icon from the shortcuts control.
+
+### Changed
+- Reworked the per-image annotation preview into a format-aware inspector with a visual vector overlay, native maskforge JSON view, and structured CSV-style table. Added compact responsive tabs, readable code styling, sticky table headers, and horizontally scrollable narrow-screen table layout.
+
+### Added
+- Added `Ctrl/⌘ + ←` and `Ctrl/⌘ + →` shortcuts to browse previous/next images in the active dataset; navigation saves the current annotation first and respects dataset boundaries. Added both shortcuts to the bottom strip and shortcut guide.
+
+### Added
+- Made point annotations render as consistent 12px screen-space dots with a contrasting outline and selection ring, while retaining a 4px image-space radius for saved/exported geometry.
+
+### Added
+- Added a compact annotation keyboard-shortcut guide modal, available from the bottom shortcut strip or with `?`; simplified the bottom strip to the primary drawing and selection tools.
+
+### Fixed
+- Fixed Pan tool dragging by capturing pointer movement deltas before scheduling the offset state update, preventing the drag reference mutation from zeroing the delta.
+
+### Changed
+- Changed annotation studio fullscreen to an in-page fixed overlay so `Esc` remains available to cancel/release the active annotation draft; use the fullscreen button or `F` to exit fullscreen.
+- Renamed the dataset archive import menu to **Import dataset (.zip)** and made annotation-format dropdowns mutually exclusive.
+
+### Added
+- Added a fullscreen control beside the annotation canvas zoom controls. The entire annotation studio enters browser fullscreen, with the `F` shortcut to toggle and `Esc` to exit.
+
+### Changed
+- Aligned the single-image Import annotations menu with every format offered by Export annotations: CSV, maskforge JSON, YOLO detection, COCO, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT XML, and Supervisely JSON. Added format-aware parsing and optional YOLO classes.txt import.
+
+### Added
+- Format-specific dataset ZIP export/import for maskforge native JSON, CSV, YOLO detection, YOLO segmentation, COCO instances, Pascal VOC, LabelMe, CVAT for images, and Supervisely projects. Archives include original images and each format's expected labels, metadata, configuration, and directory structure.
+- Explicit format selection, schema-aware archive parsers, image filename/dimension matching, replacement confirmation, and vector persistence for imported annotations.
+- ZIP central-directory parsing for stored/deflated archives, safe path handling, deterministic YOLO splits, and duplicate-filename safeguards.
+- SHA-256 source-image fingerprints in maskforge metadata sidecars; imports verify image identity before replacing annotations.
+
+### Changed
+- Expanded annotation export interoperability with YOLO instance-segmentation labels, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON alongside CSV, maskforge JSON, YOLO detection, and COCO.
+- Documented format-specific geometry conversion: box-only formats use enclosing boxes; polygon-based formats sample circles/ellipses; maskforge metadata extensions retain exact native geometry where supported by the receiving format.
+- Removed the fixed maximum width from the main content wrapper so the workspace uses the available screen width, retaining responsive side padding.
+- Styled image navigation as ‹ Prev and Next ›, with directional icons outside their labels.
+- Removed the inset left accent stripe from the active object-instance row while retaining its selected background and text styling.
+- Highlighted the active object instance in the object-instance list whenever its vector annotation is selected.
+- Added previous/next image controls beside Back to dataset in the annotation studio header; navigation stays within the currently selected project dataset.
+- Removed the polygon/polyline action strip from the floating tool dock; finish drafts with Enter and cancel with Escape.
+
+### Architecture migration
+- Added annotation interchange actions for CSV, maskforge JSON, YOLO detection labels, and COCO instance annotations, plus CSV/JSON/COCO import and an original-image vector-overlay preview.
+- Introduced the canonical vector annotation geometry contract for points/circles, ellipses, rectangles, polylines, and polygons, including validation, bounds, translation, and native path tracing.
+- Added the native SVG vector editor as the active canvas: point, polyline, polygon, rectangle, circle, and ellipse geometry are created and rendered directly over the read-only source image.
+- Replaced pixel-based selection, movement, vertex editing, deletion, clear-all, and undo/redo with vector-object operations and snapshots.
+- Newly saved annotation records contain vector geometry and metadata only; the legacy raster fields are optional and omitted on save.
+- Added automatic legacy raster conversion to exact-coverage, vertically merged vector rectangles, preserving previously saved polygon geometry where available.
+- Added resize handles for rectangle, circle, and ellipse vector objects.
+- Preserved touch-pointer editing and two-finger pinch zoom in the vector viewport.
+- Added portable vector-annotation JSON export.
+- Added explicit semantic and instance PNG export by rasterizing vector objects on demand, plus a JSON sidecar mapping class and instance values to stable IDs and names. Export processing is bounded to each object's geometry bounds rather than reading the full image for every object.
+
+### Added
+- Replaced brush and eraser with polyline, rectangle, circle, ellipse, and point tools; retained polygon, select, and pan in the compact 50px canvas dock.
+- Added drag previews for rectangle, circle, and ellipse, click-to-place polyline vertices, and single-click point marks without editable vertex nodes. Reduced geometric vertex handles and circle/ellipse tessellation to 10 vertices. Point marks are compact circular dots, and the object-instance list scrolls independently.
+- Added a canvas-first annotation layout with a compact icon-only tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar with context-aware disabled states.
+- Added browser-local project, dataset, image, and annotation persistence using IndexedDB.
+- Added multi-image import, MIME/size validation, image dimension extraction, and WebP thumbnail generation.
+- Added separate storage for image previews and original blobs so gallery reads do not load full-resolution originals.
+- Added an annotation viewport with on-demand original-image decoding, fit-to-view rendering, zoom, pan, and source-pixel coordinate mapping.
+- Added geometric annotation tools with semantic class coloring, editable polygon-backed geometry, and an integer label raster.
+- Added polygon annotation geometry, closed polygon previews, vertex editing, mask selection, movement, deletion, and keyboard nudging.
+- Added undo/redo coverage for supported mask and polygon edits.
+- Added a separate `Uint32` instance-ID raster and stable instance metadata for polygon-created objects.
+- Added persistence and editing support for polygon instance identity across selection, movement, deletion, vertex edits, save/reopen, and supported undo/redo flows.
+- Added descriptive GitHub Actions workflow and job names for code validation and development preview deployment.
+
+### Compatibility and limitations
+- Raster-only legacy annotations are vectorized as rectangles that preserve pixel coverage; the original hand-drawn contour and primitive intent cannot be reconstructed.
+- Mobile touch dragging for polygon nodes and selected objects still needs dedicated device QA.
+- Dataset-wide archive export, model-assisted suggestions, and semi-supervised experiments remain planned. Per-image annotation exports are implemented for the documented formats.
+- Match point-dot and edit-node outlines to a darker shade of each annotation class color; remove the duplicate Classes heading from the class panel.
+- Show a subtle clipped mesh fill only while a vector annotation is selected, preserving its class-colored outline.
+
+
+- Tightened annotation-studio header sizing and class-sidebar bounds: filenames truncate safely, toolbar groups cannot force horizontal overflow, and long class/instance lists scroll inside a bounded panel instead of stretching the editor.
