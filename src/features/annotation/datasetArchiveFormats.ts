@@ -98,7 +98,7 @@ function cvatXml(images:DatasetImage[]) {
 }
 function superviselyMeta(images:DatasetImage[]) {
   const classes=new Map<string,AnnotationClass>();images.forEach(i=>i.bundle.classes.forEach(c=>classes.set(c.id,c)));
-  return {classes:classOrder([...classes.values()]).map((c,index)=>({title:c.name,shape:"polygon",color:c.color,geometry_config:{},id:index+1,hotkey:""})),tags:[],projectType:"images",projectSettings:{}};
+  return {classes:classOrder([...classes.values()]).map((c,index)=>({title:c.name,shape:"polygon",color:c.color,geometry_config:{},id:index+1,hotkey:"",maskforge_id:c.id,maskforge_value:c.value})),tags:[],projectType:"images",projectSettings:{}};
 }
 function superviselyAnnotation(image:DatasetImage) {
   return {description:"",name:image.name,size:{height:image.height,width:image.width},tags:[],objects:image.bundle.annotations.map(a=>{
@@ -149,6 +149,7 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
   const addText=(name:string,value:string)=>entries.push(textEntry(root+"/"+name,value));
   const addBlob=async(name:string,blob:Blob)=>entries.push({name:root+"/"+name,data:new Uint8Array(await blob.arrayBuffer())});
   const allClasses=[...new Map(images.flatMap(i=>i.bundle.classes).map(c=>[c.id,c])).values()];
+  if(format!=="maskforge")addText("maskforge-vector-metadata.json",json(maskforgeDataset(images)));
   if(format==="maskforge") {
     addText("dataset.json",json(maskforgeDataset(images)));
     for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
@@ -275,11 +276,11 @@ function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
 }
 function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const item=fileBySuffix(files,".json");if(!item)throw new Error("COCO archive has no JSON annotation file.");
-  const raw=JSON.parse(decoder.decode(item[1])) as any,categoryMap=new Map<number,AnnotationClass>(),classes:AnnotationClass[]=(raw.categories||[]).map((c:any,index:number)=>{const cls={id:String(c.maskforge_id??"coco-"+c.id),value:index+1,name:String(c.name),color:"#ff7048"};categoryMap.set(Number(c.id),cls);return cls;});
+  const raw=JSON.parse(decoder.decode(item[1])) as any,categoryMap=new Map<number,AnnotationClass>(),classes:AnnotationClass[]=(raw.categories||[]).map((c:any,index:number)=>{const cls={id:String(c.maskforge_id??"coco-"+c.id),value:Number(c.id)>0&&Number(c.id)<=255?Number(c.id):index+1,name:String(c.name),color:"#ff7048"};categoryMap.set(Number(c.id),cls);return cls;});
   return (raw.images||[]).map((image:any)=>{const annotations:VectorAnnotation[]=[];(raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{const mf=a.maskforge,cls=categoryMap.get(Number(a.category_id))||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;
       const seg=Array.isArray(a.segmentation)?a.segmentation[0]:null;if(!geometry&&Array.isArray(seg)&&seg.length>=6){const pts:VectorPoint[]=[];for(let i=0;i<seg.length;i+=2)pts.push({x:Number(seg[i]),y:Number(seg[i+1])});geometry={type:"polygon",points:pts};}
       if(!geometry&&Array.isArray(a.bbox)&&a.bbox.length>=4){const [x,y,w,h]=a.bbox.map(Number);geometry={type:"rectangle",x,y,width:w,height:h};}
-      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:Number(mf?.classValue??cls.value),instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
+      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:cls.value,instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
     });return bundleFor(image.file_name,image.width,image.height,annotations,classes);});
 }
 function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
@@ -295,7 +296,7 @@ function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
 }
 function parseSupervisely(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const meta=fileBySuffix(files,"meta.json");if(!meta)throw new Error("Supervisely project is missing meta.json.");
-  const metadata=JSON.parse(decoder.decode(meta[1])) as any,classes:AnnotationClass[]=(metadata.classes||[]).map((c:any,i:number)=>({id:"supervisely-"+c.id,value:i+1,name:c.title,color:c.color||"#ff7048"}));
+  const metadata=JSON.parse(decoder.decode(meta[1])) as any,classes:AnnotationClass[]=(metadata.classes||[]).map((c:any,i:number)=>({id:String(c.maskforge_id??("supervisely-"+c.id)),value:Number(c.maskforge_value??i+1),name:c.title,color:c.color||"#ff7048"}));
   return [...files].filter(([n])=>/\/ann\/.*\.json$/i.test(n)).map(([path,data])=>{const raw=JSON.parse(decoder.decode(data)) as any,name=raw.name||baseName(path).replace(/\.json$/i,""),annotations:VectorAnnotation[]=[];
     (raw.objects||[]).forEach((o:any)=>{const mf=o.maskforge,cls=classes.find(c=>c.name===o.classTitle)||classes[Number(o.classId)-1]||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;const pts=(o.points?.exterior||[]).map((p:number[])=>({x:Number(p[0]),y:Number(p[1])}));
       if(!geometry&&o.geometryType==="rectangle"&&pts.length>=2)geometry={type:"rectangle",x:pts[0].x,y:pts[0].y,width:pts[1].x-pts[0].x,height:pts[1].y-pts[0].y};
@@ -316,5 +317,7 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   else if(format==="cvat")result=parseCvat(files);
   else if(format==="supervisely")result=parseSupervisely(files);
   if(!result.length)throw new Error("No supported annotations were found in this dataset archive.");
+  const sidecar=fileBySuffix(files,"maskforge-vector-metadata.json");
+  if(sidecar){const exact=readMaskForgeBundle(JSON.parse(decoder.decode(sidecar[1])) as Record<string,unknown>);if(exact.length)result=exact;}
   return result;
 }
