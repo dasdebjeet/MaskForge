@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Add Ctrl/⌘+C and Ctrl/⌘+V shortcuts for copying the selected vector annotation and pasting an offset duplicate with a new object instance; paste is recorded as one undoable edit.
+
+### Added
 - Added a direct `/annotate` entry point that opens the shared vector annotation studio without project setup. Quick annotations use a separate local workspace with direct image upload, browser persistence, and the existing export tools.
 
 ### Fixed
