@@ -1461,3 +1461,16 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .pil-details-grid { grid-template-columns:1fr 1fr; }
   .pil-selection-row { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Per-dataset annotation coverage inside project insights. */
+.pm-dataset-insights { display:grid; gap:12px; margin-top:20px; }
+.pm-dataset-insights>strong { color:#e4e1da; font-size:10px; font-weight:550; }
+.pm-dataset-insight { display:grid; gap:6px; min-width:0; }
+.pm-dataset-insight-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#c9d0cb; font-size:10px; }
+.pm-dataset-insight-heading span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pm-dataset-insight-heading b { color:#b8cbbd; font:10px var(--mono); }
+.pm-dataset-progress { height:4px; overflow:hidden; border-radius:4px; background:#303840; }
+.pm-dataset-progress span { display:block; height:100%; border-radius:4px; background:#8d9f91; transition:width 180ms ease; }
+.pm-dataset-insight small { color:#858f97; font-size:9px; }
+.pm-overview-metrics { flex-wrap:wrap; }
