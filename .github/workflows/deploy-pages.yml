@@ -1,0 +1,66 @@
+name: Development Preview Deployment
+
+on:
+  push:
+    branches-ignore:
+      - gh-pages
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# All branch deployments update the same gh-pages branch. Serialize them
+# so simultaneous pushes cannot publish over one another.
+concurrency:
+  group: github-pages-deploy
+  cancel-in-progress: false
+
+run-name: Deploy Preview Environment — ${{ github.ref_name }}
+
+jobs:
+  deploy:
+    name: Build and Publish Branch Preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Select Pages path
+        id: pages
+        shell: bash
+        run: |
+          BRANCH="${GITHUB_REF_NAME}"
+          if [[ "$BRANCH" == "main" ]]; then
+            DEST="."
+            BASE="/maskforge/"
+          else
+            # development and every feature branch share one preview URL.
+            DEST="dev"
+            BASE="/maskforge/dev/"
+          fi
+          echo "destination=$DEST" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "Deploying $BRANCH to $BASE"
+      - name: Build
+        run: npm run build
+        env:
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base }}
+      - name: Prepare direct annotation route
+        run: mkdir -p dist/annotate && cp dist/index.html dist/annotate/index.html
+      - name: Publish to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          destination_dir: ${{ steps.pages.outputs.destination }}
+          keep_files: true
+          commit_message: "deploy: ${{ github.ref_name }} @ ${{ github.sha }}"

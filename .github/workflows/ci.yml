@@ -28,19 +28,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Set up Node.js
-        if: ${{ hashFiles('package.json') != '' }}
         uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Install dependencies
-        if: ${{ hashFiles('package.json') != '' }}
         run: npm install --no-audit --no-fund
       - name: Typecheck
-        if: ${{ hashFiles('package.json') != '' }}
         run: npm run typecheck
       - name: Production build
-        if: ${{ hashFiles('package.json') != '' }}
         run: npm run build
-      - name: Explain skipped build
-        if: ${{ hashFiles('package.json') == '' }}
-        run: echo "No root package.json exists on this branch, so application checks are not applicable."

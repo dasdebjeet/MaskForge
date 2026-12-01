@@ -1,0 +1,324 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp,
+  Command, Database, FileImage, FolderKanban, Grid2X2, ImagePlus, Layers3,
+  Plus, Search, Settings2, Upload, X,
+} from "lucide-react";
+import { getDatasets, getImages, getProjects, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
+import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imageIngestion";
+import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
+import { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
+
+const QUICK_PROJECT_ID = "maskforge-quick-annotations";
+const QUICK_DATASET_ID = "maskforge-quick-images";
+
+function isStandaloneAnnotateRoute() {
+  const pathname = window.location.pathname.replace(/\/+$/, "");
+  return pathname.split("/").pop() === "annotate";
+}
+
+const navItems = [
+  { label: "Overview", icon: Grid2X2 },
+  { label: "Projects", icon: FolderKanban },
+  { label: "Datasets", icon: Database },
+  { label: "Experiments", icon: Activity },
+];
+
+function BrandMark() {
+  return <div className="brand-lockup"><div className="brand-mark" aria-hidden="true"><span /><span /><span /><span /></div><span className="brand-name">mask<span>forge</span></span></div>;
+}
+function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function DashboardApp() {
+  const [activeNav, setActiveNav] = useState("Overview");
+  const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [projectName, setProjectName] = useState("");
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
+  const [images, setImages] = useState<ImportedImage[]>([]);
+  const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
+  const [isImporting, setIsImporting] = useState(false);
+  const [storageUsage, setStorageUsage] = useState(0);
+  const [storageQuota, setStorageQuota] = useState(0);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function refreshWorkspace() {
+    const [nextProjects, nextDatasets, nextImages, estimate] = await Promise.all([
+      getProjects(), getDatasets(), getImages(), getStorageEstimate(),
+    ]);
+    const workspaceProjects = nextProjects.filter((project) => project.id !== QUICK_PROJECT_ID);
+    const workspaceDatasets = nextDatasets.filter((dataset) => dataset.id !== QUICK_DATASET_ID);
+    const workspaceImages = nextImages.filter((image) => image.projectId !== QUICK_PROJECT_ID);
+    setProjects(workspaceProjects.sort((a, b) => b.updatedAt - a.updatedAt));
+    setDatasets(workspaceDatasets.sort((a, b) => b.createdAt - a.createdAt));
+    setImages(workspaceImages.map((image) => ({
+      id: image.id, projectId: image.projectId, datasetId: image.datasetId,
+      name: image.name, mimeType: image.mimeType, size: image.size,
+      width: image.width, height: image.height, createdAt: image.createdAt,
+      thumbnailUrl: URL.createObjectURL(image.thumbnail),
+    })));
+    setStorageUsage(estimate?.usage ?? 0);
+    setStorageQuota(estimate?.quota ?? 0);
+    if (!selectedProjectId && workspaceProjects[0]) setSelectedProjectId(workspaceProjects[0].id);
+  }
+
+  useEffect(() => {
+    void refreshWorkspace().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not load local workspace data."));
+    // Initial database hydration only; mutations call refreshWorkspace explicitly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => () => images.forEach((image) => URL.revokeObjectURL(image.thumbnailUrl)), [images]);
+
+  const filteredProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(query.toLowerCase())), [projects, query]);
+  const selectedProject = projects.find((project) => project.id === selectedProjectId);
+  const selectedImages = images.filter((image) => image.projectId === selectedProjectId);
+  const bytesInSelectedDataset = selectedImages.reduce((total, image) => total + image.size, 0);
+
+  async function createProject() {
+    const name = projectName.trim();
+    if (!name) return;
+    const now = Date.now();
+    const project: ProjectRecord = { id: crypto.randomUUID(), name, description: "Segmentation workspace", createdAt: now, updatedAt: now };
+    try {
+      await saveProject(project);
+      setProjectName("");
+      setShowCreate(false);
+      setSelectedProjectId(project.id);
+      await refreshWorkspace();
+      setNotice(`Workspace “${name}” saved on this device.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not create the project.");
+    }
+  }
+
+  async function handleFiles(fileList: FileList | null) {
+    if (!fileList?.length) return;
+    setIsImporting(true);
+    setRejectedFiles([]);
+    try {
+      let project = selectedProject;
+      if (!project) {
+        const now = Date.now();
+        project = { id: crypto.randomUUID(), name: "My first project", description: "Segmentation workspace", createdAt: now, updatedAt: now };
+        await saveProject(project);
+        setSelectedProjectId(project.id);
+      }
+      let dataset = datasets.find((item) => item.projectId === project?.id);
+      if (!dataset) {
+        dataset = { id: crypto.randomUUID(), projectId: project.id, name: "Source images", imageCount: 0, createdAt: Date.now() };
+        await saveDataset(dataset);
+      }
+      const result = await importImageFiles(project.id, dataset.id, Array.from(fileList));
+      await saveDataset({ ...dataset, imageCount: dataset.imageCount + result.imported.length });
+      setRejectedFiles(result.rejected);
+      await refreshWorkspace();
+      setActiveNav("Datasets");
+      setNotice(result.imported.length
+        ? `Imported ${result.imported.length} image${result.imported.length === 1 ? "" : "s"} into “${dataset.name}”.`
+        : "No images were imported. Review the rejected files below.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Image import failed.");
+    } finally {
+      setIsImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="sidebar-top">
+          <BrandMark />
+          <div className="workspace-switcher"><div className="workspace-avatar">D</div><div className="workspace-copy"><strong>Debjeet's studio</strong><span>Personal workspace</span></div><ChevronDown size={15} /></div>
+        </div>
+        <div className="nav-section"><p className="eyebrow nav-label">WORKSPACE</p><nav aria-label="Main navigation">
+          {navItems.map(({ label, icon: Icon }) => <button key={label} className={`nav-link ${activeNav === label ? "active" : ""}`} onClick={() => setActiveNav(label)}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === "Projects" && <span className="nav-count">{projects.length}</span>}</button>)}
+        </nav></div>
+        <div className="sidebar-bottom">
+          <div className="storage-card"><div className="storage-heading"><span>BROWSER STORAGE</span><span>{storageQuota ? formatBytes(storageUsage) : "Unavailable"}</span></div><div className="storage-track"><span style={{ width: storageQuota ? `${Math.min(100, (storageUsage / storageQuota) * 100)}%` : "0%" }} /></div><p>Origin-wide estimate; may include other site data.</p></div>
+          <button className="nav-link"><Settings2 size={17} /><span>Settings</span></button><button className="nav-link"><CircleHelp size={17} /><span>Help & feedback</span></button>
+          <div className="profile-row"><div className="profile-avatar">DD</div><div className="workspace-copy"><strong>Debjeet Das</strong><span>Local workspace</span></div><button className="icon-button small" aria-label="Profile options"><ChevronDown size={15} /></button></div>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div><div className="topbar-actions"><div className="system-status"><span className="status-dot" /> Browser storage ready</div><button className="icon-button" aria-label="Search" onClick={() => document.getElementById("project-search")?.focus()}><Search size={17} /></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={17} /></button><div className="topbar-divider" /><button className="help-shortcut"><Command size={13} /> <span>K</span></button></div></header>
+        <div className="content-wrap">
+          {activeImage ? (
+            <AnnotationCanvas image={activeImage} images={selectedImages} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} />
+          ) : activeNav === "Datasets" ? (
+            <section className="dataset-workspace">
+              <div className="date-line"><span className="date-rule" /> DATASET MANAGER <span className="date-dot">•</span> LOCAL LIBRARY</div>
+              <div className="dataset-heading"><div><h1>Bring your data<br /><em>into focus.</em></h1><p className="welcome-copy">Original pixels stay untouched. maskforge creates lightweight previews for browsing and keeps the source files locally.</p></div><button className="create-button import-cta" onClick={() => fileRef.current?.click()} disabled={isImporting}>{isImporting ? "Importing…" : <><Upload size={15} /> Import images</>}</button></div>
+              <div className="dataset-toolbar"><div><span className="section-kicker">ACTIVE PROJECT</span><select aria-label="Select project" value={selectedProjectId} onChange={(event) => setSelectedProjectId(event.target.value)}><option value="">Choose a project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></div><div className="dataset-stats"><span>{selectedImages.length} images</span><span>{formatBytes(bytesInSelectedDataset)} original data</span></div></div>
+              {selectedProject ? selectedImages.length ? <div className="image-grid">{selectedImages.map((image) => <article className="image-tile" key={image.id} role="button" tabIndex={0} aria-label={`Open ${image.name} in annotation studio`} onClick={() => setActiveImage(image)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveImage(image); } }}><img src={image.thumbnailUrl} alt="" /><div className="image-tile-info"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} · {formatBytes(image.size)}</span></div><span className="image-tile-open">OPEN IMAGE ↗</span></article>)}</div> : <div className="dataset-empty"><ImagePlus size={28} /><h2>This dataset is waiting for pixels.</h2><p>Import JPG, PNG, WebP, GIF, BMP, or AVIF images. Each image can be up to {formatBytes(MAX_IMAGE_SIZE_BYTES)}.</p><button className="create-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Choose images</button></div> : <div className="dataset-empty"><FolderKanban size={28} /><h2>Create a project first.</h2><p>Every image belongs to a project. Create one to start building your dataset.</p><button className="create-button" onClick={() => setShowCreate(true)}><Plus size={15} /> New project</button></div>}
+              {rejectedFiles.length > 0 && <div className="rejected-panel"><strong>{rejectedFiles.length} file{rejectedFiles.length === 1 ? "" : "s"} skipped</strong>{rejectedFiles.map((file) => <div key={file.name}><span>{file.name}</span><small>{file.reason}</small></div>)}</div>}
+            </section>
+          ) : activeNav === "Experiments" ? (
+            <section className="placeholder-page"><div className="date-line"><span className="date-rule" /> EXPERIMENT WORKBENCH</div><h1>Learning starts<br /><em>with good labels.</em></h1><p className="welcome-copy">Semi-supervised experiments will build on the datasets you import here. Model suggestions will remain separate from human-approved annotations.</p><div className="placeholder-note"><Layers3 size={20} /> Coming after the annotation canvas.</div></section>
+          ) : (
+            <>
+              <section className="welcome-row"><div><div className="date-line"><span className="date-rule" /> THE ANNOTATION FOUNDRY <span className="date-dot">•</span> WORKSPACE 01</div><h1>Make every<br /><em>pixel count.</em></h1><p className="welcome-copy">Your visual data, shaped with intention. Create a project, then bring your images into focus.</p></div><div className="welcome-stamp"><div className="stamp-ring"><Layers3 size={25} strokeWidth={1.3} /></div><span>HUMAN IN THE LOOP</span><strong>01 <i>/</i> 04</strong></div></section>
+              <section className="quick-actions"><button className="quick-card primary-quick" onClick={() => setShowCreate(true)}><span className="quick-icon"><Plus size={19} /></span><span className="quick-text"><strong>New project</strong><small>Start a segmentation workspace</small></span><ArrowUpRight size={17} className="quick-arrow" /></button><button className="quick-card" onClick={() => fileRef.current?.click()}><span className="quick-icon upload-icon"><Upload size={18} /></span><span className="quick-text"><strong>Import images</strong><small>Bring your source images in</small></span><ArrowUpRight size={17} className="quick-arrow" /></button><button className="quick-card" onClick={() => setActiveNav("Experiments")}><span className="quick-icon experiment-icon"><Activity size={18} /></span><span className="quick-text"><strong>Explore workflows</strong><small>Human + model collaboration</small></span><ArrowUpRight size={17} className="quick-arrow" /></button></section>
+              <section className="metrics-grid"><div className="metric-card"><div className="metric-top"><span>PROJECTS</span><FolderKanban size={16} /></div><div className="metric-value">{projects.length.toString().padStart(2, "0")}</div><div className="metric-foot">Saved in this browser</div></div><div className="metric-card"><div className="metric-top"><span>IMAGES IN LIBRARY</span><FileImage size={16} /></div><div className="metric-value">{images.length.toString().padStart(2, "0")}</div><div className="metric-foot">Original files stored locally</div></div><div className="metric-card"><div className="metric-top"><span>DATASETS</span><Database size={16} /></div><div className="metric-value">{datasets.length.toString().padStart(2, "0")}</div><div className="metric-foot">Across all projects</div></div><div className="metric-card"><div className="metric-top"><span>ANNOTATIONS</span><Layers3 size={16} /></div><div className="metric-value">—</div><div className="metric-foot">Canvas milestone upcoming</div></div></section>
+              <section className="projects-section"><div className="section-heading"><div><div className="section-kicker">YOUR WORKBENCH <span>—</span> 01</div><h2>Recent projects <span className="heading-count">{projects.length.toString().padStart(2, "0")}</span></h2></div><div className="project-controls"><label className="search-field"><Search size={15} /><input id="project-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a project..." /></label><button className="text-button" onClick={() => setActiveNav("Projects")}>View all <ArrowRight size={15} /></button></div></div><div className="project-grid">
+                {filteredProjects.map((project, index) => {
+                  const count = images.filter((image) => image.projectId === project.id).length;
+                  return <article className="project-card" key={project.id}><div className={`project-art art-${index % 2 ? "blue" : "orange"}`}><div className="art-grid" /><span className="art-index">0{index + 1} / PROJECT</span><div className="art-geometry"><span /><span /><span /></div><span className="art-initials">{project.name.slice(0, 2).toUpperCase()}</span><button className="project-open" aria-label={`Open ${project.name}`} onClick={() => { setSelectedProjectId(project.id); setActiveNav("Datasets"); }}><ArrowUpRight size={17} /></button></div><div className="project-info"><div className="project-title-row"><h3>{project.name}</h3><span className="project-menu">•••</span></div><p>{project.description}</p><div className="project-meta"><span><FileImage size={13} /> {count} images</span><span>Updated {new Date(project.updatedAt).toLocaleDateString()}</span></div></div></article>;
+                })}
+                {filteredProjects.length === 0 && <div className="empty-search">{projects.length ? `No projects match “${query}”. Try another search.` : "Your workbench is clear. Create your first project to begin."}</div>}
+              </div></section>
+              <section className="bottom-grid"><div className="activity-panel"><div className="panel-heading"><div><div className="section-kicker">LOCAL-FIRST WORKFLOW</div><h2>Your data stays yours</h2></div><Database size={17} /></div><div className="activity-list"><div className="activity-item"><div className="activity-icon orange"><FileImage size={15} /></div><div><strong>Original image files</strong><p>Stored as blobs in IndexedDB</p></div></div><div className="activity-item"><div className="activity-icon blue"><ImagePlus size={15} /></div><div><strong>Generated thumbnails</strong><p>WebP previews for fast browsing</p></div></div><div className="activity-item"><div className="activity-icon stone"><Check size={15} /></div><div><strong>Persistent workspace</strong><p>Projects and datasets survive browser refreshes</p></div></div></div></div><div className="next-panel"><div className="next-top"><span className="section-kicker">UP NEXT</span><span className="next-number">03</span></div><div className="next-graphic"><div className="crosshair crosshair-a" /><div className="crosshair crosshair-b" /><div className="scan-line" /><div className="scan-square" /></div><h3>Every mask<br />starts somewhere.</h3><p>Next, we'll build the canvas tools for semantic and instance segmentation.</p><button className="next-link" onClick={() => setActiveNav("Datasets")}>Open dataset manager <ArrowRight size={15} /></button></div></section>
+            </>
+          )}
+          {notice && <div className="notice" role="status"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
+          <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleFiles(event.target.files)} />
+          <footer className="footer"><span>maskforge <i>©</i> 2026</span><span>BUILT FOR PIXEL-PERFECT WORK <span className="footer-star">✳</span></span><span>LOCAL-FIRST BY DESIGN</span></footer>
+        </div>
+      </main>
+      {showCreate && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}><div className="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title"><div className="modal-top"><span className="section-kicker">NEW WORKSPACE / 01</span><button className="icon-button" onClick={() => setShowCreate(false)} aria-label="Close"><X size={17} /></button></div><div className="modal-symbol"><Plus size={22} /></div><h2 id="create-title">Start with a<br /><em>blank canvas.</em></h2><p>Give this project a name. You can configure classes and annotation settings next.</p><label className="field-label" htmlFor="project-name">PROJECT NAME</label><input id="project-name" autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void createProject(); }} placeholder="e.g. Aerial imagery v1" /><div className="modal-actions"><button className="cancel-button" onClick={() => setShowCreate(false)}>Cancel</button><button className="create-button" onClick={() => void createProject()} disabled={!projectName.trim()}>Create project <ArrowRight size={15} /></button></div></div></div>}
+    </div>
+  );
+}
+
+function StandaloneAnnotate() {
+  const [images, setImages] = useState<ImportedImage[]>([]);
+  const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
+  const [dataset, setDataset] = useState<DatasetRecord | null>(null);
+  const [isReady, setIsReady] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const objectUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [projects, datasets, storedImages] = await Promise.all([getProjects(), getDatasets(), getImages()]);
+        let project = projects.find((item) => item.id === QUICK_PROJECT_ID);
+        if (!project) {
+          const now = Date.now();
+          project = { id: QUICK_PROJECT_ID, name: "Quick annotations", description: "Private image workspace for standalone annotation", createdAt: now, updatedAt: now };
+          await saveProject(project);
+        }
+        let quickDataset = datasets.find((item) => item.id === QUICK_DATASET_ID);
+        if (!quickDataset) {
+          quickDataset = { id: QUICK_DATASET_ID, projectId: QUICK_PROJECT_ID, name: "Quick images", imageCount: 0, createdAt: Date.now() };
+          await saveDataset(quickDataset);
+        }
+        const urls: string[] = [];
+        const quickImages = storedImages.filter((item) => item.projectId === QUICK_PROJECT_ID).map((item) => {
+          const thumbnailUrl = URL.createObjectURL(item.thumbnail);
+          urls.push(thumbnailUrl);
+          return { ...item, thumbnailUrl };
+        });
+        if (cancelled) {
+          urls.forEach((url) => URL.revokeObjectURL(url));
+          return;
+        }
+        objectUrls.current.push(...urls);
+        setImages(quickImages);
+        setDataset(quickDataset);
+        setIsReady(true);
+      } catch (error) {
+        if (!cancelled) {
+          setNotice(error instanceof Error ? error.message : "Could not prepare the annotation workspace.");
+          setIsReady(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      objectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      objectUrls.current = [];
+    };
+  }, []);
+
+  async function handleFiles(fileList: FileList | null) {
+    if (!fileList?.length || !dataset) return;
+    setIsImporting(true);
+    setNotice("");
+    setRejectedFiles([]);
+    try {
+      const result = await importImageFiles(QUICK_PROJECT_ID, QUICK_DATASET_ID, Array.from(fileList));
+      const nextImages = result.imported.map((item) => {
+        const thumbnailUrl = URL.createObjectURL(item.thumbnail);
+        objectUrls.current.push(thumbnailUrl);
+        return {
+          id: item.id, projectId: item.projectId, datasetId: item.datasetId, name: item.name,
+          mimeType: item.mimeType, size: item.size, width: item.width, height: item.height,
+          createdAt: item.createdAt, thumbnailUrl,
+        };
+      });
+      if (nextImages.length) {
+        await saveDataset({ ...dataset, imageCount: dataset.imageCount + nextImages.length });
+        setDataset((current) => current ? { ...current, imageCount: current.imageCount + nextImages.length } : current);
+        setImages((current) => [...current, ...nextImages]);
+        setActiveImage(nextImages[0]);
+        setNotice(nextImages.length === 1 ? "Image ready. Start annotating." : `${nextImages.length} images ready. Start annotating.`);
+      } else {
+        setNotice("No images were imported. Check the file format and size.");
+      }
+      setRejectedFiles(result.rejected);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Image import failed.");
+    } finally {
+      setIsImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  if (activeImage) {
+    return <main className="standalone-annotate-editor">
+      <AnnotationCanvas image={activeImage} images={images} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} backLabel="Back to images" />
+    </main>;
+  }
+
+  return <main className="standalone-annotate-page">
+    <div className="standalone-annotate-shell">
+      <header className="standalone-annotate-header">
+        <a className="standalone-brand-link" href={window.location.pathname.replace(/annotate\/?$/, "") || "/"} aria-label="maskforge home"><BrandMark /></a>
+        <span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span>
+      </header>
+      <section className="standalone-annotate-intro">
+        <span className="section-kicker">IMAGE ANNOTATION · NO SETUP REQUIRED</span>
+        <h1>Annotate images.<br /><em>Keep it simple.</em></h1>
+        <p>Upload an image, draw your annotations, and export them in the format you need. No project setup required.</p>
+        <div className="standalone-upload-panel">
+          <div className="standalone-upload-icon"><ImagePlus size={24} /></div>
+          <strong>{isImporting ? "Preparing your images…" : "Start with an image"}</strong>
+          <span>JPG, PNG, WebP, GIF, BMP or AVIF · Up to {formatBytes(MAX_IMAGE_SIZE_BYTES)} per image</span>
+          <button className="create-button" type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}>
+            <Upload size={15} /> {isImporting ? "Importing…" : "Choose images"}
+          </button>
+          {!isReady && <small>Preparing your local workspace…</small>}
+        </div>
+        {notice && <div className="standalone-notice" role="status">{notice}</div>}
+        {rejectedFiles.length > 0 && <div className="standalone-rejected"><strong>{rejectedFiles.length} file(s) skipped</strong>{rejectedFiles.map((file) => <span key={file.name}>{file.name} — {file.reason}</span>)}</div>}
+      </section>
+      {images.length > 0 && <section className="standalone-recent">
+        <div className="section-heading"><div><span className="section-kicker">THIS BROWSER</span><h2>Recent images <span className="heading-count">{images.length.toString().padStart(2, "0")}</span></h2></div><button className="text-button" onClick={() => fileRef.current?.click()}><Plus size={14} /> Add images</button></div>
+        <div className="standalone-image-grid">{images.map((image) => <button className="standalone-image-card" key={image.id} onClick={() => setActiveImage(image)}>
+          <img src={image.thumbnailUrl} alt="" /><span><strong>{image.name}</strong><small>{image.width} × {image.height} · {formatBytes(image.size)}</small></span><ArrowUpRight size={16} />
+        </button>)}</div>
+      </section>}
+      <footer className="standalone-annotate-footer"><span>maskforge · FREE IMAGE ANNOTATION WORKSPACE</span><span>LOCAL-FIRST BY DESIGN</span></footer>
+      <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleFiles(event.target.files)} />
+    </div>
+  </main>;
+}
+
+function App() {
+  return isStandaloneAnnotateRoute() ? <StandaloneAnnotate /> : <DashboardApp />;
+}
+
+export default App;
