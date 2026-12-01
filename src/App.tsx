@@ -89,7 +89,6 @@ function DashboardApp() {
   const selectedDatasetIds = projectDatasetLinks.filter(link => link.projectId === selectedProjectId).map(link => link.datasetId);
   const selectedImages = images.filter(image => (image.datasetIds ?? [image.datasetId]).some(id => selectedDatasetIds.includes(id)))
     .map(image => ({ ...image, projectId: selectedProjectId, datasetId: (image.datasetIds ?? [image.datasetId]).find(id => selectedDatasetIds.includes(id)) ?? image.datasetId }));
-  const bytesInSelectedDataset = selectedImages.reduce((total, image) => total + image.size, 0);
 
   async function createProject() {
     const name = projectName.trim();
@@ -173,12 +172,17 @@ function DashboardApp() {
               onOpenImages={(projectId) => { setSelectedProjectId(projectId); setActiveNav("Images"); }}
               onNotice={setNotice}
             />
-          ) : activeNav === "Images" && selectedProject ? (
+          ) : activeNav === "Images" ? (
             <ProjectImageLibrary
-              projectId={selectedProject.id}
-              images={selectedImages}
+              projectId={selectedProjectId}
+              images={images}
               datasets={datasets}
-              onOpenImage={setActiveImage}
+              links={projectDatasetLinks}
+              onOpenImage={(image) => {
+                const datasetId = (image.datasetIds ?? [image.datasetId]).find(id => selectedDatasetIds.includes(id));
+                if (!datasetId || !selectedProjectId) return;
+                setActiveImage({ ...image, projectId: selectedProjectId, datasetId });
+              }}
               onRefresh={refreshWorkspace}
               onNotice={setNotice}
             />
