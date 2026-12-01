@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Remove the fullscreen button and F-key toggle from the annotation canvas; the standalone `/annotate` workspace already occupies the full window.
+- Hide the fullscreen button and disable the `F` shortcut only on the standalone `/annotate` route; retain fullscreen controls in the regular annotation workspace.
 
 ### Fixed
 - Separate the object-instance heading and the scrollable instance-button list into sibling containers; only the button container scrolls, keeping the heading fixed and preventing it from being pushed away as instances accumulate.
