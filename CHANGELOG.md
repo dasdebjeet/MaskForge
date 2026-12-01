@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Changed
+- Made annotation classes project-wide so every image in a project shares the same class names, IDs, values, and colors. Added per-class color editing and persisted the shared class palette with the project. Renamed the class section label to **CLASSES**, changed class swatches to white-bordered circles, reduced vector edit nodes, and removed the duplicate help icon from the shortcuts control.
+
+### Changed
 - Reworked the per-image annotation preview into a format-aware inspector with a visual vector overlay, native MaskForge JSON view, and structured CSV-style table. Added compact responsive tabs, readable code styling, sticky table headers, and horizontally scrollable narrow-screen table layout.
 
 ### Added
