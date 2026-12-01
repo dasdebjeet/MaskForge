@@ -53,7 +53,7 @@ Older annotation records may not contain `instanceMask` or instance metadata. Th
 ## Annotation editing and history
 
 - `src/features/annotation/AnnotationCanvas.tsx` owns the active image viewport and editing interactions.
-- The annotation workspace keeps drawing tools in a compact icon-only dock vertically centered at the canvas left, exposes tool names on hover/focus, shows a compact vertical size control with a centered slider thumb and live pixel readout only for Brush and Eraser, and anchors zoom controls at the canvas bottom-right, and groups undo/redo plus mask actions in one context-aware command bar.
+- The annotation workspace keeps drawing tools in a compact icon-only dock vertically centered at the canvas left, exposes tool names on hover/focus, shows a compact vertical size control only for Brush and Eraser, with a value tooltip beside the slider thumb that fades after 10 seconds, and anchors zoom controls at the canvas bottom-right, and groups undo/redo plus mask actions in one context-aware command bar.
 - Selection supports connected same-class regions and marquee selection. Polygon geometry provides direct object selection and editable vertex handles.
 - Polygon body movement, vertex edits, deletion, and supported raster edits are recorded in undo/redo history.
 - The semantic and instance rasters must remain aligned: every pixel edit, move, delete, clear, and history replay must update both representations where applicable.
