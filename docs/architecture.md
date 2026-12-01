@@ -65,7 +65,7 @@ Older IndexedDB records may still contain these legacy fields. They are read onl
 
 ## Export and future learning workflow
 
-Explicit semantic and instance PNG export is implemented by rasterizing vector objects at source-image resolution, with a JSON sidecar mapping class and instance values to stable metadata. COCO-style dataset export is not implemented yet. Future model suggestions will be stored separately from accepted annotations and require explicit human review. Semi-supervised experiments will build on labelled/unlabelled dataset splits, pseudo-label confidence thresholds, and tracked evaluation metrics.
+Vector JSON export is implemented for portable, editable annotations. Explicit semantic and instance PNG export is implemented by rasterizing vector objects at source-image resolution, with a JSON sidecar mapping class and instance values to stable metadata. COCO-style dataset export is not implemented yet. Future model suggestions will be stored separately from accepted annotations and require explicit human review. Semi-supervised experiments will build on labelled/unlabelled dataset splits, pseudo-label confidence thresholds, and tracked evaluation metrics.
 
 ## Non-goals for the first milestone
 
