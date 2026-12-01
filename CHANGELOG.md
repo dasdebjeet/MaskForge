@@ -88,3 +88,6 @@
 - Dataset-wide archive export, model-assisted suggestions, and semi-supervised experiments remain planned. Per-image annotation exports are implemented for the documented formats.
 - Match point-dot and edit-node outlines to a darker shade of each annotation class color; remove the duplicate Classes heading from the class panel.
 - Show a subtle clipped mesh fill only while a vector annotation is selected, preserving its class-colored outline.
+
+
+- Tightened annotation-studio header sizing and class-sidebar bounds: filenames truncate safely, toolbar groups cannot force horizontal overflow, and long class/instance lists scroll inside a bounded panel instead of stretching the editor.
