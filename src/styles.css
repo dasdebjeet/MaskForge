@@ -948,3 +948,8 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
     grid-row: 1;
   }
 }
+
+.class-merge-modal .class-merge-icon { border-color: #315d4d; color: #8ed9b4; background: #1d3029; }
+.class-merge-modal > .section-kicker { color: #83c6a4; }
+.class-merge-modal .class-merge-confirm { border-color: #356b54; color: #e9fff2; background: #24523e; }
+.class-merge-modal .class-merge-confirm:hover:not(:disabled) { border-color: #4a8a6a; background: #2d674d; }
