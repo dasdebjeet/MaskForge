@@ -110,6 +110,8 @@ export function AnnotationCanvas({ image, onClose }: Props) {
   const bitmapRef = useRef<ImageBitmap | null>(null);
   const annotationsRef = useRef<VectorAnnotation[]>([]);
   const dragRef = useRef<Drag | null>(null);
+  const touchPointersRef = useRef(new Map<number, VectorPoint>());
+  const pinchRef = useRef<{ distance: number; zoom: number; offset: VectorPoint; midpoint: VectorPoint } | null>(null);
   const draftRef = useRef<Draft>(null);
   const undoRef = useRef<VectorAnnotation[][]>([]);
   const redoRef = useRef<VectorAnnotation[][]>([]);
@@ -257,6 +259,16 @@ export function AnnotationCanvas({ image, onClose }: Props) {
   function handlePointerDown(event: ReactPointerEvent<SVGSVGElement>) {
     if (event.button !== 0 || !bitmapRef.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    if(event.pointerType==="touch"){
+      touchPointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      if(touchPointersRef.current.size>=2){
+        const points=[...touchPointersRef.current.values()], bounds=event.currentTarget.getBoundingClientRect();
+        const midpoint={x:(points[0].x+points[1].x)/2-bounds.left,y:(points[0].y+points[1].y)/2-bounds.top};
+        pinchRef.current={distance:Math.max(1,Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y)),zoom,offset,midpoint};
+        dragRef.current=null;draftRef.current=null;setDraft(null);setMarquee(null);setVertexPreview(null);
+        return;
+      }
+    }
     const point=imagePoint(event);
     if (tool==="pan") { dragRef.current={pointerId:event.pointerId,kind:"pan",start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY}}; return; }
     const bitmap=bitmapRef.current;
@@ -287,7 +299,20 @@ export function AnnotationCanvas({ image, onClose }: Props) {
 
   function handlePointerMove(event: ReactPointerEvent<SVGSVGElement>) {
     if (!bitmapRef.current) return;
-    const point=imagePoint(event);
+    if(event.pointerType==="touch"&&touchPointersRef.current.has(event.pointerId)){
+      touchPointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      const pointers=[...touchPointersRef.current.values()];
+      if(pinchRef.current&&pointers.length>=2){
+        const bounds=event.currentTarget.getBoundingClientRect(), pinch=pinchRef.current;
+        const midpoint={x:(pointers[0].x+pointers[1].x)/2-bounds.left,y:(pointers[0].y+pointers[1].y)/2-bounds.top};
+        const distance=Math.max(1,Math.hypot(pointers[0].x-pointers[1].x,pointers[0].y-pointers[1].y));
+        const nextZoom=Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,pinch.zoom*distance/pinch.distance)),ratio=nextZoom/pinch.zoom;
+        setOffset({x:midpoint.x-viewport.width/2-(pinch.midpoint.x-viewport.width/2-pinch.offset.x)*ratio,y:midpoint.y-viewport.height/2-(pinch.midpoint.y-viewport.height/2-pinch.offset.y)*ratio});
+        setZoom(nextZoom);return;
+      }
+    }
+    const rawPoint=imagePoint(event);
+    const point={x:Math.max(0,Math.min(bitmapRef.current.width,rawPoint.x)),y:Math.max(0,Math.min(bitmapRef.current.height,rawPoint.y))};
     setCursor(point);
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
@@ -303,6 +328,12 @@ export function AnnotationCanvas({ image, onClose }: Props) {
   }
 
   function handlePointerUp(event: ReactPointerEvent<SVGSVGElement>) {
+    if(event.pointerType==="touch")touchPointersRef.current.delete(event.pointerId);
+    if(pinchRef.current){
+      if(touchPointersRef.current.size<2)pinchRef.current=null;
+      if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
+      return;
+    }
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
       if(drag.kind==="move" || drag.kind==="vertex" || drag.kind==="resize"){
@@ -365,8 +396,8 @@ export function AnnotationCanvas({ image, onClose }: Props) {
       {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
         <g transform={`translate(${rect.x} ${rect.y}) scale(${rect.scale})`}>
         {showAnnotations&&annotations.map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,annotation.id===selectedId))}
-        {showAnnotations&&selected&& (selected.geometry.type==="polygon"||selected.geometry.type==="line")&&selected.geometry.points.map((p,index)=><circle key={index} cx={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.x:p.x} cy={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.y:p.y} r={4} fill="#ff9a38" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
-        {showAnnotations&&selected&&geometryHandles(selected.geometry).map(handle=><circle key={handle.key} cx={handle.point.x} cy={handle.point.y} r={5} fill="#e9eee9" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+        {showAnnotations&&selected&& (selected.geometry.type==="polygon"||selected.geometry.type==="line")&&selected.geometry.points.map((p,index)=><circle key={index} cx={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.x:p.x} cy={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.y:p.y} r={4/rect.scale} fill="#ff9a38" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+        {showAnnotations&&selected&&geometryHandles(selected.geometry).map(handle=><circle key={handle.key} cx={handle.point.x} cy={handle.point.y} r={5/rect.scale} fill="#e9eee9" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
         {draftGeometry&&geometryElement({id:"draft",classId:activeClass.id,classValue:activeClass.value,geometry:draftGeometry,createdAt:0,updatedAt:0},activeClass.color,false)}
         {marquee&&<rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} fill="#ff9a78" fillOpacity={0.08} stroke="#ff9a78" strokeDasharray="7 4" vectorEffect="non-scaling-stroke"/>}
         </g>
