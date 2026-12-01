@@ -98,3 +98,6 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [ ] Publish architecture notes and a technical case study.
 - [x] Use class-derived darker outlines for point dots and vector edit nodes; remove the redundant class-panel heading.
 - [x] Add a subtle selected-vector mesh fill without changing annotation edge colors.
+
+
+- [x] Bound annotation-studio top-bar groups and class/instance lists so content volume and responsive widths cannot unexpectedly expand the editor or sidebar.
