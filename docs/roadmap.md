@@ -27,7 +27,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 ## Milestone 2 — Annotation studio
 - [x] Add a standalone `/annotate` entry point with direct image upload, a project-free quick workflow, local persistence, and the shared vector annotation/export studio.
-- [x] Confirm and merge duplicate class names project-wide, preserving the existing class identity and reassigning associated annotations and instances.
+- [x] Confirm duplicate class-name merges in a Yes/No dialog; preserve the existing class identity and reassign annotations, instances, polygon records, and supported legacy mask labels project-wide.
 - [x] Use a 4px on-canvas point marker and a visibly smaller 5px hollow-circle Point toolbar SVG icon.
 - [x] Reduce the point annotation display size from 12px to 8px while keeping it screen-space consistent across zoom levels.
 - [x] Clear selected-vector state and editing handles whenever switching from Select to another tool, including keyboard tool changes.
