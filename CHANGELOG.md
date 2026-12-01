@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Removed the fixed maximum width from the main content wrapper so the workspace uses the available screen width, retaining responsive side padding.
 - Added visible Prev/Next labels to the annotation studio image-navigation buttons.
 - Highlighted the active object instance in the object-instance list whenever its vector annotation is selected.
 - Added previous/next image controls beside Back to dataset in the annotation studio header; navigation stays within the currently selected project dataset.
