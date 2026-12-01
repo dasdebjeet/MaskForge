@@ -1698,3 +1698,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .dataset-v2-image-meta { flex-basis: calc(100% - 60px); }
   .dataset-v2-image-row select { margin-left: 52px; flex: 1; }
 }
+
+
+.pil-heading-actions { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+@media (max-width: 620px) { .pil-heading-actions { align-items: flex-start; flex-direction: column; gap: 8px; } }
