@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- Isolate GitHub Pages publishing by environment: production updates the root while preserving `/dev`, and development/feature previews update only `/dev`; both environments include a direct `/annotate` entry point.
+
+### Fixed
 - Separate the object-instance heading and the scrollable instance-button list into sibling containers; only the button container scrolls, keeping the heading fixed and preventing it from being pushed away as instances accumulate.
 
 ### Fixed
