@@ -937,3 +937,55 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
     flex-basis: 34px;
   }
 }
+
+
+/* Geometric annotation tool dock: eight compact, consistently sized actions */
+.studio-tool-dock {
+  width: 50px;
+  max-width: 50px;
+  padding: 7px 4px;
+  gap: 4px;
+}
+.studio-tool-dock .studio-dock-button {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+}
+.studio-tool-dock .studio-dock-button svg { flex: 0 0 auto; }
+.studio-tool-dock .studio-dock-button.active {
+  color: #ffad8d;
+  border-color: #95634e;
+  background: linear-gradient(145deg, #493027, #302521);
+}
+.studio-dock-polygon-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  width: 100%;
+  padding-top: 7px;
+  border-top: 1px solid #3a4049;
+  color: #9298a2;
+  font: 7px var(--mono);
+  text-align: center;
+}
+.studio-dock-polygon-actions span { grid-column: 1 / -1; }
+.studio-dock-polygon-actions button {
+  height: 24px;
+  border: 1px solid #41464e;
+  border-radius: 4px;
+  color: #c8c4bc;
+  background: #252930;
+  font-size: 13px;
+}
+.studio-dock-polygon-actions button:disabled { opacity: .3; cursor: not-allowed; }
+.studio-dock-polygon-actions button:last-child:not(:disabled) { color: #ff9a78; border-color: #80513e; }
+.studio-canvas.tool-polyline,
+.studio-canvas.tool-polygon,
+.studio-canvas.tool-rectangle,
+.studio-canvas.tool-circle,
+.studio-canvas.tool-ellipse,
+.studio-canvas.tool-point { cursor: crosshair; }
+@media (max-width: 560px) {
+  .studio-tool-dock { width: 50px; max-width: 50px; padding: 6px 4px; gap: 4px; }
+  .studio-tool-dock .studio-dock-button { width: 34px; height: 34px; flex-basis: 34px; }
+}
