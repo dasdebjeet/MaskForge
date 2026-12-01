@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Changed
+- Added class renaming and deletion controls. Deleting a class reassigns its existing annotations and instances to another class, and prevents removing the final remaining class.
+
+### Changed
 - Made annotation classes project-wide so every image in a project shares the same class names, IDs, values, and colors. Added per-class color editing and persisted the shared class palette with the project. Renamed the class section label to **CLASSES**, changed class swatches to white-bordered circles, reduced vector edit nodes, and removed the duplicate help icon from the shortcuts control.
 
 ### Changed
