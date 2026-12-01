@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Database, FolderPlus, ImagePlus, Link2, Plus, Search } from "lucide-react";
-import { addImagesToDataset, linkDatasetToProject, saveDataset, updateDatasetImageSplit } from "../../storage/database";
+import { ArrowUpRight, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
+import { addImagesToDataset, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
 import type { DatasetRecord, DatasetSplit, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
 import { DatasetHealthPanel } from "./DatasetHealthPanel";
 
@@ -97,6 +97,30 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     }
   }
 
+  async function removeImage(imageId: string) {
+    if (!activeDataset || busy) return;
+    setBusy(true);
+    try {
+      await removeImagesFromDataset([imageId], activeDataset.id);
+      await onRefresh();
+      onNotice("Image removed from this dataset. The global library original was kept.");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not remove the image from this dataset.");
+    } finally { setBusy(false); }
+  }
+
+  async function detachProject(projectId: string) {
+    if (!activeDataset || busy) return;
+    setBusy(true);
+    try {
+      await unlinkDatasetFromProject(activeDataset.id, projectId);
+      await onRefresh();
+      onNotice("Dataset unlinked from the project. The dataset and its images were kept.");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not unlink the project.");
+    } finally { setBusy(false); }
+  }
+
   return <section className="dataset-workspace dataset-v2">
     <div className="date-line"><span className="date-rule" /> DATASET PREPARATION <span className="date-dot">•</span> REUSABLE COLLECTIONS</div>
     <div className="dataset-heading">
@@ -139,7 +163,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             <div><strong>{splitCounts.unassigned}</strong><span>UNASSIGNED</span></div>
           </div>
           <div className="dataset-v2-projects">
-            <div><span className="section-kicker">PROJECT ACCESS</span><p>{linkedProjects.length ? linkedProjects.map(project => project.name).join(" · ") : "Not linked to any project yet."}</p></div>
+            <div><span className="section-kicker">PROJECT ACCESS</span><div className="dataset-v2-linked-projects">{linkedProjects.length ? linkedProjects.map(project => <span className="dataset-v2-project-chip" key={project.id}>{project.name}<button type="button" title={"Unlink " + project.name} aria-label={"Unlink dataset from " + project.name} disabled={busy} onClick={() => void detachProject(project.id)}><Unlink size={12}/></button></span>) : <p>Not linked to any project yet.</p>}</div></div>
             <div className="dataset-v2-link-controls">
               <select aria-label="Choose project to link" value={linkProjectId} onChange={event => setLinkProjectId(event.target.value)}>
                 <option value="">Link to a project…</option>
@@ -160,7 +184,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             const split = image.splitByDataset?.[activeDataset.id] ?? "unassigned";
             const linkedProjectId = linkedProjects[0]?.id;
             const scopedImage = linkedProjectId ? { ...image, projectId: linkedProjectId, datasetId: activeDataset.id } : image;
-            return <div className="dataset-v2-image-row" key={image.id}><img src={image.thumbnailUrl} alt=""/><div className="dataset-v2-image-meta"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} · {(image.size / (1024 * 1024)).toFixed(1)} MB</small></div><select aria-label={"Split for " + image.name} value={split} onChange={event => void setSplit(image.id, event.target.value as DatasetSplit)}>{Object.entries(splitLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select>{linkedProjectId ? <button className="icon-button small" aria-label={"Annotate " + image.name} onClick={() => onOpenImage(scopedImage, linkedProjectId)}><ArrowUpRight size={15}/></button> : <span className="dataset-v2-link-required">Link a project to annotate</span>}</div>;
+            return <div className="dataset-v2-image-row" key={image.id}><img src={image.thumbnailUrl} alt=""/><div className="dataset-v2-image-meta"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} · {(image.size / (1024 * 1024)).toFixed(1)} MB</small></div><select aria-label={"Split for " + image.name} value={split} onChange={event => void setSplit(image.id, event.target.value as DatasetSplit)}>{Object.entries(splitLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select>{linkedProjectId ? <button className="icon-button small" aria-label={"Annotate " + image.name} onClick={() => onOpenImage(scopedImage, linkedProjectId)}><ArrowUpRight size={15}/></button> : <span className="dataset-v2-link-required">Link a project to annotate</span>}<button className="icon-button small dataset-v2-remove-image" type="button" title="Remove from this dataset" aria-label={"Remove " + image.name + " from this dataset"} disabled={busy} onClick={() => void removeImage(image.id)}><X size={14}/></button></div>;
           })}</div> : <div className="dataset-empty"><ImagePlus size={24}/><h2>This dataset is empty.</h2><p>Add existing images from the Image Library to begin preparing the collection.</p><button className="secondary-button" onClick={() => setShowAddImages(true)}><FolderPlus size={14}/> Browse Image Library</button></div>}
           <DatasetHealthPanel images={datasetImages} />
         </div>}
