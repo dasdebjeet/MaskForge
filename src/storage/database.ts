@@ -270,3 +270,56 @@ export async function deleteProjectData(projectId: string): Promise<void> {
     tx.onabort = () => reject(tx.error ?? new Error("Project deletion was cancelled."));
   });
 }
+
+
+/** Persist image-level annotation workflow state without coupling it to geometry. */
+export async function updateImageWorkflow(imageId: string, workflowStatus: import("../features/datasets/types").ImageWorkflowStatus): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("images", "readwrite");
+    const store = tx.objectStore("images");
+    const request = store.get(imageId);
+    request.onsuccess = () => {
+      const image = request.result as ImagePreviewRecord | undefined;
+      if (!image) { tx.abort(); reject(new Error("The image could not be found.")); return; }
+      store.put({ ...image, workflowStatus, workflowUpdatedAt: Date.now() });
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load image metadata."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not update image workflow status."));
+    tx.onabort = () => reject(tx.error ?? new Error("Image workflow update was aborted."));
+  });
+}
+
+/** Delete image metadata, original blobs and annotation records in one transaction. */
+export async function deleteImageData(imageIds: string[]): Promise<void> {
+  if (!imageIds.length) return;
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["images", "imageOriginals", "annotations", "datasets"], "readwrite");
+    const images = tx.objectStore("images"), originals = tx.objectStore("imageOriginals"), annotations = tx.objectStore("annotations");
+    const datasets = tx.objectStore("datasets");
+    const datasetCounts = new Map<string, number>();
+    const request = images.getAll();
+    request.onsuccess = () => {
+      const records = request.result as ImagePreviewRecord[];
+      const selected = new Set(imageIds);
+      records.forEach(image => {
+        if (!selected.has(image.id)) return;
+        images.delete(image.id); originals.delete(image.id); annotations.delete(image.id);
+        datasetCounts.set(image.datasetId, (datasetCounts.get(image.datasetId) ?? 0) + 1);
+      });
+      datasetCounts.forEach((removed, datasetId) => {
+        const datasetRequest = datasets.get(datasetId);
+        datasetRequest.onsuccess = () => {
+          const dataset = datasetRequest.result as DatasetRecord | undefined;
+          if (dataset) datasets.put({ ...dataset, imageCount: Math.max(0, dataset.imageCount - removed) });
+        };
+      });
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not read images for deletion."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not delete image data."));
+    tx.onabort = () => reject(tx.error ?? new Error("Image deletion was aborted."));
+  });
+}
