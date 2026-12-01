@@ -1,4 +1,4 @@
-import type { AnnotationRecord, DatasetRecord, ImagePreviewRecord, ProjectRecord, StoredAnnotationRecord } from "../datasets/types";
+import type { DatasetRecord, ImagePreviewRecord, ProjectRecord, StoredAnnotationRecord } from "../datasets/types";
 
 const DB_NAME = "maskforge-local";
 type StoredOriginal = { id: string; blob: Blob };
