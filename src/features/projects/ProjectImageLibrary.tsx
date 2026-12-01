@@ -111,7 +111,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onImpo
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     const rows = projectImages.filter(image => (status === "all" || getStatus(image) === status)
-      && (datasetId === "all" || image.datasetId === datasetId)
+      && (datasetId === "all" || (image.datasetIds ?? [image.datasetId]).includes(datasetId))
       && (!term || image.name.toLowerCase().includes(term)));
     const annotationCount = (id: string) => annotations[id]?.vectorObjects?.length ?? annotations[id]?.polygons?.length ?? 0;
     rows.sort((a,b) => {
