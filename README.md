@@ -24,8 +24,8 @@ The development branch currently includes:
 - Browser-side image decoding, dimension extraction, and WebP thumbnail generation (320 px maximum longest edge).
 - Separate IndexedDB stores for lightweight image previews and original image blobs; gallery views load thumbnails, while the annotation workspace fetches the active original on demand.
 - Annotation viewport with fit-to-view, zoom, pan, and source-pixel coordinate mapping.
-- Canvas-first editing layout with a vertically centered floating icon-only tool dock, hover-labelled tools, a compact 50px floating tool dock with a vertical brush/eraser slider and transient size tooltip, and in-canvas bottom-right zoom controls, and a consolidated command bar for history and mask actions.
-- Semantic annotation with a class palette, brush, eraser, polygon drawing, and mask visibility controls.
+- Canvas-first editing layout with a vertically centered, icon-only 50px tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar.
+- Geometric annotation tools: polyline, polygon, rectangle, circle, ellipse, and point, with a shared active-class color and editable polygon-backed geometry.
 - Integer semantic label raster: `Uint8` values, where `0` is background and `1–255` identify classes.
 - Selection and editing: connected-region and marquee selection, polygon body movement, polygon vertex editing, deletion, and keyboard nudging.
 - Undo/redo for supported mask and polygon operations.
