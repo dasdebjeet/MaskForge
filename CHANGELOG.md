@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Fixed Pan tool dragging by capturing pointer movement deltas before scheduling the offset state update, preventing the drag reference mutation from zeroing the delta.
+
 ### Changed
 - Changed annotation studio fullscreen to an in-page fixed overlay so `Esc` remains available to cancel/release the active annotation draft; use the fullscreen button or `F` to exit fullscreen.
 - Renamed the dataset archive import menu to **Import dataset (.zip)** and made annotation-format dropdowns mutually exclusive.
