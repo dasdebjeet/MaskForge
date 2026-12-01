@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Search, Trash2, X } from "lucide-react";
-import { deleteImageData, getAnnotation, getOriginalImage, updateImageWorkflow } from "../../storage/database";
+import { deleteImageData, getAnnotation, getOriginalImage, moveImagesToDataset, updateImageWorkflow } from "../../storage/database";
 import type { DatasetRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
 
 type Status = "unannotated" | "in-progress" | "annotated" | "needs-review";
@@ -19,7 +19,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
   const [datasetId, setDatasetId] = useState("all");
   const [sort, setSort] = useState<SortKey>("recent");
   const [selected, setSelected] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [confirmDelete, setConfirmDelete] = useState(false);\n  const [targetDatasetId, setTargetDatasetId] = useState("");
   const projectImages = useMemo(() => images.filter(image => image.projectId === projectId), [images, projectId]);
 
   useEffect(() => {
@@ -75,11 +75,11 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
     if (!selected.length || busy) return;
     if (!window.confirm("Permanently delete " + selected.length + " selected image(s), their original files, thumbnails and annotations?")) return;
     setBusy(true);
-    try { await deleteImageData(selected); setSelected([]); await onRefresh(); onNotice("Selected images and their annotation data were deleted."); }
+    try { await deleteImageData(selected); setSelected([]); setConfirmDelete(false); await onRefresh(); onNotice("Selected images and their annotation data were deleted."); }
     catch (error) { onNotice(error instanceof Error ? error.message : "Could not delete selected images."); }
     finally { setBusy(false); }
   }
-  async function downloadOriginal(image: ImportedImage) {
+  async function moveSelected() {\n    if (!selected.length || !targetDatasetId || busy) return;\n    setBusy(true);\n    try { await moveImagesToDataset(selected, targetDatasetId); setSelected([]); await onRefresh(); onNotice("Moved selected images to the chosen dataset. Annotation references were preserved."); }\n    catch (error) { onNotice(error instanceof Error ? error.message : "Could not move selected images."); }\n    finally { setBusy(false); }\n  }\n  async function downloadOriginal(image: ImportedImage) {
     try {
       const blob = await getOriginalImage(image.id);
       if (!blob) throw new Error("The original image file is missing.");
@@ -104,7 +104,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
       <label className="pil-select"><Filter size={13}/><select value={datasetId} onChange={event=>setDatasetId(event.target.value)} aria-label="Filter by dataset"><option value="all">All datasets</option>{datasets.filter(item=>item.projectId===projectId).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><ChevronDown size={13}/></label>
       <label className="pil-select"><select value={sort} onChange={event=>setSort(event.target.value as SortKey)} aria-label="Sort images"><option value="recent">Recently added</option><option value="oldest">Oldest first</option><option value="name-asc">Filename A–Z</option><option value="name-desc">Filename Z–A</option><option value="largest">Largest files</option><option value="smallest">Smallest files</option><option value="most-annotations">Most annotations</option></select><ChevronDown size={13}/></label>
     </div>
-    {selected.length>0 && <div className="pil-bulk"><span>{selected.length} selected</span><button onClick={()=>setSelectionStatus("annotated")} disabled={busy}><Check size={13}/> Mark complete</button><button onClick={()=>setSelectionStatus("needs-review")} disabled={busy}><Flag size={13}/> Needs review</button><button onClick={()=>setSelectionStatus("in-progress")} disabled={busy}><Clock3 size={13}/> In progress</button><button className="danger" onClick={()=>void removeSelected()} disabled={busy}><Trash2 size={13}/> Delete</button><button className="pil-clear" onClick={()=>setSelected([])}>Clear</button></div>}
+    {selected.length>0 && <div className="pil-bulk"><span>{selected.length} selected</span><button onClick={()=>setSelectionStatus("annotated")} disabled={busy}><Check size={13}/> Mark complete</button><button onClick={()=>setSelectionStatus("needs-review")} disabled={busy}><Flag size={13}/> Needs review</button><button onClick={()=>setSelectionStatus("in-progress")} disabled={busy}><Clock3 size={13}/> In progress</button><label className="pil-move-select"><select value={targetDatasetId} onChange={event=>setTargetDatasetId(event.target.value)} aria-label="Move selected images to dataset"><option value="">Move to dataset…</option>{datasets.filter(item=>item.projectId===projectId).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><button onClick={()=>void moveSelected()} disabled={busy||!targetDatasetId}>Move</button><button className="danger" onClick={()=>setConfirmDelete(true)} disabled={busy}><Trash2 size={13}/> Delete</button><button className="pil-clear" onClick={()=>setSelected([])}>Clear</button></div>}
     {visible.length ? <div className="pil-grid">{visible.map(image => {
       const imageStatus = getStatus(image), annotationCount = annotations[image.id]?.vectorObjects?.length ?? annotations[image.id]?.polygons?.length ?? 0;
       return <article className={"pil-card"+(selected.includes(image.id)?" selected":"")} key={image.id}>
