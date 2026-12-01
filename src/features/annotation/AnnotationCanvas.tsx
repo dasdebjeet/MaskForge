@@ -83,7 +83,7 @@ function vectorizeLegacyLabels(labels: Uint8Array, instances: Uint32Array, width
     const now = Date.now();
     output.push({ id: crypto.randomUUID(), classId: cls.id, classValue: run.value, instanceId: inst?.id, geometry: { type: "rectangle", x: run.x, y: run.y, width: run.width, height: run.height }, createdAt: now, updatedAt: now });
   };
-  for (let y = 0; y < width * 0 + labels.length / width; y++) {
+  for (let y = 0; y < labels.length / width; y++) {
     const next = new Map<string, { x: number; y: number; width: number; height: number; value: number; instance: number }>();
     let x = 0;
     while (x < width) {
