@@ -15,6 +15,76 @@ const DEFAULT_CLASS: AnnotationClass = { id: "foreground", value: 1, name: "Fore
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
 
+type VectorClipboardPayload = { annotation: VectorAnnotation; sourceWidth: number; sourceHeight: number; className: string };
+const VECTOR_CLIPBOARD_KEY = "maskforge.vector-clipboard.v1";
+let vectorClipboardCache: VectorClipboardPayload | null = null;
+
+function readVectorClipboard(): VectorClipboardPayload | null {
+  if (vectorClipboardCache) return structuredClone(vectorClipboardCache);
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(VECTOR_CLIPBOARD_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as VectorClipboardPayload;
+    if (!parsed || !validateVectorAnnotation(parsed.annotation)
+      || !Number.isFinite(parsed.sourceWidth) || parsed.sourceWidth <= 0
+      || !Number.isFinite(parsed.sourceHeight) || parsed.sourceHeight <= 0
+      || typeof parsed.className !== "string") return null;
+    vectorClipboardCache = parsed;
+    return structuredClone(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function writeVectorClipboard(payload: VectorClipboardPayload) {
+  vectorClipboardCache = structuredClone(payload);
+  try {
+    window.sessionStorage.setItem(VECTOR_CLIPBOARD_KEY, JSON.stringify(payload));
+  } catch {
+    // The in-memory clipboard still works when session storage is unavailable.
+  }
+}
+
+function fitClipboardVectorToImage(annotation: VectorAnnotation, sourceWidth: number, sourceHeight: number, targetWidth: number, targetHeight: number): VectorAnnotation {
+  const scale = Math.min(targetWidth / sourceWidth, targetHeight / sourceHeight);
+  const offsetX = (targetWidth - sourceWidth * scale) / 2;
+  const offsetY = (targetHeight - sourceHeight * scale) / 2;
+  const point = (value: VectorPoint): VectorPoint => ({ x: value.x * scale + offsetX, y: value.y * scale + offsetY });
+  const geometry = annotation.geometry;
+  let nextGeometry: VectorGeometry;
+  switch (geometry.type) {
+    case "point":
+    case "circle":
+      nextGeometry = { ...geometry, center: point(geometry.center), radius: geometry.radius * scale };
+      break;
+    case "ellipse":
+      nextGeometry = { ...geometry, center: point(geometry.center), radiusX: geometry.radiusX * scale, radiusY: geometry.radiusY * scale };
+      break;
+    case "rectangle": {
+      const topLeft = point({ x: geometry.x, y: geometry.y });
+      nextGeometry = { ...geometry, x: topLeft.x, y: topLeft.y, width: geometry.width * scale, height: geometry.height * scale };
+      break;
+    }
+    case "line":
+      nextGeometry = { ...geometry, points: geometry.points.map(point), strokeWidth: geometry.strokeWidth * scale };
+      break;
+    case "polygon":
+      nextGeometry = { ...geometry, points: geometry.points.map(point) };
+      break;
+  }
+  return { ...annotation, geometry: nextGeometry };
+}
+
+function offsetClipboardVectorInsideImage(annotation: VectorAnnotation, width: number, height: number): VectorAnnotation {
+  const bounds = getVectorBounds(annotation.geometry);
+  const maxX = Math.max(0, width - bounds.width);
+  const maxY = Math.max(0, height - bounds.height);
+  const targetX = Math.max(0, Math.min(maxX, bounds.x + 12));
+  const targetY = Math.max(0, Math.min(maxY, bounds.y + 12));
+  return translateVectorAnnotation(annotation, { x: targetX - bounds.x, y: targetY - bounds.y });
+}
+
 function hueToHex(hue: number) {
   const s = 0.72, l = 0.66, c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((hue / 60) % 2 - 1));
   const rgb = hue < 60 ? [c,x,0] : hue < 120 ? [x,c,0] : hue < 180 ? [0,c,x] : hue < 240 ? [0,x,c] : hue < 300 ? [x,0,c] : [c,0,x];
@@ -131,7 +201,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const svgRef = useRef<SVGSVGElement>(null);
   const bitmapRef = useRef<ImageBitmap | null>(null);
   const annotationsRef = useRef<VectorAnnotation[]>([]);
-  const vectorClipboardRef = useRef<VectorAnnotation | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const touchPointersRef = useRef(new Map<number, VectorPoint>());
   const pinchRef = useRef<{ distance: number; zoom: number; offset: VectorPoint; midpoint: VectorPoint } | null>(null);
@@ -415,8 +484,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
 
   function undo(){const previous=undoRef.current.pop();if(!previous)return;const previousInstances=undoInstancesRef.current.pop()??instances;redoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));redoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=previous;setAnnotations(previous);setInstances(previousInstances);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
   function redo(){const next=redoRef.current.pop();if(!next)return;const nextInstances=redoInstancesRef.current.pop()??instances;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=next;setAnnotations(next);setInstances(nextInstances);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
-  function copySelected(){const annotation=annotationsRef.current.find(item=>item.id===selectedId);if(!annotation)return;vectorClipboardRef.current=structuredClone(annotation);setSaveMessage("VECTOR COPIED");}
-  function pasteCopied(){const source=vectorClipboardRef.current;if(!source||!bitmapReady||saving)return;const cls=classes.find(item=>item.id===source.classId)??activeClass;const instanceId=crypto.randomUUID();const value=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const now=Date.now();const copy:VectorAnnotation={...structuredClone(source),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const pasted=translateVectorAnnotation(copy,{x:12,y:12});const instance:AnnotationInstance={id:instanceId,value,classValue:cls.value,name:`Object ${value}`};setInstances(current=>[...current,instance]);updateAnnotations([...annotationsRef.current,pasted]);setSelectedId(pasted.id);setSaveMessage("VECTOR PASTED · UNSAVED");}
+  function copySelected(){const annotation=annotationsRef.current.find(item=>item.id===selectedId),bitmap=bitmapRef.current;if(!annotation||!bitmap)return;writeVectorClipboard({annotation:structuredClone(annotation),sourceWidth:bitmap.width,sourceHeight:bitmap.height,className:classes.find(item=>item.id===annotation.classId)?.name??"Foreground"});setSaveMessage("VECTOR COPIED · AVAILABLE ACROSS IMAGES");}
+  function pasteCopied(){const payload=readVectorClipboard(),bitmap=bitmapRef.current;if(!payload||!bitmapReady||!bitmap||saving)return;const cls=classes.find(item=>item.id===payload.annotation.classId)??classes.find(item=>item.name.toLocaleLowerCase()===payload.className.toLocaleLowerCase())??activeClass;const instanceId=crypto.randomUUID();const value=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const now=Date.now();const scaled=fitClipboardVectorToImage(payload.annotation,payload.sourceWidth,payload.sourceHeight,bitmap.width,bitmap.height);const copy:VectorAnnotation={...structuredClone(scaled),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const pasted=offsetClipboardVectorInsideImage(copy,bitmap.width,bitmap.height);const instance:AnnotationInstance={id:instanceId,value,classValue:cls.value,name:`Object ${value}`};setInstances(current=>[...current,instance]);updateAnnotations([...annotationsRef.current,pasted]);setSelectedId(pasted.id);setSaveMessage("VECTOR PASTED · UNSAVED");}
   function deleteSelected(){if(!selectedId)return;updateAnnotations(annotationsRef.current.filter(a=>a.id!==selectedId));setSelectedId(null);}
   function clearAll(){if(!annotationsRef.current.length)return;updateAnnotations([]);setSelectedId(null);}
   function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
@@ -614,7 +683,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     URL.revokeObjectURL(mappingUrl);
   }
 
-  useEffect(()=>{function keydown(event:KeyboardEvent){const target=event.target;if(target instanceof HTMLElement&&(target.isContentEditable||target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement))return;const key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey;if(mod&&key==="c"){if(selectedId){event.preventDefault();copySelected();}return;}if(mod&&key==="v"){if(vectorClipboardRef.current){event.preventDefault();pasteCopied();}return;}if(mod&&(key==="arrowleft"||key==="arrowright")){event.preventDefault();const targetIndex=imageIndex+(key==="arrowleft"?-1:1);if(bitmapReady&&!saving&&targetIndex>=0&&targetIndex<images.length)void navigateTo(images[targetIndex]);return;}if(mod&&key==="z"){event.preventDefault();event.shiftKey?redo():undo();return;}if(mod&&key==="y"){event.preventDefault();redo();return;}if(mod&&key==="s"){event.preventDefault();void save();return;}if(mod||event.altKey)return;if(key==="f"){event.preventDefault();void toggleFullscreen();return;}if((key==="delete"||key==="backspace")&&selectedId){event.preventDefault();deleteSelected();return;}if(key==="escape"){draftRef.current=null;setDraft(null);setMarquee(null);return;}if(key==="enter"&&(tool==="polygon"||tool==="polyline")){event.preventDefault();finishDraft();return;}const next:Tool|null=key==="s"?"select":key==="v"?"pan":key==="l"?"polyline":key==="p"?"polygon":key==="r"?"rectangle":key==="c"?"circle":key==="o"?"ellipse":key==="."?"point":null;if(next){changeTool(next);}else if(key==="m")setShowAnnotations(v=>!v);else if(key==="+"||key==="=")setZoom(v=>Math.min(MAX_ZOOM,v*1.2));else if(key==="-")setZoom(v=>Math.max(MIN_ZOOM,v/1.2));else if(key==="0"){setZoom(1);setOffset({x:0,y:0});}else if(key==="?"){event.preventDefault();setShowShortcuts(true);}}
+  useEffect(()=>{function keydown(event:KeyboardEvent){const target=event.target;if(target instanceof HTMLElement&&(target.isContentEditable||target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement))return;const key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey;if(mod&&key==="c"){if(selectedId){event.preventDefault();copySelected();}return;}if(mod&&key==="v"){if(readVectorClipboard()){event.preventDefault();pasteCopied();}return;}if(mod&&(key==="arrowleft"||key==="arrowright")){event.preventDefault();const targetIndex=imageIndex+(key==="arrowleft"?-1:1);if(bitmapReady&&!saving&&targetIndex>=0&&targetIndex<images.length)void navigateTo(images[targetIndex]);return;}if(mod&&key==="z"){event.preventDefault();event.shiftKey?redo():undo();return;}if(mod&&key==="y"){event.preventDefault();redo();return;}if(mod&&key==="s"){event.preventDefault();void save();return;}if(mod||event.altKey)return;if(key==="f"){event.preventDefault();void toggleFullscreen();return;}if((key==="delete"||key==="backspace")&&selectedId){event.preventDefault();deleteSelected();return;}if(key==="escape"){draftRef.current=null;setDraft(null);setMarquee(null);return;}if(key==="enter"&&(tool==="polygon"||tool==="polyline")){event.preventDefault();finishDraft();return;}const next:Tool|null=key==="s"?"select":key==="v"?"pan":key==="l"?"polyline":key==="p"?"polygon":key==="r"?"rectangle":key==="c"?"circle":key==="o"?"ellipse":key==="."?"point":null;if(next){changeTool(next);}else if(key==="m")setShowAnnotations(v=>!v);else if(key==="+"||key==="=")setZoom(v=>Math.min(MAX_ZOOM,v*1.2));else if(key==="-")setZoom(v=>Math.max(MIN_ZOOM,v/1.2));else if(key==="0"){setZoom(1);setOffset({x:0,y:0});}else if(key==="?"){event.preventDefault();setShowShortcuts(true);}}
     window.addEventListener("keydown",keydown);return()=>window.removeEventListener("keydown",keydown);
   },[selectedId,tool,annotations,classes,instances,activeClass,marquee,saving,draft,bitmapReady,toggleFullscreen,images,imageIndex,navigateTo,changeTool]);
 
