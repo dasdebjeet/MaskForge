@@ -361,7 +361,13 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
           const x=Number(segment[index]),y=Number(segment[index+1]);
           if(Number.isFinite(x)&&Number.isFinite(y))points.push({x,y});
         }
-        if(points.length>=3){addGeometry({type:"polygon",points},partIndex===0&&mf.id?String(mf.id):undefined);importedPolygon=true;}
+        if(points.length>=3){
+          const xValues=[...new Set(points.map(point=>point.x))],yValues=[...new Set(points.map(point=>point.y))];
+          const geometry:VectorGeometry=points.length===4&&xValues.length===2&&yValues.length===2
+            ?{type:"rectangle",x:Math.min(...xValues),y:Math.min(...yValues),width:Math.max(...xValues)-Math.min(...xValues),height:Math.max(...yValues)-Math.min(...yValues)}
+            :{type:"polygon",points};
+          addGeometry(geometry,partIndex===0&&mf.id?String(mf.id):undefined);importedPolygon=true;
+        }
       });
       if(importedPolygon)return;
       // RLE masks and bbox-only COCO detections are represented as editable rectangles.
