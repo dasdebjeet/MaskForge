@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Fixed
-- Keep every selected vector's class row visibly selected and show editable vertex nodes/resize handles for all selected vectors; nodes on any selected vector can be dragged directly.
+- Highlight the corresponding object-instance rows for every selected vector and show editable vertex nodes/resize handles for all selected vectors; nodes on any selected vector can be dragged directly.
 - Fix Ctrl/Cmd-click vector multi-selection across browsers by accepting macOS secondary-button Ctrl-click events and preventing the browser context menu from intercepting modifier-clicks.
 
 ### Added
