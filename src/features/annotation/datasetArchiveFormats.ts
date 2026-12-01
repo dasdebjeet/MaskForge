@@ -27,6 +27,7 @@ const polygon = (g:VectorGeometry,steps=64):VectorPoint[] => {
 };
 const clampPolygon=(g:VectorGeometry,w:number,h:number) => polygon(g).map(p=>[Math.max(0,Math.min(w,p.x)),Math.max(0,Math.min(h,p.y))] as [number,number]);
 const classOrder=(classes:AnnotationClass[])=>[...classes].sort((a,b)=>a.value-b.value);
+const stableNameHash=(value:string)=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619)>>>0;return hash;};
 const yoloClassMap=(classes:AnnotationClass[])=>new Map(classOrder(classes).map((c,i)=>[c.id,i]));
 function yoloLine(a:VectorAnnotation,classes:AnnotationClass[],w:number,h:number,segmentation:boolean) {
   const ci=yoloClassMap(classes).get(a.classId)??0;
@@ -163,7 +164,7 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
     for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
   } else if(format==="yolo-detection"||format==="yolo-segmentation") {
     const seg=format==="yolo-segmentation";
-    const ordered=[...images].sort((a,b)=>a.name.localeCompare(b.name));const valCount=ordered.length>1?Math.max(1,Math.round(ordered.length*0.2)):0;const valIds=new Set(ordered.slice(0,valCount).map(i=>i.id));
+    const ordered=[...images].sort((a,b)=>stableNameHash(a.name)-stableNameHash(b.name));const valCount=ordered.length>1?Math.max(1,Math.round(ordered.length*0.2)):0;const valIds=new Set(ordered.slice(0,valCount).map(i=>i.id));
     addText("data.yaml",yamlDataset(allClasses,seg).replace("val: images/val","val: images/"+(valCount?"val":"train"))+(valCount===0?"# Single-image dataset: validation points to train; create a separate holdout before evaluating models.\n":""));
     for(const i of ordered){const name=baseName(i.name),split=valIds.has(i.id)?"val":"train";await addBlob("images/"+split+"/"+name,i.original);const lines=i.bundle.annotations.map(a=>yoloLine(a,allClasses,i.width,i.height,seg)).filter(Boolean);addText("labels/"+split+"/"+stem(name)+".txt",lines.join("\n"));}
   } else if(format==="coco") {
