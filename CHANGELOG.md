@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- Set the annotation class sidebar minimum width to 250px and removed flex growth from the class list so class rows no longer spread to fill unused panel space.
+
+### Fixed
 - Reserve a fixed width for the Show/Hide vectors toggle so changing its label cannot resize or reflow the annotation toolbar.
 - Stabilized annotation-studio layout: interaction states are visual-only, editor flex regions can shrink safely, and menus/dialogs stay out of document flow so hover, focus, click, and menu opening do not cause unexpected panel growth.
 

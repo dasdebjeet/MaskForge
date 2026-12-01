@@ -28,6 +28,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 ## Milestone 2 — Annotation studio
 - [x] Prevent annotation-studio controls and panels from changing geometry on hover, focus, or press; keep menus and dialogs outside normal layout flow.
 - [x] Keep the Show/Hide vectors control at a constant width across both states so the command bar does not shift when toggled.
+- [x] Keep the annotation class sidebar at a 250px minimum width and prevent the class list from stretching its rows to fill available space.
 - [x] Share one editable class palette across every image in a project, including persistent per-class colors.
 - [x] Rename project classes and delete a class only after confirmation, permanently removing its annotations and instances across the project.
 - [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
