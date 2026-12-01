@@ -309,7 +309,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
         : current.tool==="circle" ? {type:"circle",center:{x:x+w/2,y:y+h/2},radius:Math.min(w,h)/2}
         : {type:"ellipse",center:{x:x+w/2,y:y+h/2},radiusX:w/2,radiusY:h/2};
     }
-    if (geometry) { const annotation=makeAnnotation(geometry); updateAnnotations([...annotationsRef.current,annotation]); setSelectedId(annotation.id); }
+    if (geometry) { const annotation=makeAnnotation(geometry); updateAnnotations([...annotationsRef.current,annotation]); }
     draftRef.current=null; setDraft(null);
   };
 
@@ -331,7 +331,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
     const bitmap=bitmapRef.current;
     const inside=!!bitmap&&point.x>=0&&point.y>=0&&point.x<bitmap.width&&point.y<bitmap.height;
     if(!inside)return;
-    if (tool==="point") { const annotation=makeAnnotation({type:"point",center:point,radius:4}); updateAnnotations([...annotationsRef.current,annotation]); setSelectedId(annotation.id); return; }
+    if (tool==="point") { const annotation=makeAnnotation({type:"point",center:point,radius:4}); updateAnnotations([...annotationsRef.current,annotation]); return; }
     if (tool==="polygon" || tool==="polyline") {
       const current=draftRef.current;
       const next = current && current.tool===tool ? {...current,points:[...current.points,point]} as Draft : {tool,points:[point]} as Draft;
