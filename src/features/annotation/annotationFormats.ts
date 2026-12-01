@@ -50,7 +50,7 @@ function normalizeBundle(input:unknown, current:AnnotationBundle):AnnotationBund
   const classByName=new Map(classes.map(c=>[c.name.toLowerCase(),c]));
   const instances:AnnotationInstance[]=Array.isArray(root.instances)?(root.instances as Record<string,unknown>[]).map((i,index)=>({id:String(i.id??`instance-${index+1}`),value:Number(i.value??index+1),classValue:Number(i.classValue??1),name:String(i.name??`Object ${index+1}`)})):current.instances;
   const output:VectorAnnotation[]=[];
-  rawAnnotations.forEach((raw,index)=>{const item=raw as Record<string,unknown>;const maskforge=item.maskforge as Record<string,unknown>|undefined;let geometry=(item.geometry??maskforge?.geometry) as VectorGeometry|undefined;
+  rawAnnotations.forEach((raw)=>{const item=raw as Record<string,unknown>;const maskforge=item.maskforge as Record<string,unknown>|undefined;let geometry=(item.geometry??maskforge?.geometry) as VectorGeometry|undefined;
     if(!geometry&&Array.isArray(item.segmentation)){const segment=(item.segmentation as number[][])[0];if(segment?.length>=6){const points:VectorPoint[]=[];for(let i=0;i<segment.length;i+=2)points.push({x:Number(segment[i]),y:Number(segment[i+1])});geometry={type:"polygon",points};}}
     if(!geometry&&Array.isArray(item.bbox)){const [x,y,w,h]=(item.bbox as number[]).map(Number);if([x,y,w,h].every(Number.isFinite)&&w>0&&h>0)geometry={type:"rectangle",x,y,width:w,height:h};}
     if(!geometry)return;
