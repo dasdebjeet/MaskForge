@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Stabilized annotation-studio layout: interaction states are visual-only, editor flex regions can shrink safely, and menus/dialogs stay out of document flow so hover, focus, click, and menu opening do not cause unexpected panel growth.
+
 ### Changed
 - Standardized the product name, UI copy, technical identifiers, documentation, and GitHub Pages references on lowercase `maskforge`.
 
