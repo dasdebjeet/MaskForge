@@ -278,7 +278,7 @@ function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   });
 }
 function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
-  const item=fileBySuffix(files,".json");if(!item)throw new Error("COCO archive has no JSON annotation file.");
+  const item=[...files].find(([name,data])=>/\\.json$/i.test(name)&&(()=>{try{const candidate=JSON.parse(decoder.decode(data));return Array.isArray(candidate.images)&&Array.isArray(candidate.annotations)&&Array.isArray(candidate.categories);}catch{return false;}})());if(!item)throw new Error("COCO archive has no JSON file with images, annotations, and categories.");
   const raw=JSON.parse(decoder.decode(item[1])) as any,categoryMap=new Map<number,AnnotationClass>(),classes:AnnotationClass[]=(raw.categories||[]).map((c:any,index:number)=>{
     const sourceId=Number(c.id),cls={id:String(c.maskforge_id??"coco-"+c.id),value:sourceId>0&&sourceId<=255?sourceId:index+1,name:String(c.name),color:"#ff7048"};
     categoryMap.set(sourceId,cls);return cls;
