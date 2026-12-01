@@ -423,3 +423,43 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .studio-canvas.tool-pan { cursor: grab; }
 .studio-canvas.tool-pan:active { cursor: grabbing; }
 .studio-canvas { touch-action: none; }
+
+
+/* Canvas-first annotation layout */
+.studio-commandbar { min-height: 48px; flex-wrap: wrap; gap: 10px; padding: 7px 12px; border-top: 1px solid #2b3037; border-bottom: 1px solid #30343b; background: #202329; }
+.studio-command-group { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.studio-command-divider, .studio-dock-divider { width: 1px; height: 22px; background: #3a3f47; margin: 0 3px; }
+.studio-commandbar .studio-mask-format { margin-left: auto; text-align: right; }
+.studio-commandbar .studio-tool-button:disabled { opacity: .32; cursor: not-allowed; }
+.studio-commandbar .studio-tool-button:not(:disabled):hover { border-color: #705344; color: #e8a18a; background: #292725; }
+.studio-commandbar .studio-clear-mask:not(:disabled) { color: #d69a83; border-color: #594239; }
+.studio-editor-body { min-height: 0; }
+.studio-editor-body .studio-viewport { position: relative; min-height: 500px; }
+.studio-tool-dock { position: absolute; z-index: 4; top: 14px; left: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 46px; padding: 7px 5px; border: 1px solid #3a3f47; border-radius: 7px; background: #1b1e23ed; box-shadow: 0 8px 28px #0006; backdrop-filter: blur(10px); }
+.studio-dock-button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 5px; color: #a9adb4; background: transparent; transition: color .14s, background .14s, border-color .14s; }
+.studio-dock-button:hover { color: var(--bone); border-color: #424750; background: #292e35; }
+.studio-dock-button.active { color: #ff9a78; border-color: #80513e; background: #382822; }
+.studio-dock-divider { width: 25px; height: 1px; margin: 2px 0; }
+.studio-dock-brush { display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 6px; border-top: 1px solid #353a42; color: #838993; font: 7px var(--mono); }
+.studio-dock-brush input { width: 86px; height: 18px; margin: 36px 0; accent-color: var(--orange); transform: rotate(-90deg); }
+.studio-dock-brush output { color: #c8c4bc; font-size: 8px; }
+.studio-viewport > .studio-zoom-controls { position: absolute; z-index: 4; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid #3a3f47; border-radius: 6px; background: #1b1e23ed; box-shadow: 0 8px 28px #0006; backdrop-filter: blur(10px); }
+.studio-zoom-controls button { width: 29px; height: 29px; }
+.studio-zoom-controls > span { min-width: 46px; font-size: 9px; }
+.studio-viewport .studio-crosshair { z-index: 1; }
+@media (max-width: 760px) {
+  .studio-editor-body { flex-direction: column; }
+  .studio-editor-body .studio-viewport { min-height: 420px; }
+}
+@media (max-width: 560px) {
+  .studio-commandbar { align-items: flex-start; flex-direction: column; padding: 8px; }
+  .studio-command-group { gap: 5px; }
+  .studio-commandbar .studio-tool-button { padding: 7px; font-size: 8px; }
+  .studio-commandbar .studio-mask-format { margin-left: 0; text-align: left; font-size: 7px; }
+  .studio-tool-dock { top: 9px; left: 8px; width: 40px; padding: 5px 3px; gap: 4px; }
+  .studio-dock-button { width: 32px; height: 32px; }
+  .studio-dock-brush input { width: 74px; }
+  .studio-viewport > .studio-zoom-controls { right: 8px; bottom: 8px; gap: 3px; padding: 4px; }
+  .studio-zoom-controls button { width: 26px; height: 26px; }
+  .studio-editor-body .studio-viewport { min-height: 380px; }
+}
