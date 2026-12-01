@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { ArrowLeft, Brush, Eraser, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Tag, Trash2, Undo2, Pentagon, MousePointer2 } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Dot } from "lucide-react";
 import { getAnnotation, getOriginalImage, saveAnnotation } from "../../storage/database";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, PolygonAnnotation } from "../datasets/types";
 
@@ -10,7 +10,7 @@ type SelectionRect = { x: number; y: number; width: number; height: number };
 type SelectionSnapshot = { indices: Uint32Array; values: Uint8Array; instanceValues: Uint32Array; bounds: SelectionRect };
 type SelectionDrag = { pointerId: number; mode: "marquee" | "move" | "vertex"; start: Point; origin: SelectionRect; snapshot?: SelectionSnapshot; preview?: Point; currentRect?: SelectionRect; polygonId?: string; vertexIndex?: number; currentPoint?: Point };
 type PinchState = { distance: number; zoom: number; offset: Point; midpoint: Point };
-type Tool = "select" | "pan" | "brush" | "eraser" | "polygon";
+type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
 type HistoryEntry = { indices: Uint32Array; before: Uint8Array; after: Uint8Array; instanceIndices?: Uint32Array; instanceBefore?: Uint32Array; instanceAfter?: Uint32Array; instancesBefore?: AnnotationInstance[]; instancesAfter?: AnnotationInstance[]; polygonBefore?: PolygonAnnotation[]; polygonAfter?: PolygonAnnotation[] };
 const HISTORY_LIMIT = 30;
 const HISTORY_MEMORY_LIMIT = 32 * 1024 * 1024;
@@ -34,6 +34,50 @@ function hueToHex(hue: number): string {
           : section < 5 ? [secondary, 0, chroma] : [chroma, 0, secondary];
   const match = lightness - chroma / 2;
   return "#" + [red, green, blue].map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0")).join("");
+}
+
+function ellipsePoints(start: Point, end: Point, circle = false): Point[] {
+  const left = Math.min(start.x, end.x);
+  const top = Math.min(start.y, end.y);
+  const width = Math.abs(end.x - start.x);
+  const height = Math.abs(end.y - start.y);
+  const center = { x: left + width / 2, y: top + height / 2 };
+  const radiusX = circle ? Math.min(width, height) / 2 : width / 2;
+  const radiusY = circle ? radiusX : height / 2;
+  return Array.from({ length: 48 }, (_, index) => {
+    const angle = (index / 48) * Math.PI * 2;
+    return { x: center.x + Math.cos(angle) * radiusX, y: center.y + Math.sin(angle) * radiusY };
+  });
+}
+
+function polylineOutline(points: Point[], thickness = 3): Point[] {
+  if (points.length < 2) return [];
+  const half = thickness / 2;
+  const left: Point[] = [];
+  const right: Point[] = [];
+  points.forEach((point, index) => {
+    const previous = points[Math.max(0, index - 1)];
+    const next = points[Math.min(points.length - 1, index + 1)];
+    const dx = next.x - previous.x;
+    const dy = next.y - previous.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const nx = -dy / length;
+    const ny = dx / length;
+    left.push({ x: point.x + nx * half, y: point.y + ny * half });
+    right.push({ x: point.x - nx * half, y: point.y - ny * half });
+  });
+  return [...left, ...right.reverse()];
+}
+
+function geometryPoints(tool: Tool, start: Point, end: Point): Point[] {
+  if (tool === "rectangle") return [
+    { x: start.x, y: start.y }, { x: end.x, y: start.y },
+    { x: end.x, y: end.y }, { x: start.x, y: end.y },
+  ];
+  if (tool === "circle") return ellipsePoints(start, end, true);
+  if (tool === "ellipse") return ellipsePoints(start, end);
+  if (tool === "point") return ellipsePoints(start, { x: start.x + 7, y: start.y + 7 });
+  return [];
 }
 
 function pointInPolygon(point: Point, vertices: Point[]): boolean {
@@ -112,7 +156,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const labelsRef = useRef<Uint8Array | null>(null);
   const instanceIdsRef = useRef<Uint32Array | null>(null);
   const dragRef = useRef<DragState | null>(null);
-  const strokeRef = useRef<{ pointerId: number; last: Point } | null>(null);
+  const shapeDraftRef = useRef<{ pointerId: number; tool: Tool; start: Point; current: Point } | null>(null);
   const activePointersRef = useRef(new Map<number, { point: Point; pointerType: string }>());
   const pinchRef = useRef<PinchState | null>(null);
   const selectionDragRef = useRef<SelectionDrag | null>(null);
@@ -131,6 +175,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [cursor, setCursor] = useState<Point | null>(null);
   const [polygonPoints, setPolygonPoints] = useState<Point[]>([]);
+  const [polylinePoints, setPolylinePoints] = useState<Point[]>([]);
+  const [shapePreview, setShapePreview] = useState<{ tool: Tool; start: Point; end: Point } | null>(null);
   const [polygonAnnotations, setPolygonAnnotations] = useState<PolygonAnnotation[]>([]);
   const [instances, setInstances] = useState<AnnotationInstance[]>([]);
   const [selectedPolygonId, setSelectedPolygonId] = useState<string | null>(null);
@@ -138,19 +184,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
   const [selectionPreview, setSelectionPreview] = useState<Point | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
-  const [tool, setTool] = useState<Tool>("brush");
-  const [brushSize, setBrushSize] = useState(24);
-  const [showBrushSizeHint, setShowBrushSizeHint] = useState(false);
-  const brushSizeHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const updateBrushSize = useCallback((nextSize: number) => {
-    setBrushSize(nextSize);
-    setShowBrushSizeHint(true);
-    if (brushSizeHintTimer.current) clearTimeout(brushSizeHintTimer.current);
-    brushSizeHintTimer.current = setTimeout(() => setShowBrushSizeHint(false), 10_000);
-  }, []);
-  useEffect(() => () => {
-    if (brushSizeHintTimer.current) clearTimeout(brushSizeHintTimer.current);
-  }, []);
+  const [tool, setTool] = useState<Tool>("select");
   const [classes, setClasses] = useState<AnnotationClass[]>([DEFAULT_CLASS]);
   const [activeClassId, setActiveClassId] = useState(DEFAULT_CLASS.id);
   const [className, setClassName] = useState("");
@@ -174,6 +208,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setMaskRevision(0);
     setHistoryRevision(0);
     setPolygonPoints([]);
+    setPolylinePoints([]);
+    setShapePreview(null);
+    shapeDraftRef.current = null;
     setPolygonAnnotations([]);
     setInstances([]);
     instanceIdsRef.current = null;
@@ -388,20 +425,57 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         context.fill();
       }
     }
-    if (cursor && (tool === "brush" || tool === "eraser")) {
+    if (tool === "polyline" && polylinePoints.length > 0) {
+      const bounds = canvas.getBoundingClientRect();
+      const hover = cursor ? sourcePointAt(bounds.left + cursor.x, bounds.top + cursor.y, canvas) : null;
+      const points = hover ? [...polylinePoints, hover] : polylinePoints;
+      context.beginPath();
+      points.forEach((point, index) => {
+        const x = rect.x + point.x * rect.scale;
+        const y = rect.y + point.y * rect.scale;
+        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
+      });
+      context.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
+      context.lineWidth = 2;
+      context.setLineDash([5, 4]);
+      context.stroke();
+      context.setLineDash([]);
+      points.forEach((point) => {
+        context.beginPath();
+        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 3, 0, Math.PI * 2);
+        context.fillStyle = "#f4eee5";
+        context.fill();
+      });
+    }
+    if (shapePreview && ["rectangle", "circle", "ellipse"].includes(shapePreview.tool)) {
+      const points = geometryPoints(shapePreview.tool, shapePreview.start, shapePreview.end);
+      context.beginPath();
+      points.forEach((point, index) => {
+        const x = rect.x + point.x * rect.scale;
+        const y = rect.y + point.y * rect.scale;
+        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
+      });
+      context.closePath();
+      context.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
+      context.lineWidth = 2;
+      context.setLineDash([6, 4]);
+      context.stroke();
+      context.setLineDash([]);
+    }
+    if (false) {
       const bounds = canvas.getBoundingClientRect();
       const source = sourcePointAt(bounds.left + cursor.x, bounds.top + cursor.y, canvas);
       if (source) {
         context.beginPath();
-        context.arc(rect.x + source.x * rect.scale, rect.y + source.y * rect.scale, Math.max(2, brushSize * rect.scale / 2), 0, Math.PI * 2);
-        context.strokeStyle = tool === "eraser" ? "#f4eee5" : (classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color);
+        context.arc(rect.x + source.x * rect.scale, rect.y + source.y * rect.scale, 2, 0, Math.PI * 2);
+        context.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
         context.lineWidth = 1.25;
         context.setLineDash([3, 3]);
         context.stroke();
         context.setLineDash([]);
       }
     }
-  }, [activeClassId, bitmap, brushSize, classes, cursor, imageRect, maskRevision, polygonAnnotations, polygonPoints, polygonVertexPreview, selectedPolygonId, selectionPreview, selectionRect, showMask, sourcePointAt, tool, viewport]);
+  }, [activeClassId, bitmap, classes, cursor, imageRect, maskRevision, polygonAnnotations, polygonPoints, polylinePoints, shapePreview, polygonVertexPreview, selectedPolygonId, selectionPreview, selectionRect, showMask, sourcePointAt, tool, viewport]);
 
   function createInstance(classValue: number): AnnotationInstance {
     const value = nextInstanceValueRef.current++;
@@ -519,8 +593,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setMaskRevision((value) => value + 1);
   }
 
-  function finishPolygon() {
-    if (!bitmap || polygonPoints.length < 3) return;
+  function finishPolygon(pointsToCommit: Point[] = polygonPoints, operation = "POLYGON") {
+    if (!bitmap || pointsToCommit.length < 3) return;
     const labels = labelsRef.current;
     const instanceIds = instanceIdsRef.current;
     if (!labels || !instanceIds) return;
@@ -528,11 +602,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const previousInstances = instances;
     const instance = createInstance(label);
     const instanceChanges = new Map<number, number>();
-    const minY = Math.max(0, Math.floor(Math.min(...polygonPoints.map((point) => point.y))));
-    const maxY = Math.min(bitmap.height - 1, Math.ceil(Math.max(...polygonPoints.map((point) => point.y))));
+    const minY = Math.max(0, Math.floor(Math.min(...pointsToCommit.map((point) => point.y))));
+    const maxY = Math.min(bitmap.height - 1, Math.ceil(Math.max(...pointsToCommit.map((point) => point.y))));
     let changes: Map<number, number> | null = new Map();
     for (let y = minY; y <= maxY; y += 1) {
-      const intervals = polygonRowIntervals(polygonPoints, y, bitmap.width);
+      const intervals = polygonRowIntervals(pointsToCommit, y, bitmap.width);
       for (const [left, right] of intervals) {
         for (let x = left; x <= right; x += 1) {
           const index = y * bitmap.width + x;
@@ -557,7 +631,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       }
     }
     const historyAvailable = changes !== null;
-    const createdPolygon: PolygonAnnotation = { id: crypto.randomUUID(), classValue: label, instanceId: instance.id, points: polygonPoints.map((point) => ({ ...point })) };
+    const createdPolygon: PolygonAnnotation = { id: crypto.randomUUID(), classValue: label, instanceId: instance.id, points: pointsToCommit.map((point) => ({ ...point })) };
     const nextPolygons = [...polygonAnnotations, createdPolygon];
     commitHistory(historyAvailable ? changes : null, historyAvailable ? { before: polygonAnnotations, after: nextPolygons } : undefined, historyAvailable ? instanceChanges : null, { before: previousInstances, after: [...previousInstances, instance] });
     redrawMaskOverlay();
@@ -568,7 +642,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setSelectionRect(createdSelection?.bounds ?? null);
     setSelectionCount(createdSelection?.indices.length ?? 0);
     setPolygonPoints([]);
-    setSaveMessage(historyAvailable ? "UNSAVED CHANGES" : "POLYGON APPLIED · HISTORY RESET TO PROTECT MEMORY");
+    setPolylinePoints([]);
+    setShapePreview(null);
+    setSaveMessage(historyAvailable ? `${operation} APPLIED · UNSAVED CHANGES` : `${operation} APPLIED · HISTORY RESET TO PROTECT MEMORY`);
   }
 
   function applyHistory(entry: HistoryEntry, direction: "undo" | "redo") {
@@ -1007,8 +1083,26 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     const point = localPoint(event.clientX, event.clientY, canvas);
     if (tool === "polygon") {
-      const sourcePoint = sourcePointAt(event.clientX, event.clientY, canvas);
-      if (sourcePoint) setPolygonPoints((points) => points.length < 4096 ? [...points, sourcePoint] : points);
+      const source = sourcePointAt(event.clientX, event.clientY, canvas);
+      if (source) setPolygonPoints((points) => points.length < 4096 ? [...points, source] : points);
+      return;
+    }
+    if (tool === "polyline") {
+      const source = sourcePointAt(event.clientX, event.clientY, canvas);
+      if (source) setPolylinePoints((points) => points.length < 4096 ? [...points, source] : points);
+      return;
+    }
+    if (["rectangle", "circle", "ellipse"].includes(tool)) {
+      const source = sourcePointAt(event.clientX, event.clientY, canvas);
+      if (source) {
+        shapeDraftRef.current = { pointerId: event.pointerId, tool, start: source, current: source };
+        setShapePreview({ tool, start: source, end: source });
+      }
+      return;
+    }
+    if (tool === "point") {
+      const source = sourcePointAt(event.clientX, event.clientY, canvas);
+      if (source) finishPolygon(geometryPoints("point", source, source), "POINT");
       return;
     }
     if (tool === "pan") {
@@ -1129,6 +1223,22 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       });
       setZoom(nextZoom);
       return;
+    }
+    const shapeDraft = shapeDraftRef.current;
+    if (shapeDraft?.pointerId === event.pointerId) {
+      const source = clampedSourcePoint(event.clientX, event.clientY, canvas);
+      if (source) {
+        shapeDraft.current = source;
+        setShapePreview({ tool: shapeDraft.tool, start: shapeDraft.start, end: source });
+      }
+      return;
+    }
+    const shapeDraft = shapeDraftRef.current;
+    if (shapeDraft?.pointerId === event.pointerId) {
+      shapeDraftRef.current = null;
+      const points = geometryPoints(shapeDraft.tool, shapeDraft.start, shapeDraft.current);
+      setShapePreview(null);
+      if (points.length >= 3) finishPolygon(points, shapeDraft.tool.toUpperCase());
     }
     const selectionDrag = selectionDragRef.current;
     if (selectionDrag?.pointerId === event.pointerId) {
@@ -1373,16 +1483,21 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       }
       if (key === "escape") {
         if (polygonPoints.length) setPolygonPoints([]);
-        else { setSelectionRect(null); setSelectionPreview(null); selectionDragRef.current = null; }
+        else if (polylinePoints.length) setPolylinePoints([]);
+        else { setShapePreview(null); shapeDraftRef.current = null; setSelectionRect(null); setSelectionPreview(null); selectionDragRef.current = null; }
         return;
       }
       if (key === "enter" && tool === "polygon") { event.preventDefault(); finishPolygon(); return; }
+      if (key === "enter" && tool === "polyline") { event.preventDefault(); finishPolygon(polylineOutline(polylinePoints), "POLYLINE"); return; }
       if (event.repeat) return;
-      if (key === "v") { setTool("pan"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }
-      else if (key === "s") { setTool("select"); setPolygonPoints([]); }
-      else if (key === "b") { setTool("brush"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }
-      else if (key === "e") { setTool("eraser"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }
-      else if (key === "p") { setTool("polygon"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }
+      if (key === "v") setTool("pan");
+      else if (key === "s") setTool("select");
+      else if (key === "l") { setTool("polyline"); setPolylinePoints([]); }
+      else if (key === "p") { setTool("polygon"); setPolygonPoints([]); }
+      else if (key === "r") setTool("rectangle");
+      else if (key === "c") setTool("circle");
+      else if (key === "o") setTool("ellipse");
+      else if (key === ".") setTool("point");
       else if (key === "m") setShowMask((value) => !value);
       else if (key === "+" || key === "=") zoomBy(1.2);
       else if (key === "-") zoomBy(1 / 1.2);
@@ -1392,7 +1507,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
-  }, [polygonPoints, polygonAnnotations, selectedPolygonId, tool, zoom, viewport, selectionRect, selectionPreview, classes, activeClassId, bitmap, isSaving, showMask, image.id]);
+  }, [polygonPoints, polylinePoints, polygonAnnotations, selectedPolygonId, tool, zoom, viewport, selectionRect, selectionPreview, classes, activeClassId, bitmap, isSaving, showMask, image.id]);
 
   const sourcePoint = bitmap && cursor && canvasRef.current
     ? sourcePointAt(
@@ -1423,35 +1538,20 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       <div className="studio-editor-body">
         <div className="studio-viewport" ref={viewportRef}>
           <nav className="studio-tool-dock" aria-label="Annotation tools">
-            <button className={tool === "select" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("select"); setPolygonPoints([]); }} aria-label="Select and move" aria-pressed={tool === "select"} title="Select and move (S)"><MousePointer2 size={16} /></button>
-            <button className={tool === "pan" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Pan canvas" aria-pressed={tool === "pan"} title="Pan canvas (V)"><Hand size={16} /></button>
-            <button className={tool === "brush" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Brush" aria-pressed={tool === "brush"} title="Brush (B)"><Brush size={16} /></button>
-            <button className={tool === "eraser" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Eraser" aria-pressed={tool === "eraser"} title="Eraser (E)"><Eraser size={16} /></button>
-            <button className={tool === "polygon" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Polygon" aria-pressed={tool === "polygon"} title="Polygon (P)"><Pentagon size={16} /></button>
-            {tool === "polygon" && <div className="studio-dock-polygon-actions">
-              <span>{polygonPoints.length}/4096</span>
-              <button onClick={() => setPolygonPoints([])} disabled={polygonPoints.length === 0} title="Cancel polygon">×</button>
-              <button onClick={finishPolygon} disabled={polygonPoints.length < 3} title="Finish polygon">✓</button>
+            <button className={tool === "select" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("select"); setPolygonPoints([]); setPolylinePoints([]); setShapePreview(null); }} aria-label="Select and move" aria-pressed={tool === "select"} title="Select and move (S)"><MousePointer2 size={16} /></button>
+            <button className={tool === "pan" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); setPolylinePoints([]); setShapePreview(null); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Pan canvas" aria-pressed={tool === "pan"} title="Pan canvas (V)"><Hand size={16} /></button>
+            <button className={tool === "polyline" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("polyline"); setPolygonPoints([]); setPolylinePoints([]); setShapePreview(null); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Polyline" aria-pressed={tool === "polyline"} title="Polyline (L)"><Spline size={16} /></button>
+            <button className={tool === "polygon" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); setPolylinePoints([]); setShapePreview(null); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Polygon" aria-pressed={tool === "polygon"} title="Polygon (P)"><Pentagon size={16} /></button>
+            <button className={tool === "rectangle" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("rectangle"); setPolygonPoints([]); setPolylinePoints([]); setShapePreview(null); setSelectedPolygonId(null); }} aria-label="Rectangle" aria-pressed={tool === "rectangle"} title="Rectangle (R)"><Square size={16} /></button>
+            <button className={tool === "circle" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("circle"); setPolygonPoints([]); setPolylinePoints([]); setShapePreview(null); setSelectedPolygonId(null); }} aria-label="Circle" aria-pressed={tool === "circle"} title="Circle (C)"><Circle size={16} /></button>
+            <button className={tool === "ellipse" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("ellipse"); setPolygonPoints([]); setPolylinePoints([]); setShapePreview(null); setSelectedPolygonId(null); }} aria-label="Ellipse" aria-pressed={tool === "ellipse"} title="Ellipse (O)"><CircleDashed size={16} /></button>
+            <button className={tool === "point" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("point"); setPolygonPoints([]); setPolylinePoints([]); setShapePreview(null); setSelectedPolygonId(null); }} aria-label="Point" aria-pressed={tool === "point"} title="Point (.)"><Dot size={16} /></button>
+            {(tool === "polygon" || tool === "polyline") && <div className="studio-dock-polygon-actions">
+              <span>{tool === "polygon" ? polygonPoints.length : polylinePoints.length}/4096</span>
+              <button onClick={() => { setPolygonPoints([]); setPolylinePoints([]); }} disabled={tool === "polygon" ? polygonPoints.length === 0 : polylinePoints.length === 0} title="Cancel drawing">×</button>
+              <button onClick={() => tool === "polygon" ? finishPolygon() : finishPolygon(polylineOutline(polylinePoints), "POLYLINE")} disabled={tool === "polygon" ? polygonPoints.length < 3 : polylinePoints.length < 2} title="Finish drawing">✓</button>
             </div>}
-            {(tool === "brush" || tool === "eraser") && <div className="studio-dock-brush">
-              <div className="studio-dock-brush-track">
-                <input
-                  type="range"
-                  min="1"
-                  max="160"
-                  value={brushSize}
-                  onChange={(event) => updateBrushSize(Number(event.target.value))}
-                  aria-label={tool === "eraser" ? "Eraser size" : "Brush size"}
-                  aria-valuetext={`${brushSize} pixels`}
-                />
-                {showBrushSizeHint && <output
-                  className="studio-dock-brush-value studio-dock-brush-tooltip"
-                  style={{ top: `${100 - ((brushSize - 1) / 159) * 100}%` }}
-                  aria-live="polite"
-                >{brushSize}<small>px</small></output>}
-              </div>
-            </div>}
-</nav>
+          </nav>
           <div className="studio-zoom-controls" aria-label="Canvas zoom controls">
             <button aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(MIN_ZOOM, value / 1.2))} title="Zoom out"><Minus size={14} /></button>
             <span title="Mouse wheel / pinch to zoom · + / − keys">{Math.round(zoom * 100)}%</span>
@@ -1462,7 +1562,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           {error && <div className="studio-state studio-error">{error}</div>}
           <canvas
             ref={canvasRef}
-            className={bitmap ? `studio-canvas ${tool === "brush" ? "tool-brush" : tool === "eraser" ? "tool-eraser" : tool === "polygon" ? "tool-polygon" : tool === "select" ? "tool-select" : ""}` : "studio-canvas is-hidden"}
+            className={bitmap ? `studio-canvas tool-${tool}` : "studio-canvas is-hidden"}
             aria-label={`Image annotation viewport for ${image.name}`}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
