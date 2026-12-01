@@ -7,7 +7,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Establish product identity and Foundry visual direction.
 - [x] Create the repository and development-branch workflow.
 - [x] Bootstrap React, TypeScript, and Vite.
-- [x] Build the responsive workspace dashboard.
+- [x] Build the responsive full-width workspace dashboard that adapts to the available screen width.
 - [x] Add GitHub Actions for TypeScript validation, production build, and development preview deployment.
 - [ ] Add linting, formatting, and a contribution guide.
 
