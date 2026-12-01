@@ -413,7 +413,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 
 .class-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 8px; border: 1px solid transparent; border-radius: 4px; color: #b9b5ad; background: transparent; text-align: left; font-size: 10px; }
 .class-item.active { border-color: #594238; background: #2b2421; color: #f0e5d8; }
-.class-swatch { width: 11px; height: 11px; flex: 0 0 auto; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff22; }
+
 .class-selected { margin-left: auto; color: var(--orange); font: 7px var(--mono); }
 .class-add-form { display: flex; gap: 5px; padding-top: 9px; border-top: 1px solid #30343b; }
 .class-add-form input { min-width: 0; width: 100%; padding: 8px; border: 1px solid #3a3f47; border-radius: 3px; outline: 0; color: var(--bone); background: #15181c; font-size: 9px; }
@@ -665,3 +665,44 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .studio-preview-class i { width:8px; height:8px; border-radius:2px; box-shadow:0 0 0 1px #ffffff22; }
 .studio-preview-empty { padding:34px; color:#7f8995; text-align:center; font-size:11px; }
 @media(max-width:700px) { .studio-data-preview { width:100%; max-height:96vh; } .studio-preview-tabs { overflow-x:auto; } .studio-preview-tabs button { flex:0 0 auto; } .studio-preview-table { min-width:720px; } .studio-preview-code pre { font-size:9px; } }
+
+
+/* Shared class palette and editable circular color swatches. */
+.class-item-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.class-item-row .class-item { flex: 1; min-width: 0; }
+.class-color-picker { position: relative; display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 22px; cursor: pointer; }
+.class-color-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.class-swatch { box-sizing: border-box; width: 12px; height: 12px; flex: 0 0 auto; border-radius: 50px; box-shadow: none; }
+
+
+/* Inline class rename and management controls. */
+.class-name-edit { display: flex; align-items: center; flex: 1; min-width: 0; gap: 3px; }
+.class-name-edit input { min-width: 0; width: 100%; padding: 6px 7px; border: 1px solid #4b535e; border-radius: 3px; outline: 0; color: var(--bone); background: #15181c; font-size: 10px; }
+.class-name-edit button, .class-action-button { display: grid; place-items: center; width: 23px; height: 23px; flex: 0 0 23px; border: 1px solid transparent; border-radius: 3px; color: #929ba5; background: transparent; }
+.class-name-edit button:hover, .class-action-button:hover { border-color: transparent; color: var(--bone); background: transparent; }
+.class-action-button.danger:hover { border-color: transparent; color: #ff8b7d; background: transparent; }
+.class-action-button:disabled { opacity: .3; cursor: not-allowed; }
+
+
+/* Class panel refinements: compact rows with a separate green Active tag. */
+.class-list .class-item { border-color: transparent; background: transparent; color: #b9b5ad; }
+.class-list .class-item:hover { background: transparent; color: #e4e7eb; }
+.class-list .class-selected { display: inline-flex; align-items: center; margin-left: 2px; padding: 2px 5px; border: 1px solid #285b43; border-radius: 3px; color: #8bd5a8; background: #173326; font: 7px var(--mono); line-height: 1.2; letter-spacing: .25px; }
+.class-add-form { flex-direction: column; gap: 6px; }
+.class-add-form input, .class-add-form button { box-sizing: border-box; width: 100%; min-height: 32px; }
+.class-add-form button { padding: 7px 10px; }
+
+/* Destructive class deletion confirmation */
+.class-delete-backdrop { position: fixed; z-index: 1400; inset: 0; display: grid; place-items: center; padding: 18px; background: #080a0ddd; backdrop-filter: blur(5px); }
+.class-delete-modal { box-sizing: border-box; width: min(440px, 100%); padding: 22px; border: 1px solid #493b3b; border-radius: 7px; background: #202329; box-shadow: 0 24px 80px #000a; }
+.class-delete-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 15px; border: 1px solid #70413c; border-radius: 5px; color: #ff9286; background: #30201f; }
+.class-delete-modal > .section-kicker { color: #c8877e; }
+.class-delete-modal h2 { margin: 8px 0 10px; color: #ece8e3; font-size: 19px; font-weight: 550; letter-spacing: -.35px; }
+.class-delete-modal p { margin: 0; color: #a5a9b0; font-size: 11px; line-height: 1.7; }
+.class-delete-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.class-delete-actions button { min-height: 32px; padding: 7px 12px; border: 1px solid #414751; border-radius: 4px; color: #c4c8ce; background: #262b32; font-size: 10px; cursor: pointer; }
+.class-delete-actions button:hover:not(:disabled) { background: #303640; }
+.class-delete-actions .class-delete-confirm { border-color: #8b4945; color: #fff1ef; background: #713a37; }
+.class-delete-actions .class-delete-confirm:hover:not(:disabled) { border-color: #a85a54; background: #85433f; }
+.class-delete-actions button:disabled { opacity: .5; cursor: wait; }
+@media (max-width: 460px) { .class-delete-modal { padding: 18px; } .class-delete-actions { flex-direction: column-reverse; } .class-delete-actions button { width: 100%; } }

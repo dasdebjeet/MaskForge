@@ -1,4 +1,4 @@
-import type { AnnotationRecord, DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
+import type { AnnotationClass, AnnotationRecord, DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
 
 const DATABASE_NAME = "maskforge-local";
 const DATABASE_VERSION = 3;
@@ -156,5 +156,62 @@ export async function saveAnnotations(annotations: AnnotationRecord[]): Promise<
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Could not save imported annotations."));
     tx.onabort = () => reject(tx.error ?? new Error("Annotation import transaction was aborted."));
+  });
+}
+
+
+export async function getProject(projectId: string): Promise<ProjectRecord | undefined> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("projects", "readonly").objectStore("projects").get(projectId);
+    request.onsuccess = () => resolve(request.result as ProjectRecord | undefined);
+    request.onerror = () => reject(request.error ?? new Error("Could not load the project."));
+  });
+}
+
+export async function saveProjectClasses(projectId: string, classes: AnnotationClass[]): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("projects", "readwrite");
+    const store = tx.objectStore("projects");
+    const request = store.get(projectId);
+    request.onsuccess = () => {
+      const project = request.result as ProjectRecord | undefined;
+      if (!project) {
+        tx.abort();
+        reject(new Error("The project could not be found while saving its classes."));
+        return;
+      }
+      store.put({ ...project, classes, updatedAt: Date.now() });
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load project classes."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not save project classes."));
+    tx.onabort = () => reject(tx.error ?? new Error("Project class save was aborted."));
+  });
+}
+
+/** Atomically removes a project class and persists the cleaned annotations for every image. */
+export async function deleteProjectClassData(projectId: string, classes: AnnotationClass[], annotations: StoredAnnotationRecord[]): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["projects", "annotations"], "readwrite");
+    const projects = tx.objectStore("projects");
+    const request = projects.get(projectId);
+    request.onsuccess = () => {
+      const project = request.result as ProjectRecord | undefined;
+      if (!project) {
+        tx.abort();
+        reject(new Error("The project could not be found while deleting its class."));
+        return;
+      }
+      projects.put({ ...project, classes, updatedAt: Date.now() });
+      const store = tx.objectStore("annotations");
+      annotations.forEach((annotation) => store.put(annotation));
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load the project before deleting its class."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not delete the class and its annotations."));
+    tx.onabort = () => reject(tx.error ?? new Error("Class deletion was cancelled."));
   });
 }

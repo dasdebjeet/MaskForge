@@ -3,10 +3,22 @@
 ## Unreleased
 
 ### Changed
+- Standardized the technical repository slug and GitHub Pages base paths on lowercase `maskforge`, while retaining **MaskForge** as the product display name.
+
+### Changed
+- Added class renaming and deletion controls. Deleting a class now requires confirmation and permanently removes its annotations and instances across the project without reassigning them; the final remaining class cannot be deleted.
+
+### Changed
+- Made annotation classes project-wide so every image in a project shares the same class names, IDs, values, and colors. Added per-class color editing and persisted the shared class palette with the project. Renamed the class section label to **CLASSES**, changed class swatches to unoutlined circles, reduced vector edit nodes, and removed the duplicate help icon from the shortcuts control.
+
+### Changed
 - Reworked the per-image annotation preview into a format-aware inspector with a visual vector overlay, native MaskForge JSON view, and structured CSV-style table. Added compact responsive tabs, readable code styling, sticky table headers, and horizontally scrollable narrow-screen table layout.
 
 ### Added
 - Added `Ctrl/⌘ + ←` and `Ctrl/⌘ + →` shortcuts to browse previous/next images in the active dataset; navigation saves the current annotation first and respects dataset boundaries. Added both shortcuts to the bottom strip and shortcut guide.
+
+### Added
+- Made point annotations render as consistent 12px screen-space dots with a contrasting outline and selection ring, while retaining a 4px image-space radius for saved/exported geometry.
 
 ### Added
 - Added a compact annotation keyboard-shortcut guide modal, available from the bottom shortcut strip or with `?`; simplified the bottom strip to the primary drawing and selection tools.
@@ -71,3 +83,5 @@
 - Raster-only legacy annotations are vectorized as rectangles that preserve pixel coverage; the original hand-drawn contour and primitive intent cannot be reconstructed.
 - Mobile touch dragging for polygon nodes and selected objects still needs dedicated device QA.
 - Dataset-wide archive export, model-assisted suggestions, and semi-supervised experiments remain planned. Per-image annotation exports are implemented for the documented formats.
+- Match point-dot and edit-node outlines to a darker shade of each annotation class color; remove the duplicate Classes heading from the class panel.
+- Show a subtle clipped mesh fill only while a vector annotation is selected, preserving its class-colored outline.

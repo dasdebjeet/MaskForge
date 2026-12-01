@@ -26,6 +26,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Navigate between dataset images with `Ctrl/⌘ + ←` and `Ctrl/⌘ + →`, saving the current annotation before switching.
 
 ## Milestone 2 — Annotation studio
+- [x] Share one editable class palette across every image in a project, including persistent per-class colors.
+- [x] Rename project classes and delete a class only after confirmation, permanently removing its annotations and instances across the project.
 - [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
 
 ### Vector-first architecture migration
@@ -44,6 +46,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 - [x] Build a zoomable and pannable image viewport with source-pixel coordinate mapping.
 - [x] Add native vector polyline, polygon, rectangle, circle, ellipse, and point annotation tools.
+- [x] Keep point markers at a consistent 12px on-screen size across zoom levels, with a contrasting outline and selection ring; preserve a defined image-space radius for export.
 - [x] Add polygon drawing with persisted vector vertices and closed paths.
 - [x] Render vector objects directly over the read-only source image at every zoom level.
 - [x] Add vector visibility, hit-tested selection, movement, deletion, and polygon/polyline vertex editing.
@@ -92,3 +95,5 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [ ] Add a reproducible demo dataset and guided walkthrough.
 - [ ] Add end-to-end tests and accessibility review.
 - [ ] Publish architecture notes and a technical case study.
+- [x] Use class-derived darker outlines for point dots and vector edit nodes; remove the redundant class-panel heading.
+- [x] Add a subtle selected-vector mesh fill without changing annotation edge colors.

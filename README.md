@@ -60,8 +60,8 @@ Semantic class identity and object identity remain separate metadata attached to
 Requirements: Node.js 24 or a compatible current LTS release, and npm.
 
 ```bash
-git clone https://github.com/dasdebjeet/MaskForge.git
-cd MaskForge
+git clone https://github.com/dasdebjeet/maskforge.git
+cd maskforge
 git switch development
 npm install
 npm run dev
