@@ -77,7 +77,7 @@ function labelMeJson(image:DatasetImage) {
     return {label:cls?.name??a.classId,points:pts.map(p=>[p.x,p.y]),group_id:image.bundle.instances.find(instance=>instance.id===a.instanceId)?.value??null,description:"",shape_type:shapeType,flags:{},mask:null,
       maskforge:{id:a.id,classId:a.classId,classValue:a.classValue,instanceId:a.instanceId??null,geometry:a.geometry}};
   });
-  return {version:"5.0.1",flags:{},shapes,imagePath:"../images/"+image.name,imageData:null,imageHeight:image.height,imageWidth:image.width,
+  return {version:"5.0.1",flags:{},shapes,imagePath:"../img/"+image.name,imageData:null,imageHeight:image.height,imageWidth:image.width,
     maskforge:{format:"maskforge-vector-annotations",version:1,classes:image.bundle.classes,instances:image.bundle.instances}};
 }
 function cvatXml(images:DatasetImage[]) {
@@ -97,7 +97,7 @@ function cvatXml(images:DatasetImage[]) {
     return '<image id="'+index+'" name="'+xml(image.name)+'" width="'+image.width+'" height="'+image.height+'">'+shapes+"</image>";
   }).join("");
   const timestamp=new Date().toISOString().replace("T"," ").replace(/\.\d{3}Z$/,"+00:00");
-  return '<?xml version="1.0" encoding="UTF-8"?><annotations><version>1.1</version><meta><task><id>1</id><name>MaskForge dataset</name><size>'+images.length+'</size><mode>annotation</mode><overlap>1</overlap><bugtracker/><created>'+timestamp+'</created><updated>'+timestamp+'</updated><labels>'+labels+'</labels></task><dumped>'+timestamp+'</dumped></meta>'+imageXml+"</annotations>";
+  return '<?xml version="1.0" encoding="UTF-8"?><annotations><version>1.1</version><meta><task><id>1</id><name>MaskForge dataset</name><size>'+images.length+'</size><mode>annotation</mode><overlap>1</overlap><bugtracker/><flipped>False</flipped><created>'+timestamp+'</created><updated>'+timestamp+'</updated><labels>'+labels+'</labels><segments/></task><dumped>'+timestamp+'</dumped></meta>'+imageXml+"</annotations>";
 }
 function superviselyMeta(images:DatasetImage[]) {
   const classes=new Map<string,AnnotationClass>();images.forEach(i=>i.bundle.classes.forEach(c=>classes.set(c.id,c)));
@@ -187,7 +187,7 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
     addText("labelmap.txt",["background:::",...classOrder(allClasses).map(c=>c.name+":::")].join("\n")+"\n");
     addText("classes.txt",classOrder(allClasses).map(c=>c.name).join("\n"));
   } else if(format==="labelme") {
-    for(const i of images){const name=baseName(i.name);await addBlob("images/"+name,i.original);addText("annotations/"+name+".json",json(labelMeJson(i)));}
+    for(const i of images){const name=baseName(i.name);await addBlob("img/"+name,i.original);addText("ann/"+name+".json",json(labelMeJson(i)));}
   } else if(format==="cvat") {
     const ordered=[...images].sort((a,b)=>a.name.localeCompare(b.name));
     for(const i of ordered)await addBlob("images/"+baseName(i.name),i.original);
