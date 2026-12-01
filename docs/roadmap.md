@@ -26,6 +26,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Navigate between dataset images with `Ctrl/⌘ + ←` and `Ctrl/⌘ + →`, saving the current annotation before switching.
 
 ## Milestone 2 — Annotation studio
+- [x] Share one editable class palette across every image in a project, including persistent per-class colors.
 - [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
 
 ### Vector-first architecture migration
