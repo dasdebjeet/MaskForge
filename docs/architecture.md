@@ -38,7 +38,15 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 
 ## Annotation data model
 
-Each image may have an annotation record containing:
+### Target model: vector source of truth
+
+The canonical annotation representation is a collection of vector objects in source-image coordinates. Each object has a stable ID, semantic class reference, optional instance reference, geometry, and timestamps. Supported geometry is native point/circle, ellipse, rectangle, polyline, and polygon geometry. A point is a circle with an explicit radius, never a brush dab. Geometry is rendered directly at the current viewport transform, so zoom does not reduce annotation fidelity. Selection, hit testing, transforms, and undo/redo operate on object IDs and geometry snapshots.
+
+`src/features/annotation/vectorGeometry.ts` defines the typed geometry contract, validation, bounds, translation, and native Canvas path tracing. `AnnotationRecord.vectorObjects` is the persistence entry point. This is the first migration slice: the current canvas interaction layer still uses legacy raster buffers and must be migrated before vector-only editing is complete. Do not treat the compatibility fields below as the target architecture.
+
+### Legacy compatibility model (being retired)
+
+Existing records may still contain the following fields while migration is in progress:
 
 - **Semantic label raster (`mask`):** an `ArrayBuffer` interpreted as `Uint8Array`. Value `0` is background; values `1–255` identify semantic classes.
 - **Instance label raster (`instanceMask`):** an optional `ArrayBuffer` interpreted as `Uint32Array`. Value `0` means no assigned instance; non-zero values identify object instances independently of the semantic class.
