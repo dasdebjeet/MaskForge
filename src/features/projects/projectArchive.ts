@@ -97,7 +97,7 @@ function downloadJson(bundle: Bundle, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url; anchor.download = filename; anchor.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export async function exportProject(projectId: string): Promise<void> {
   const bundle = await makeBundle(projectId);
