@@ -76,7 +76,10 @@ function geometryPoints(tool: Tool, start: Point, end: Point): Point[] {
   ];
   if (tool === "circle") return ellipsePoints(start, end, true);
   if (tool === "ellipse") return ellipsePoints(start, end);
-  if (tool === "point") return ellipsePoints(start, { x: start.x + 7, y: start.y + 7 });
+  if (tool === "point") return Array.from({ length: 20 }, (_, index) => {
+    const angle = (index / 20) * Math.PI * 2;
+    return { x: start.x + Math.cos(angle) * 3.5, y: start.y + Math.sin(angle) * 3.5 };
+  });
   return [];
 }
 
@@ -1449,7 +1452,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
           <div className="class-list">{classes.map((item) => <button key={item.id} className={activeClassId === item.id ? "class-item active" : "class-item"} onClick={() => { setActiveClassId(item.id); if (tool === "pan") setTool("select"); }}><span className="class-swatch" style={{ backgroundColor: item.color }} /><span>{item.name}</span><span className="class-selected">{activeClassId === item.id ? "ACTIVE" : ""}</span></button>)}</div>
           {instances.length > 0 && <div className="instance-list"><span className="section-kicker">OBJECT INSTANCES</span>{instances.map((instance) => { const instanceClass = classes.find((item) => item.value === instance.classValue); return <button key={instance.id} className={selectedPolygonId === polygonAnnotations.find((polygon) => polygon.instanceId === instance.id)?.id ? "class-item active" : "class-item"} onClick={() => { const polygon = polygonAnnotations.find((item) => item.instanceId === instance.id); if (!polygon) return; const snapshot = createPolygonSelection(polygon); setTool("select"); setSelectedPolygonId(polygon.id); selectedMaskRef.current = snapshot; setSelectionRect(snapshot?.bounds ?? null); setSelectionCount(snapshot?.indices.length ?? 0); }}><span className="class-swatch" style={{ backgroundColor: instanceClass?.color ?? "#ff7048" }} /><span>{instance.name}</span><span className="class-selected">{instanceClass?.name ?? "Object"}</span></button>; })}</div>}
           <form className="class-add-form" onSubmit={(event) => { event.preventDefault(); addClass(); }}><input value={className} onChange={(event) => setClassName(event.target.value)} placeholder="New class name" aria-label="New class name" maxLength={32} /><button type="submit" disabled={!className.trim() || classes.length >= 255 || classes.some((item) => item.name.toLowerCase() === className.trim().toLowerCase())}>Add</button></form>
-          <p className="class-panel-hint">Choose a class and paint. In Select mode, click a painted region to select it; drag the selected mask to move it, use arrow keys to nudge (Shift + arrow for 10 px), or press Delete to remove it. Click a polygon to reveal its nodes, then drag any node to reshape it. Drag on empty canvas to select a marquee. Each pixel stores one integer label; polygon geometry is saved separately and the original image remains read-only.</p>
+          <p className="class-panel-hint">Choose a class, then draw a geometric annotation. In Select mode, click an annotated region to select it; drag the selected mask to move it, use arrow keys to nudge (Shift + arrow for 10 px), or press Delete to remove it. Click a polygon to reveal its nodes, then drag any node to reshape it. Drag on empty canvas to select a marquee. Each pixel stores one integer label; polygon geometry is saved separately and the original image remains read-only.</p>
           <div className="class-panel-footer"><span>MASK STORAGE</span><strong>UINT8 · {bitmap ? `${bitmap.width} × ${bitmap.height}` : "—"}</strong></div>
         </aside>
       </div>
@@ -1458,7 +1461,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         <span>{sourcePoint ? `X ${Math.floor(sourcePoint.x)} · Y ${Math.floor(sourcePoint.y)}` : "X — · Y —"}</span>
         <span title="Shortcuts: V pan · S select · L polyline · P polygon · R rectangle · C circle · O ellipse · . point · M mask · Ctrl/⌘+Z undo · Ctrl/⌘+S save">{saveMessage}</span>
       </footer>
-      <div className="studio-next-step">CANVAS SHORTCUTS <span>—</span> V PAN · S SELECT/MOVE · DELETE SELECTED · ARROWS NUDGE · B BRUSH · E ERASER · P POLYGON · M MASK · +/− ZOOM · 0 RESET · CTRL/⌘+Z UNDO · CTRL/⌘+S SAVE</div>
+      <div className="studio-next-step">CANVAS SHORTCUTS <span>—</span> V PAN · S SELECT/MOVE · L POLYLINE · P POLYGON · R RECTANGLE · C CIRCLE · O ELLIPSE · . POINT · DELETE SELECTED · ARROWS NUDGE · M MASK · +/− ZOOM · 0 RESET · CTRL/⌘+Z UNDO · CTRL/⌘+S SAVE</div>
     </section>
   );
 }
