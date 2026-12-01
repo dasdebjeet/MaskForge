@@ -573,7 +573,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   function deleteClass(classId:string){if(classes.length<=1){setError("A project must have at least one class.");return;}const removed=classes.find(item=>item.id===classId);if(removed)setClassPendingDelete(removed);}
   async function confirmDeleteClass(){const removed=classPendingDelete;if(!removed||classDeleteBusy)return;setClassDeleteBusy(true);setError("");try{
     const nextClasses=classes.filter(item=>item.id!==removed.id);
-    const projectImages=(await getImages()).filter(item=>item.projectId===image.projectId);
+    const projectImages=await getImagesForProject(image.projectId);
     const records:StoredAnnotationRecord[]=[];
     const currentAnnotations=annotationsRef.current.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
     const currentInstances=instances.filter(item=>item.classValue!==removed.value);
