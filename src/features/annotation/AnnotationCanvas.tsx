@@ -146,6 +146,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [maskRevision, setMaskRevision] = useState(0);
   const [historyRevision, setHistoryRevision] = useState(0);
   const [showMask, setShowMask] = useState(true);
+  const [hasMaskContent, setHasMaskContent] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("UNSAVED CHANGES");
 
@@ -214,6 +215,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
             : `SAVED ${new Date(annotation.updatedAt).toLocaleString()}`);
         }
         if (cancelled) { source.close(); return; }
+        setHasMaskContent(labels.some((value) => value !== 0));
         labelsRef.current = labels;
         instanceIdsRef.current = instanceIds;
         const maskCanvas = document.createElement("canvas");
@@ -470,6 +472,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       instanceAfter[instanceCursor] = instanceIds?.[index] ?? 0;
       instanceCursor += 1;
     }
+    setHasMaskContent(true);
     const entry: HistoryEntry = { indices, before, after, instanceIndices, instanceBefore, instanceAfter, ...(polygonChange ? { polygonBefore: polygonChange.before, polygonAfter: polygonChange.after } : {}), ...(instanceMetadataChange ? { instancesBefore: instanceMetadataChange.before, instancesAfter: instanceMetadataChange.after } : {}) };
     const bytes = indices.byteLength + before.byteLength + after.byteLength + instanceIndices.byteLength + instanceBefore.byteLength + instanceAfter.byteLength + (instanceMetadataChange ? (instanceMetadataChange.before.length + instanceMetadataChange.after.length) * 96 : 0);
     undoStackRef.current.push(entry);
@@ -570,6 +573,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       for (let index = 0; index < entry.instanceIndices.length; index += 1) instanceIds[entry.instanceIndices[index]] = instanceValues[index];
     }
     redrawMaskOverlay();
+    setHasMaskContent(labels.some((value) => value !== 0));
     if (entry.polygonBefore && entry.polygonAfter) setPolygonAnnotations(direction === "undo" ? entry.polygonBefore : entry.polygonAfter);
     if (entry.instancesBefore && entry.instancesAfter) setInstances(direction === "undo" ? entry.instancesBefore : entry.instancesAfter);
     setSelectionRect(null);
@@ -1285,6 +1289,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setSelectionPreview(null);
     setSelectionCount(0);
     labels.fill(0);
+    setHasMaskContent(false);
     instanceIds.fill(0);
     setInstances([]);
     setPolygonAnnotations([]);
@@ -1393,48 +1398,38 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         <div className="studio-file"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} px</span></div>
         <div className="studio-header-actions"><span className="studio-header-tag"><span /> ORIGINAL SOURCE</span><button className="studio-save" onClick={() => void handleSave()} disabled={!bitmap || isSaving}><Save size={14} /> {isSaving ? "Saving…" : "Save mask"}</button></div>
       </header>
-      <div className="studio-toolbar studio-tools">
-        <div className="studio-tool-group">
-          <button className={tool === "select" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("select"); setPolygonPoints([]); }} aria-pressed={tool === "select"} title="Select and move mask regions (S)"><MousePointer2 size={14} /> Select</button>
-          <button className={tool === "pan" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-pressed={tool === "pan"} title="Pan canvas (V)"><Hand size={14} /> Pan</button>
-          <button className={tool === "brush" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-pressed={tool === "brush"} title="Brush (B)"><Brush size={14} /> Brush</button>
-          <button className={tool === "eraser" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-pressed={tool === "eraser"} title="Eraser (E)"><Eraser size={14} /> Eraser</button>
-          <button className={tool === "polygon" ? "studio-tool-button active" : "studio-tool-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-pressed={tool === "polygon"} title="Polygon (P)"><Pentagon size={14} /> Polygon</button>
-          {tool !== "polygon" && <label className="brush-size-control"><span>SIZE</span><input type="range" min="1" max="160" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} /><output>{brushSize}px</output></label>}
+      <div className="studio-toolbar studio-commandbar">
+        <div className="studio-command-group">
+          <button className="studio-tool-button" onClick={undo} disabled={undoStackRef.current.length === 0} title="Undo (Ctrl/⌘+Z)" aria-label="Undo"><Undo2 size={14} /> Undo</button>
+          <button className="studio-tool-button" onClick={redo} disabled={redoStackRef.current.length === 0} title="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo"><Redo2 size={14} /> Redo</button>
+          <span className="studio-command-divider" />
+          <button className="studio-tool-button" onClick={() => setShowMask((value) => !value)} disabled={!bitmap || !hasMaskContent} aria-pressed={showMask} title={showMask ? "Hide mask overlay (M)" : "Show mask overlay (M)"}>{showMask ? <Eye size={14} /> : <EyeOff size={14} />}{showMask ? "Hide mask" : "Show mask"}</button>
+          <button className="studio-tool-button" onClick={deleteSelection} disabled={selectionCount === 0} title="Delete selected mask (Delete / Backspace)"><Trash2 size={14} /> Delete selected</button>
+          <button className="studio-tool-button studio-clear-mask" onClick={clearMask} disabled={!bitmap || !hasMaskContent} title="Clear all annotations"><Trash2 size={14} /> Clear mask</button>
         </div>
-        <div className="studio-tool-group studio-zoom-controls">
-          <button aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(MIN_ZOOM, value / 1.2))}><Minus size={14} /></button>
-          <span title="Mouse wheel / pinch to zoom · + / − keys">{Math.round(zoom * 100)}%</span>
-          <button aria-label="Zoom in" onClick={() => setZoom((value) => Math.min(MAX_ZOOM, value * 1.2))}><Plus size={14} /></button>
-          <button aria-label="Reset view" onClick={resetView}><RotateCcw size={13} /></button>
-        </div>
-      </div>
-      <div className="studio-toolbar studio-history-actions">
-        <div className="studio-tool-group">
-          <button className="studio-tool-button" onClick={undo} disabled={undoStackRef.current.length === 0} title="Undo (Ctrl/⌘+Z)"><Undo2 size={14} /> Undo</button>
-          <button className="studio-tool-button" onClick={redo} disabled={redoStackRef.current.length === 0} title="Redo (Ctrl/⌘+Shift+Z)"><Redo2 size={14} /> Redo</button>
-        </div>
-        <span className="studio-mask-format" title={`History revision ${historyRevision}; individual strokes are capped to protect browser memory`}>HISTORY · {undoStackRef.current.length} UNDO · {redoStackRef.current.length} REDO · 32 MB RETAINED LIMIT</span>
-      </div>
-      {tool === "polygon" && (
-        <div className="studio-toolbar studio-polygon-actions">
-          <span className="studio-mask-format">POLYGON · {polygonPoints.length}/4096 VERTICES · ENTER TO FINISH · ESC TO CANCEL</span>
-          <div className="studio-tool-group">
-            <button className="studio-tool-button" onClick={() => setPolygonPoints([])} disabled={polygonPoints.length === 0}>Cancel</button>
-            <button className="studio-tool-button active" onClick={finishPolygon} disabled={polygonPoints.length < 3}>Finish polygon</button>
-          </div>
-        </div>
-      )}
-      <div className="studio-toolbar studio-mask-actions">
-        <span className="studio-mask-format">SEMANTIC LABELS · UINT8 · {instances.length} POLYGON INSTANCES{selectionCount > 0 ? ` · ${selectionCount.toLocaleString()} PIXELS SELECTED` : ""}</span>
-        <div className="studio-tool-group">
-          <button className="studio-tool-button" onClick={() => setShowMask((value) => !value)} aria-pressed={showMask}>{showMask ? <Eye size={14} /> : <EyeOff size={14} />}{showMask ? "Hide mask" : "Show mask"}</button>
-          <button className="studio-tool-button" onClick={deleteSelection} disabled={selectionCount === 0} title="Delete selected mask pixels (Delete / Backspace)"><Trash2 size={14} /> Delete selected</button>
-          <button className="studio-tool-button studio-clear-mask" onClick={clearMask} disabled={!bitmap}><Trash2 size={14} /> Clear mask</button>
-        </div>
+        <span className="studio-mask-format" title={`History revision ${historyRevision}; retained history is capped at 32 MB`}>HISTORY · {undoStackRef.current.length} UNDO · {redoStackRef.current.length} REDO{selectionCount > 0 ? ` · ${selectionCount.toLocaleString()} SELECTED` : ""}</span>
       </div>
       <div className="studio-editor-body">
         <div className="studio-viewport" ref={viewportRef}>
+          <nav className="studio-tool-dock" aria-label="Annotation tools">
+            <button className={tool === "select" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("select"); setPolygonPoints([]); }} aria-label="Select and move" aria-pressed={tool === "select"} title="Select and move (S)"><MousePointer2 size={16} /></button>
+            <button className={tool === "pan" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("pan"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Pan canvas" aria-pressed={tool === "pan"} title="Pan canvas (V)"><Hand size={16} /></button>
+            <span className="studio-dock-divider" />
+            <button className={tool === "brush" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Brush" aria-pressed={tool === "brush"} title="Brush (B)"><Brush size={16} /></button>
+            <button className={tool === "eraser" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Eraser" aria-pressed={tool === "eraser"} title="Eraser (E)"><Eraser size={16} /></button>
+            <button className={tool === "polygon" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Polygon" aria-pressed={tool === "polygon"} title="Polygon (P)"><Pentagon size={16} /></button>
+            {tool !== "polygon" && <div className="studio-dock-brush" title={`Brush size: ${brushSize}px`}>
+              <span>SIZE</span>
+              <input type="range" min="1" max="160" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} aria-label="Brush size" />
+              <output>{brushSize}</output>
+            </div>}
+          </nav>
+          <div className="studio-zoom-controls" aria-label="Canvas zoom controls">
+            <button aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(MIN_ZOOM, value / 1.2))} title="Zoom out"><Minus size={14} /></button>
+            <span title="Mouse wheel / pinch to zoom · + / − keys">{Math.round(zoom * 100)}%</span>
+            <button aria-label="Zoom in" onClick={() => setZoom((value) => Math.min(MAX_ZOOM, value * 1.2))} title="Zoom in"><Plus size={14} /></button>
+            <button aria-label="Reset view" onClick={resetView} title="Fit image to canvas (0)"><RotateCcw size={13} /></button>
+          </div>
           {loading && <div className="studio-state">Loading original image and annotation…</div>}
           {error && <div className="studio-state studio-error">{error}</div>}
           <canvas
