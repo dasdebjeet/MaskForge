@@ -1,7 +1,7 @@
-import type { AnnotationClass, AnnotationRecord, DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
+import type { AnnotationClass, AnnotationRecord, DatasetRecord, DatasetSplit, ImagePreviewRecord, ImageRecord, ProjectDatasetLink, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
 
 const DATABASE_NAME = "maskforge-local";
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 let databasePromise: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -33,6 +33,57 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains("annotations")) {
         db.createObjectStore("annotations", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("projectDatasetLinks")) {
+        db.createObjectStore("projectDatasetLinks", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("projectAnnotations")) {
+        db.createObjectStore("projectAnnotations", { keyPath: "id" });
+      }
+      if (event.oldVersion < 4 && event.oldVersion > 0) {
+        const datasets = transaction!.objectStore("datasets");
+        const links = transaction!.objectStore("projectDatasetLinks");
+        const datasetCursor = datasets.openCursor();
+        datasetCursor.onsuccess = () => {
+          const cursor = datasetCursor.result;
+          if (!cursor) return;
+          const dataset = cursor.value as DatasetRecord;
+          if (dataset.projectId) {
+            const projectIds = [...new Set([...(dataset.projectIds ?? []), dataset.projectId])];
+            cursor.update({ ...dataset, projectIds });
+            links.put({ id: dataset.projectId + ":" + dataset.id, projectId: dataset.projectId, datasetId: dataset.id, createdAt: dataset.createdAt } as ProjectDatasetLink);
+          }
+          cursor.continue();
+        };
+        const imageCursor = imagesStore.openCursor();
+        imageCursor.onsuccess = () => {
+          const cursor = imageCursor.result;
+          if (!cursor) return;
+          const image = cursor.value as ImagePreviewRecord;
+          cursor.update({
+            ...image,
+            projectIds: [...new Set([...(image.projectIds ?? []), image.projectId])],
+            datasetIds: [...new Set([...(image.datasetIds ?? []), image.datasetId])],
+            splitByDataset: image.splitByDataset ?? { [image.datasetId]: "unassigned" },
+          });
+          cursor.continue();
+        };
+        const annotationCursor = transaction!.objectStore("annotations").openCursor();
+        annotationCursor.onsuccess = () => {
+          const cursor = annotationCursor.result;
+          if (!cursor) return;
+          const annotation = cursor.value as AnnotationRecord;
+          const imageRequest = imagesStore.get(annotation.imageId);
+          imageRequest.onsuccess = () => {
+            const image = imageRequest.result as ImagePreviewRecord | undefined;
+            if (image?.projectId) {
+              transaction!.objectStore("projectAnnotations").put({
+                ...annotation, projectId: image.projectId, id: image.projectId + ":" + annotation.imageId,
+              });
+            }
+          };
+          cursor.continue();
+        };
       }
 
       // Version 1 stored originals and thumbnails together. Split them during
