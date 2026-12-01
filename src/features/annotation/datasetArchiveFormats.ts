@@ -143,6 +143,7 @@ function zipStore(entries:ZipEntry[]):Blob {
 }
 export async function createDatasetArchive(format:DatasetFormat,images:DatasetImage[],datasetName:string):Promise<Blob> {
   if(!images.length)throw new Error("There are no images to export.");
+  if(images.some(i=>i.original.size>0xffffffff))throw new Error("An image exceeds the ZIP32 size limit. Split the dataset before exporting.");
   const imageNames=images.map(i=>baseName(i.name).toLowerCase());if(new Set(imageNames).size!==imageNames.length)throw new Error("This dataset contains duplicate image filenames. Rename duplicates before exporting a portable archive.");
   const root=safe(datasetName)||"maskforge-dataset",entries:ZipEntry[]=[];
   const addText=(name:string,value:string)=>entries.push(textEntry(root+"/"+name,value));
@@ -189,8 +190,10 @@ async function unzip(file:File):Promise<Map<string,Uint8Array>> {
   const count=view.getUint16(eocd+10,true);let cursor=view.getUint32(eocd+16,true);const files=new Map<string,Uint8Array>();
   for(let i=0;i<count;i++){
     if(view.getUint32(cursor,true)!==0x02014b50)throw new Error("The ZIP central directory is malformed.");
-    const method=view.getUint16(cursor+10,true),compressed=view.getUint32(cursor+20,true),nameLen=view.getUint16(cursor+28,true),extraLen=view.getUint16(cursor+30,true),commentLen=view.getUint16(cursor+32,true),localOffset=view.getUint32(cursor+42,true);
+    const flags=view.getUint16(cursor+8,true),method=view.getUint16(cursor+10,true),expectedCrc=view.getUint32(cursor+16,true),compressed=view.getUint32(cursor+20,true),uncompressed=view.getUint32(cursor+24,true),nameLen=view.getUint16(cursor+28,true),extraLen=view.getUint16(cursor+30,true),commentLen=view.getUint16(cursor+32,true),localOffset=view.getUint32(cursor+42,true);
     const name=decoder.decode(bytes.subarray(cursor+46,cursor+46+nameLen));cursor+=46+nameLen+extraLen+commentLen;
+    if(flags&1)throw new Error("Password-protected ZIP archives are not supported.");
+    if(compressed===0xffffffff||uncompressed===0xffffffff)throw new Error("ZIP64 archives are not supported yet.");
     if(!name||name.endsWith("/")||name.split("/").some(p=>p===".."))continue;
     if(view.getUint32(localOffset,true)!==0x04034b50)continue;
     const localName=view.getUint16(localOffset+26,true),localExtra=view.getUint16(localOffset+28,true),start=localOffset+30+localName+localExtra,compressedData=bytes.slice(start,start+compressed);
@@ -198,6 +201,7 @@ async function unzip(file:File):Promise<Map<string,Uint8Array>> {
     if(method===0)data=compressedData;
     else if(method===8){if(typeof DecompressionStream==="undefined")throw new Error("This browser cannot decompress standard ZIP archives.");const stream=new Blob([compressedData]).stream().pipeThrough(new DecompressionStream("deflate-raw" as CompressionFormat));data=new Uint8Array(await new Response(stream).arrayBuffer());}
     else throw new Error("Unsupported ZIP compression method "+method+".");
+    if(data.length!==uncompressed||crc32(data)!==expectedCrc)throw new Error("ZIP integrity check failed for "+name+".");
     files.set(safe(name),data);
   }
   return files;
@@ -271,11 +275,11 @@ function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
 }
 function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const item=fileBySuffix(files,".json");if(!item)throw new Error("COCO archive has no JSON annotation file.");
-  const raw=JSON.parse(decoder.decode(item[1])) as any,classes:AnnotationClass[]=(raw.categories||[]).map((c:any)=>({id:String(c.maskforge_id??"coco-"+c.id),value:Number(c.id),name:String(c.name),color:"#ff7048"}));
-  return (raw.images||[]).map((image:any)=>{const annotations:VectorAnnotation[]=[];(raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{const mf=a.maskforge,cls=classes.find(c=>c.value===Number(a.category_id))||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;
+  const raw=JSON.parse(decoder.decode(item[1])) as any,categoryMap=new Map<number,AnnotationClass>(),classes:AnnotationClass[]=(raw.categories||[]).map((c:any,index:number)=>{const cls={id:String(c.maskforge_id??"coco-"+c.id),value:index+1,name:String(c.name),color:"#ff7048"};categoryMap.set(Number(c.id),cls);return cls;});
+  return (raw.images||[]).map((image:any)=>{const annotations:VectorAnnotation[]=[];(raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{const mf=a.maskforge,cls=categoryMap.get(Number(a.category_id))||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;
       const seg=Array.isArray(a.segmentation)?a.segmentation[0]:null;if(!geometry&&Array.isArray(seg)&&seg.length>=6){const pts:VectorPoint[]=[];for(let i=0;i<seg.length;i+=2)pts.push({x:Number(seg[i]),y:Number(seg[i+1])});geometry={type:"polygon",points:pts};}
       if(!geometry&&Array.isArray(a.bbox)&&a.bbox.length>=4){const [x,y,w,h]=a.bbox.map(Number);geometry={type:"rectangle",x,y,width:w,height:h};}
-      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:cls.value,instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
+      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:Number(mf?.classValue??cls.value),instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
     });return bundleFor(image.file_name,image.width,image.height,annotations,classes);});
 }
 function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
