@@ -56,6 +56,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Implement touch-pointer dragging and two-finger pinch zoom in the vector viewport. Physical-device QA remains outstanding.
 - [ ] Add automated browser-level tests for annotation interactions.
 
+- [x] Keep pointer-based Pan dragging responsive by applying captured movement deltas to the image offset.
+
 ## Milestone 3 — Assisted annotation
 
 - [ ] Add a model adapter interface and evaluate ONNX Runtime Web.
