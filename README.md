@@ -11,11 +11,13 @@ MaskForge is a browser-first image annotation studio for semantic and instance s
 MaskForge is designed as a precision-focused digital atelier rather than a generic SaaS dashboard.
 
 - **Foundry visual identity:** obsidian and graphite surfaces, warm bone typography, signal-orange actions, and cobalt model cues.
-- **Canvas-first workflow:** original image pixels remain untouched; masks and annotations are independent data layers.
+- **Vector-first workflow:** annotations are editable vector objects in source-image coordinates; raster masks are generated only for explicit export.
 - **Human-in-the-loop:** generated suggestions will remain candidates until a person reviews and accepts or edits them.
 - **Browser-first:** local project persistence and browser-side annotation are the initial architectural direction.
 
 ## Current implementation
+
+> **Vector-first editor:** the active annotation canvas now creates, renders, selects, moves, edits, deletes, saves, and histories vector objects. Raster masks are generated only when the user explicitly exports semantic/instance PNGs. Existing raster-only records are converted to vector rectangles during load; their pixel coverage is retained, but original hand-drawn boundaries that were never stored as geometry cannot be reconstructed.
 
 The development branch currently includes:
 
@@ -25,22 +27,21 @@ The development branch currently includes:
 - Separate IndexedDB stores for lightweight image previews and original image blobs; gallery views load thumbnails, while the annotation workspace fetches the active original on demand.
 - Annotation viewport with fit-to-view, zoom, pan, and source-pixel coordinate mapping.
 - Canvas-first editing layout with a vertically centered, icon-only 50px tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar.
-- Geometric annotation tools: polyline, polygon, rectangle, circle, ellipse, and point, with a shared active-class color, compact vertex handles, and 10-vertex circle/ellipse geometry. Point marks are compact circular raster dots without control nodes. The object-instance list scrolls independently to keep the editor layout stable.
-- Integer semantic label raster: `Uint8` values, where `0` is background and `1–255` identify classes.
-- Selection and editing: connected-region and marquee selection, polygon body movement, polygon vertex editing, deletion, and keyboard nudging.
-- Undo/redo for supported mask and polygon operations.
-- Persisted polygon geometry and a separate `Uint32` instance-ID raster, with stable instance records for polygon-created objects.
-- Instance identity carried through polygon selection, movement, deletion, vertex edits, save/reopen, and supported undo/redo operations.
+- Vector annotation editor with native SVG rendering for point, polyline, polygon, rectangle, circle, and ellipse geometries in source-image coordinates.
+- Object-level hit testing, topmost selection, object movement, polygon/polyline vertex editing, marquee selection, deletion, clear-all, and snapshot-based undo/redo.
+- Vector-only persistence in IndexedDB: class metadata, instance metadata, and vector geometry. No semantic or instance pixel arrays are stored for newly saved annotations.
+- Explicit semantic/instance PNG export rasterizes vectors on demand at original image dimensions and writes a JSON class/instance mapping sidecar; export is not part of the editable state.
+- Legacy migration converts pixel-only label regions into vertically merged vector rectangles, while previously saved polygon vertices are retained where available.
 - GitHub Actions workflows for TypeScript validation, production builds, and development preview deployment.
 
-### Current instance-segmentation scope
+### Vector and export model
 
-Semantic class identity and object identity are separate data concepts. The current increment assigns explicit instance identities to polygon-created objects, allowing separate polygons to share a semantic class. Brush-painted regions are currently semantic-only and do not yet receive per-object instance IDs. Existing annotations without instance data remain compatible and load with unassigned instance IDs.
+Semantic class identity and object identity remain separate metadata attached to each vector object. Vector annotations can be exported as portable JSON. Explicit mask export produces a grayscale semantic PNG, an RGB-encoded instance PNG, and a JSON sidecar mapping class values and encoded instance values back to stable IDs and names. No raster mask is stored during normal editing or saving.
 
 ### Known limitations
 
-- Mobile touch dragging for polygon nodes and selected masks still needs a dedicated interaction pass; desktop mouse and keyboard are the primary workflow for now.
-- Older raster-only polygon annotations cannot recover their original vector vertices automatically.
+- Touch pointer interaction and two-finger pinch zoom are implemented; manual QA on physical mobile devices is still required.
+- Older raster-only annotations are converted to exact-coverage vector rectangles. This preserves labelled pixels but cannot recover the original human-drawn boundary or primitive type when that geometry was never saved.
 - Dataset export, COCO-format export, model-assisted suggestions, and semi-supervised experiment workflows are not implemented yet.
 - Data is stored in the current browser profile. Export important work before clearing site data or browser storage.
 
@@ -49,7 +50,7 @@ Semantic class identity and object identity are separate data concepts. The curr
 - React + TypeScript
 - Vite
 - Native IndexedDB
-- Canvas rendering and image decoding
+- SVG vector rendering and Canvas image decoding/export
 - WebP thumbnails
 - Lucide icons
 - Planned: Web Workers, ONNX Runtime Web, model suggestion/review workflows
