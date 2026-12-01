@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Archive, ArrowRight, Database, FileImage, FolderKanban, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { CustomDropdown } from "../../components/CustomDropdown";
 import { deleteProjectData, saveProject } from "../../storage/database";
 import { ProjectActions } from "./ProjectActions";
 import type { DatasetRecord, ImportedImage, ProjectRecord, ProjectTaskType } from "../datasets/types";
@@ -151,7 +152,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
             <label className="field-label" htmlFor="pm-description">DESCRIPTION</label>
             <textarea id="pm-description" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What are you trying to annotate or detect?" />
             <label className="field-label" htmlFor="pm-task">COMPUTER VISION TASK</label>
-            <select id="pm-task" value={taskType} onChange={(event) => setTaskType(event.target.value as ProjectTaskType)}>{taskOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+            <CustomDropdown className="pm-task-dropdown" ariaLabel="Computer vision task" value={taskType} onChange={value => setTaskType(value as ProjectTaskType)} options={taskOptions}/>
             <div className="modal-actions"><button className="cancel-button" type="button" onClick={() => setModalOpen(false)}>Cancel</button><button className="create-button" type="submit" disabled={!name.trim() || saving}>{saving ? "Saving…" : editing ? "Save changes" : "Create project"} <ArrowRight size={14} /></button></div>
           </form>
         </div>
