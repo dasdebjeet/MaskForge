@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Added a compact annotation keyboard-shortcut guide modal, available from the bottom shortcut strip or with `?`; simplified the bottom strip to the primary drawing and selection tools.
+
 ### Fixed
 - Fixed Pan tool dragging by capturing pointer movement deltas before scheduling the offset state update, preventing the drag reference mutation from zeroing the delta.
 
