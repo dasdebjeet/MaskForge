@@ -33,16 +33,20 @@ export function ProjectActions({ project, datasets, images, onRefresh, onNotice 
       const byDataset = new Map<string, { total: number; annotated: number; objects: number }>();
       let totalObjects = 0;
       projectImages.forEach((image, index) => {
-        const stats = byDataset.get(image.datasetId) ?? { total: 0, annotated: 0, objects: 0 };
-        stats.total += 1;
         const annotation = annotations[index];
         const vectorCount = annotation?.vectorObjects?.length ?? 0;
         const polygonCount = annotation?.polygons?.length ?? 0;
         const objectCount = vectorCount || polygonCount;
-        if (objectCount || annotation?.mask || annotation?.instanceMask) stats.annotated += 1;
-        stats.objects += objectCount;
+        const isAnnotated = Boolean(objectCount || annotation?.mask || annotation?.instanceMask);
+        const memberships = (image.datasetIds ?? [image.datasetId]).filter(datasetId => projectDatasetIds.has(datasetId));
+        memberships.forEach(datasetId => {
+          const stats = byDataset.get(datasetId) ?? { total: 0, annotated: 0, objects: 0 };
+          stats.total += 1;
+          if (isAnnotated) stats.annotated += 1;
+          stats.objects += objectCount;
+          byDataset.set(datasetId, stats);
+        });
         totalObjects += objectCount;
-        byDataset.set(image.datasetId, stats);
         if (vectorCount) annotation?.vectorObjects?.forEach((object) => counts.set(object.classValue, (counts.get(object.classValue) ?? 0) + 1));
         else annotation?.polygons?.forEach((polygon) => counts.set(polygon.classValue, (counts.get(polygon.classValue) ?? 0) + 1));
       });
