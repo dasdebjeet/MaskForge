@@ -60,7 +60,9 @@ function normalizeBundle(input:unknown, current:AnnotationBundle):AnnotationBund
     const annotation:VectorAnnotation={id:String(item.id??maskforge?.id??crypto.randomUUID()),classId:String(item.classId??(item.maskforge as Record<string,unknown>|undefined)?.classId??cls.id),classValue:cls.value,instanceId:item.instanceId||item.instance_id||maskforge?.instanceId?String(item.instanceId??item.instance_id??maskforge?.instanceId):undefined,geometry,createdAt:Number(item.createdAt??Date.now()),updatedAt:Number(item.updatedAt??Date.now())};
     if(validateVectorAnnotation(annotation))output.push(annotation);
   });
-  const instanceIds=new Set(output.map(annotation=>annotation.instanceId).filter((id):id is string=>Boolean(id)));\n  const instances=instancesFromFile.length?instancesFromFile:[...instanceIds].map((id,index)=>({id,value:index+1,classValue:output.find(annotation=>annotation.instanceId===id)?.classValue??1,name:`Object ${index+1}`}));\n  return {annotations:output,classes,instances};
+  const instanceIds=new Set(output.map(annotation=>annotation.instanceId).filter((id):id is string=>Boolean(id)));
+  const instances=instancesFromFile.length?instancesFromFile:[...instanceIds].map((id,index)=>({id,value:index+1,classValue:output.find(annotation=>annotation.instanceId===id)?.classValue??1,name:`Object ${index+1}`}));
+  return {annotations:output,classes,instances};
 }
 export async function importAnnotationFile(file:File,current:AnnotationBundle):Promise<AnnotationBundle>{
   const text=await file.text();let parsed:unknown;
