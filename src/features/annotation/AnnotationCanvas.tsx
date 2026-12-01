@@ -1161,7 +1161,9 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       shapeDraftRef.current = null;
       const points = geometryPoints(shapeDraft.tool, shapeDraft.start, shapeDraft.current);
       setShapePreview(null);
-      if (points.length >= 3) finishPolygon(points, shapeDraft.tool.toUpperCase());
+      const dragWidth = Math.abs(shapeDraft.current.x - shapeDraft.start.x);
+      const dragHeight = Math.abs(shapeDraft.current.y - shapeDraft.start.y);
+      if (points.length >= 3 && dragWidth >= 1 && dragHeight >= 1) finishPolygon(points, shapeDraft.tool.toUpperCase());
     }
     const selectionDrag = selectionDragRef.current;
     if (selectionDrag?.pointerId === event.pointerId) {
@@ -1364,14 +1366,21 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       if (key === "enter" && tool === "polygon") { event.preventDefault(); finishPolygon(); return; }
       if (key === "enter" && tool === "polyline") { event.preventDefault(); finishPolygon(polylineOutline(polylinePoints), "POLYLINE"); return; }
       if (event.repeat) return;
-      if (key === "v") setTool("pan");
-      else if (key === "s") setTool("select");
-      else if (key === "l") { setTool("polyline"); setPolylinePoints([]); }
-      else if (key === "p") { setTool("polygon"); setPolygonPoints([]); }
-      else if (key === "r") setTool("rectangle");
-      else if (key === "c") setTool("circle");
-      else if (key === "o") setTool("ellipse");
-      else if (key === ".") setTool("point");
+      const nextTool: Tool | null = key === "v" ? "pan"
+        : key === "s" ? "select"
+          : key === "l" ? "polyline"
+            : key === "p" ? "polygon"
+              : key === "r" ? "rectangle"
+                : key === "c" ? "circle"
+                  : key === "o" ? "ellipse"
+                    : key === "." ? "point" : null;
+      if (nextTool) {
+        setTool(nextTool);
+        setPolygonPoints([]);
+        setPolylinePoints([]);
+        setShapePreview(null);
+        shapeDraftRef.current = null;
+      }
       else if (key === "m") setShowMask((value) => !value);
       else if (key === "+" || key === "=") zoomBy(1.2);
       else if (key === "-") zoomBy(1 / 1.2);
