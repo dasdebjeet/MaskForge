@@ -3,7 +3,6 @@
 ## Unreleased
 
 ### Fixed
-- Added a VGG Annotator native VIA JSON export keyed by VIA's filename-plus-file-size image ID, allowing annotations to merge into an image already opened in VIA without relying on the COCO importer's image-list reset.
 - Added confirmed duplicate-class merging; annotations, instances, and legacy mask labels are reassigned to the existing class across the project and persisted atomically.
 
 ### Fixed
