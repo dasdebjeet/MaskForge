@@ -17,7 +17,7 @@ MaskForge is designed as a precision-focused digital atelier rather than a gener
 
 ## Current implementation
 
-> **Architecture migration in progress:** the vector geometry contract is now defined and wired into the annotation record type. The existing canvas still contains legacy raster-backed editing paths; those are being replaced in follow-up migration steps. Until that work is complete, this branch should not be described as fully vector-only.
+> **Vector-first editor:** the active annotation canvas now creates, renders, selects, moves, edits, deletes, saves, and histories vector objects. Raster masks are generated only when the user explicitly exports semantic/instance PNGs. Existing raster-only records are converted to vector rectangles during load; their pixel coverage is retained, but original hand-drawn boundaries that were never stored as geometry cannot be reconstructed.
 
 The development branch currently includes:
 
@@ -27,12 +27,11 @@ The development branch currently includes:
 - Separate IndexedDB stores for lightweight image previews and original image blobs; gallery views load thumbnails, while the annotation workspace fetches the active original on demand.
 - Annotation viewport with fit-to-view, zoom, pan, and source-pixel coordinate mapping.
 - Canvas-first editing layout with a vertically centered, icon-only 50px tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar.
-- Legacy geometric tools currently remain raster-backed in the active canvas. The vector migration now includes source-coordinate geometry types, object hit-testing, topmost-object lookup, vertex updates, and an explicit on-demand rasterization utility for export; these utilities are not yet wired into the editor workflow.
-- Legacy compatibility: existing annotations still load through the current `Uint8` semantic and `Uint32` instance raster paths while the canvas migration is underway. These are not the intended editable representation.
-- Selection and editing: connected-region and marquee selection, polygon body movement, polygon vertex editing, deletion, and keyboard nudging.
-- Undo/redo for supported mask and polygon operations.
-- Persisted polygon geometry and a separate `Uint32` instance-ID raster, with stable instance records for polygon-created objects.
-- Instance identity carried through polygon selection, movement, deletion, vertex edits, save/reopen, and supported undo/redo operations.
+- Vector annotation editor with native SVG rendering for point, polyline, polygon, rectangle, circle, and ellipse geometries in source-image coordinates.
+- Object-level hit testing, topmost selection, object movement, polygon/polyline vertex editing, marquee selection, deletion, clear-all, and snapshot-based undo/redo.
+- Vector-only persistence in IndexedDB: class metadata, instance metadata, and vector geometry. No semantic or instance pixel arrays are stored for newly saved annotations.
+- Explicit semantic/instance PNG export rasterizes vectors on demand at original image dimensions; export is not part of the editable state.
+- Legacy migration converts pixel-only label regions into vertically merged vector rectangles, while previously saved polygon vertices are retained where available.
 - GitHub Actions workflows for TypeScript validation, production builds, and development preview deployment.
 
 ### Current instance-segmentation scope
@@ -42,7 +41,7 @@ Semantic class identity and object identity are separate data concepts. The curr
 ### Known limitations
 
 - Mobile touch dragging for polygon nodes and selected masks still needs a dedicated interaction pass; desktop mouse and keyboard are the primary workflow for now.
-- Older raster-only polygon annotations cannot recover their original vector vertices automatically.
+- Older raster-only annotations are converted to exact-coverage vector rectangles. This preserves labelled pixels but cannot recover the original human-drawn boundary or primitive type when that geometry was never saved.
 - Dataset export, COCO-format export, model-assisted suggestions, and semi-supervised experiment workflows are not implemented yet.
 - Data is stored in the current browser profile. Export important work before clearing site data or browser storage.
 
@@ -51,7 +50,7 @@ Semantic class identity and object identity are separate data concepts. The curr
 - React + TypeScript
 - Vite
 - Native IndexedDB
-- Canvas rendering and image decoding
+- SVG vector rendering and Canvas image decoding/export
 - WebP thumbnails
 - Lucide icons
 - Planned: Web Workers, ONNX Runtime Web, model suggestion/review workflows
