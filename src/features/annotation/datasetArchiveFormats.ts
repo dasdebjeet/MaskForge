@@ -222,15 +222,15 @@ function parseCsvDataset(input:string):ImportedDatasetItem[] {
   }
   return [...grouped].map(([name,g])=>bundleFor(name,g.width,g.height,g.annotations,g.classes,g.instances));
 }
-function parseYolo(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
+async function parseYolo(files:Map<string,Uint8Array>):Promise<ImportedDatasetItem[]> {
   const yaml=fileBySuffix(files,"data.yaml")||fileBySuffix(files,"data.yml");if(!yaml)throw new Error("YOLO archive is missing data.yaml.");
   const y=decoder.decode(yaml[1]),names=new Map<number,string>();const namesBlock=y.match(/names:\s*([\s\S]*)/);
   if(namesBlock)for(const m of namesBlock[1].matchAll(/^\s*(\d+)\s*:\s*["']?([^"'\r\n]+)["']?\s*$/gm))names.set(Number(m[1]),m[2].trim());
   const labelFiles=[...files].filter(([name])=>name.toLowerCase().includes("/labels/")&&name.toLowerCase().endsWith(".txt"));
   const imageFiles=[...files].filter(([name])=>/\/images\//i.test(name)&&/\.(jpg|jpeg|png|webp|bmp|avif)$/i.test(name));
-  return imageFiles.map(([imagePath])=>{
+  return Promise.all(imageFiles.map(async ([imagePath,imageBytes])=>{
     const name=baseName(imagePath),label=labelFiles.find(([path])=>stem(baseName(path)).toLowerCase()===stem(name).toLowerCase());
-    const imageDims={width:0,height:0};const annotations:VectorAnnotation[]=[],classes:AnnotationClass[]=[];
+    let imageDims={width:0,height:0};try{const bitmap=await createImageBitmap(new Blob([imageBytes]));imageDims={width:bitmap.width,height:bitmap.height};bitmap.close();}catch{throw new Error("Could not read image dimensions for "+name+".");}const annotations:VectorAnnotation[]=[],classes:AnnotationClass[]=[];
     const getClass=(index:number)=>{let c=classes.find(v=>v.value===index+1);if(!c){c={id:"yolo-class-"+index,value:index+1,name:names.get(index)||("class"+index),color:"#ff7048"};classes.push(c);}return c;};
     if(label)for(const line of decoder.decode(label[1]).split(/\r?\n/)){const values=line.trim().split(/\s+/).map(Number);if(values.length<5||values.some(v=>!Number.isFinite(v)))continue;const c=getClass(values[0]);let geometry:VectorGeometry;
       if(values.length===5){const [_,cx,cy,w,h]=values;geometry={type:"rectangle",x:(cx-w/2)*imageDims.width,y:(cy-h/2)*imageDims.height,width:w*imageDims.width,height:h*imageDims.height};}
@@ -238,7 +238,7 @@ function parseYolo(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
       annotations.push({id:crypto.randomUUID(),classId:c.id,classValue:c.value,geometry,createdAt:Date.now(),updatedAt:Date.now()});
     }
     return bundleFor(name,imageDims.width,imageDims.height,annotations,classes);
-  });
+  }));
 }
 function parseXml(source:string):Document {const doc=new DOMParser().parseFromString(source,"application/xml");if(doc.querySelector("parsererror"))throw new Error("The XML annotation file is malformed.");return doc;}
 function parseVoc(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
@@ -267,8 +267,8 @@ function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
 }
 function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const item=fileBySuffix(files,".json");if(!item)throw new Error("COCO archive has no JSON annotation file.");
-  const raw=JSON.parse(decoder.decode(item[1])) as any,classes:AnnotationClass[]=(raw.categories||[]).map((c:any)=>({id:String(c.maskforge_id??"coco-"+c.id),value:Number(c.id)+1,name:String(c.name),color:"#ff7048"}));
-  return (raw.images||[]).map((image:any)=>{const annotations:VectorAnnotation[]=[];(raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{const mf=a.maskforge,cls=classes.find(c=>c.value===Number(a.category_id)+1)||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;
+  const raw=JSON.parse(decoder.decode(item[1])) as any,classes:AnnotationClass[]=(raw.categories||[]).map((c:any)=>({id:String(c.maskforge_id??"coco-"+c.id),value:Number(c.id),name:String(c.name),color:"#ff7048"}));
+  return (raw.images||[]).map((image:any)=>{const annotations:VectorAnnotation[]=[];(raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{const mf=a.maskforge,cls=classes.find(c=>c.value===Number(a.category_id))||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;
       const seg=Array.isArray(a.segmentation)?a.segmentation[0]:null;if(!geometry&&Array.isArray(seg)&&seg.length>=6){const pts:VectorPoint[]=[];for(let i=0;i<seg.length;i+=2)pts.push({x:Number(seg[i]),y:Number(seg[i+1])});geometry={type:"polygon",points:pts};}
       if(!geometry&&Array.isArray(a.bbox)&&a.bbox.length>=4){const [x,y,w,h]=a.bbox.map(Number);geometry={type:"rectangle",x,y,width:w,height:h};}
       if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:cls.value,instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
@@ -301,7 +301,7 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   const files=await unzip(file);let result:ImportedDatasetItem[]=[];
   if(format==="maskforge"){const f=fileBySuffix(files,"dataset.json");if(!f)throw new Error("MaskForge archive is missing dataset.json.");result=readMaskForgeBundle(JSON.parse(decoder.decode(f[1])) as Record<string,unknown>);}
   else if(format==="csv"){const f=fileBySuffix(files,"annotations.csv");if(!f)throw new Error("CSV dataset archive is missing annotations.csv.");result=parseCsvDataset(decoder.decode(f[1]));}
-  else if(format==="yolo-detection"||format==="yolo-segmentation")result=parseYolo(files);
+  else if(format==="yolo-detection"||format==="yolo-segmentation")result=await parseYolo(files);
   else if(format==="coco"){const f=[...files].find(([n])=>/\.json$/i.test(n)&&!n.endsWith("meta.json"));if(!f)throw new Error("COCO archive is missing its instances JSON.");const temp=new Map(files);temp.set("instances.json",f[1]);result=parseCoco(temp);}
   else if(format==="pascal-voc")result=parseVoc(files);
   else if(format==="labelme")result=parseLabelMe(files);
