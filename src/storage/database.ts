@@ -114,8 +114,15 @@ export async function getAnnotation(imageId: string): Promise<StoredAnnotationRe
 export async function saveAnnotation(annotation: AnnotationRecord): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("annotations", "readwrite");
+    const tx = db.transaction(["annotations", "images"], "readwrite");
     tx.objectStore("annotations").put(annotation);
+    const images = tx.objectStore("images");
+    const request = images.get(annotation.imageId);
+    request.onsuccess = () => {
+      const image = request.result as ImagePreviewRecord | undefined;
+      if (image) images.put({ ...image, workflowStatus: "in-progress", workflowUpdatedAt: Date.now() });
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not update image workflow metadata."));
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Could not save the annotation."));
     tx.onabort = () => reject(tx.error ?? new Error("Annotation save was aborted."));
@@ -321,5 +328,38 @@ export async function deleteImageData(imageIds: string[]): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Could not delete image data."));
     tx.onabort = () => reject(tx.error ?? new Error("Image deletion was aborted."));
+  });
+}
+
+
+/** Move images between datasets without changing image IDs or annotation references. */
+export async function moveImagesToDataset(imageIds: string[], targetDatasetId: string): Promise<void> {
+  if (!imageIds.length) return;
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["images", "datasets"], "readwrite");
+    const images = tx.objectStore("images"), datasets = tx.objectStore("datasets");
+    const targetRequest = datasets.get(targetDatasetId);
+    targetRequest.onsuccess = () => {
+      const target = targetRequest.result as DatasetRecord | undefined;
+      if (!target) { tx.abort(); reject(new Error("The destination dataset no longer exists.")); return; }
+      const allRequest = images.getAll();
+      allRequest.onsuccess = () => {
+        const selected = new Set(imageIds);
+        const moved = (allRequest.result as ImagePreviewRecord[]).filter(image => selected.has(image.id) && image.datasetId !== targetDatasetId);
+        const deltas = new Map<string, number>();
+        moved.forEach(image => { images.put({ ...image, datasetId: targetDatasetId }); deltas.set(image.datasetId, (deltas.get(image.datasetId) ?? 0) - 1); });
+        deltas.set(targetDatasetId, (deltas.get(targetDatasetId) ?? 0) + moved.length);
+        deltas.forEach((delta, datasetId) => {
+          const request = datasets.get(datasetId);
+          request.onsuccess = () => { const dataset = request.result as DatasetRecord | undefined; if (dataset) datasets.put({ ...dataset, imageCount: Math.max(0, dataset.imageCount + delta) }); };
+        });
+      };
+      allRequest.onerror = () => reject(allRequest.error ?? new Error("Could not load project images."));
+    };
+    targetRequest.onerror = () => reject(targetRequest.error ?? new Error("Could not load the destination dataset."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not move the selected images."));
+    tx.onabort = () => reject(tx.error ?? new Error("Image move was aborted."));
   });
 }
