@@ -9,6 +9,7 @@
 - Newly saved annotation records contain vector geometry and metadata only; the legacy raster fields are optional and omitted on save.
 - Added automatic legacy raster conversion to exact-coverage, vertically merged vector rectangles, preserving previously saved polygon geometry where available.
 - Added resize handles for rectangle, circle, and ellipse vector objects.
+- Preserved touch-pointer editing and two-finger pinch zoom in the vector viewport.
 - Added portable vector-annotation JSON export.
 - Added explicit semantic and instance PNG export by rasterizing vector objects on demand, plus a JSON sidecar mapping class and instance values to stable IDs and names. Export processing is bounded to each object's geometry bounds rather than reading the full image for every object.
 
