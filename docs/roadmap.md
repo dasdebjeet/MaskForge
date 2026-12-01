@@ -46,6 +46,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 - [x] Build a zoomable and pannable image viewport with source-pixel coordinate mapping.
 - [x] Add native vector polyline, polygon, rectangle, circle, ellipse, and point annotation tools.
+- [x] Keep point markers at a consistent 12px on-screen size across zoom levels, with a contrasting outline and selection ring; preserve a defined image-space radius for export.
 - [x] Add polygon drawing with persisted vector vertices and closed paths.
 - [x] Render vector objects directly over the read-only source image at every zoom level.
 - [x] Add vector visibility, hit-tested selection, movement, deletion, and polygon/polyline vertex editing.
