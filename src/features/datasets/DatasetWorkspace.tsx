@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, Check, Database, FolderPlus, ImagePlus, Link2, Plus, Search } from "lucide-react";
 import { addImagesToDataset, linkDatasetToProject, saveDataset, updateDatasetImageSplit } from "../../storage/database";
 import type { DatasetRecord, DatasetSplit, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
+import { DatasetHealthPanel } from "./DatasetHealthPanel";
 
 type Props = {
   datasets: DatasetRecord[];
@@ -161,6 +162,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             const scopedImage = linkedProjectId ? { ...image, projectId: linkedProjectId, datasetId: activeDataset.id } : image;
             return <div className="dataset-v2-image-row" key={image.id}><img src={image.thumbnailUrl} alt=""/><div className="dataset-v2-image-meta"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} · {(image.size / (1024 * 1024)).toFixed(1)} MB</small></div><select aria-label={"Split for " + image.name} value={split} onChange={event => void setSplit(image.id, event.target.value as DatasetSplit)}>{Object.entries(splitLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select>{linkedProjectId ? <button className="icon-button small" aria-label={"Annotate " + image.name} onClick={() => onOpenImage(scopedImage, linkedProjectId)}><ArrowUpRight size={15}/></button> : <span className="dataset-v2-link-required">Link a project to annotate</span>}</div>;
           })}</div> : <div className="dataset-empty"><ImagePlus size={24}/><h2>This dataset is empty.</h2><p>Add existing images from the Image Library to begin preparing the collection.</p><button className="secondary-button" onClick={() => setShowAddImages(true)}><FolderPlus size={14}/> Browse Image Library</button></div>}
+          <DatasetHealthPanel images={datasetImages} />
         </div>}
       </div>
     </>}
