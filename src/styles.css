@@ -586,3 +586,22 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
     flex-basis: 34px;
   }
 }
+
+/* Vector-first annotation layer: geometry remains SVG, never a raster overlay. */
+.studio-vector-layer {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  overflow: visible;
+  touch-action: none;
+  cursor: crosshair;
+}
+.studio-vector-layer:focus { outline: none; }
+.studio-vector-layer [data-vertex] { cursor: grab; }
+.studio-vector-layer path,
+.studio-vector-layer rect,
+.studio-vector-layer circle,
+.studio-vector-layer ellipse { vector-effect: non-scaling-stroke; }
+.studio-viewport > .studio-canvas { z-index: 0; }
+.studio-viewport > .studio-vector-layer { user-select: none; -webkit-user-select: none; }
+.studio-vector-layer:active { cursor: crosshair; }
