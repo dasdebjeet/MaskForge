@@ -345,7 +345,7 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   if(!result.length)throw new Error("No supported annotations were found in this dataset archive.");
   const sidecar=fileBySuffix(files,"maskforge-vector-metadata.json");
   if(sidecar){const exact=readMaskForgeBundle(JSON.parse(decoder.decode(sidecar[1])) as Record<string,unknown>);if(exact.length)result=exact;}
-  const archiveImages=[...files].filter(([name])=>/\\.(jpg|jpeg|png|webp|bmp|avif|tif|tiff)$/i.test(name));
+  const archiveImages=[...files].filter(([name])=>/\.(jpg|jpeg|png|webp|bmp|avif|tif|tiff)$/i.test(name));
   const verified:ImportedDatasetItem[]=[];
   for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The MaskForge metadata checksum does not match the archived image "+entry.imageName+".");verified.push({...entry,sourceHash:digest});}else verified.push(entry);}
   return verified;
