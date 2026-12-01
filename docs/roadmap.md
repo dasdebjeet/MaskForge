@@ -92,6 +92,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add matching format-specific dataset archive imports for maskforge JSON, CSV, YOLO detection/segmentation, COCO, Pascal VOC, LabelMe, CVAT, and Supervisely.
 - [x] Validate filename/dimension matching and confirm before replacing annotations; persist imported annotations as editable vectors.
 - [ ] Add automated external-tool round-trip tests and strict schema validation against current target application releases.
+- [x] Improve COCO interoperability with standard metadata, stable category references, and reconstructed object-instance records on import; manual VGG Annotator round-trip QA remains outstanding.
 - [ ] Add a reproducible demo dataset and guided walkthrough.
 - [ ] Add end-to-end tests and accessibility review.
 - [ ] Publish architecture notes and a technical case study.
