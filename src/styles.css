@@ -1408,3 +1408,56 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
     transition: none;
   }
 }
+
+
+/* Image library: visible-selection controls and image metadata details. */
+.pil-selection-row {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin: -2px 0 12px; color:#858e97; font-size:10px;
+}
+.pil-selection-row button {
+  border:1px solid #39434a; border-radius:4px; padding:6px 9px;
+  color:#b8c8be; background:#1b2221; font-size:10px;
+  transition:background 140ms ease,border-color 140ms ease;
+}
+.pil-selection-row button:hover { background:#222d28; border-color:#607467; }
+.pil-card-actions { gap:3px; }
+.pil-details-backdrop { z-index:120; }
+.pil-details-dialog {
+  width:min(520px,calc(100vw - 32px)); max-height:min(88vh,780px);
+  overflow:auto; padding:22px;
+}
+.pil-details-preview {
+  display:grid; place-items:center; height:150px; margin:4px 0 16px;
+  overflow:hidden; border:1px solid #303940; border-radius:5px; background:#12171b;
+}
+.pil-details-preview img { display:block; max-width:100%; max-height:100%; object-fit:contain; }
+.pil-details-dialog h2 {
+  overflow:hidden; margin:0; color:#e5e4df; font-size:17px; font-weight:550;
+  text-overflow:ellipsis; white-space:nowrap;
+}
+.pil-details-subtitle { margin:5px 0 17px; color:#89939a; font-size:10px; }
+.pil-details-grid {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px;
+  overflow:hidden; border:1px solid #30383e; border-radius:5px; background:#30383e;
+}
+.pil-details-grid > div {
+  display:grid; gap:6px; min-width:0; padding:11px 12px; background:#1a1f24;
+}
+.pil-details-grid span { color:#7f8a92; font-size:9px; }
+.pil-details-grid strong {
+  overflow-wrap:anywhere; color:#d3d8d5; font-size:10px; font-weight:500; line-height:1.45;
+}
+.pil-details-classes { margin-top:18px; }
+.pil-details-classes ul { display:grid; gap:0; margin:8px 0 0; padding:0; list-style:none; }
+.pil-details-classes li {
+  display:flex; justify-content:space-between; gap:12px; padding:8px 2px;
+  border-bottom:1px solid #2c3339; color:#c3cbc7; font-size:10px;
+}
+.pil-details-classes li strong { color:#a9c6b3; font:10px var(--mono); }
+.pil-details-classes p { margin:8px 0 0; color:#818b93; font-size:10px; }
+@media(max-width:520px) {
+  .pil-details-dialog { padding:16px; }
+  .pil-details-grid { grid-template-columns:1fr 1fr; }
+  .pil-selection-row { align-items:flex-start; flex-direction:column; }
+}
