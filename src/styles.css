@@ -1232,7 +1232,6 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .pil-dropdown-option svg { flex:0 0 auto; color:#d2a889; }
 .pil-filter-dropdown { width:190px; }
 .pil-sort-dropdown { width:178px; }
-.pil-move-dropdown { width:165px; }
 .pil-status-dropdown { width:145px; }
 .pil-status-dropdown .pil-dropdown-trigger { min-height:27px; padding:0 7px; font-size:9px; }
 .pil-move-dropdown .pil-dropdown-trigger { min-height:28px; padding:0 8px; background:#22282e; }
