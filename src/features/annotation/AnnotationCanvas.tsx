@@ -22,7 +22,7 @@ function hueToHex(hue: number) {
 function svgPath(points: VectorPoint[], close = false) {
   return points.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" ") + (close ? " Z" : "");
 }
-function geometryElement(annotation: VectorAnnotation, color: string, selected: boolean, onVertex?: (index: number) => void) {
+function geometryElement(annotation: VectorAnnotation, color: string, selected: boolean) {
   const g = annotation.geometry;
   const common = { stroke: selected ? "#fff0a8" : color, strokeWidth: selected ? 2.5 : 2, vectorEffect: "non-scaling-stroke" as const, fill: g.type === "line" ? "none" : color, fillOpacity: g.type === "line" ? 0 : selected ? 0.12 : 0.2 };
   let shape;
@@ -291,7 +291,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
 
   useEffect(()=>{function keydown(event:KeyboardEvent){const target=event.target;if(target instanceof HTMLElement&&(target.isContentEditable||target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement))return;const key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey;if(mod&&key==="z"){event.preventDefault();event.shiftKey?redo():undo();return;}if(mod&&key==="y"){event.preventDefault();redo();return;}if(mod&&key==="s"){event.preventDefault();void save();return;}if(mod||event.altKey)return;if((key==="delete"||key==="backspace")&&selectedId){event.preventDefault();deleteSelected();return;}if(key==="escape"){draftRef.current=null;setDraft(null);setMarquee(null);return;}if(key==="enter"&&(tool==="polygon"||tool==="polyline")){event.preventDefault();finishDraft();return;}const next:Tool|null=key==="s"?"select":key==="v"?"pan":key==="l"?"polyline":key==="p"?"polygon":key==="r"?"rectangle":key==="c"?"circle":key==="o"?"ellipse":key==="."?"point":null;if(next){setTool(next);draftRef.current=null;setDraft(null);}else if(key==="m")setShowAnnotations(v=>!v);else if(key==="+"||key==="=")setZoom(v=>Math.min(MAX_ZOOM,v*1.2));else if(key==="-")setZoom(v=>Math.max(MIN_ZOOM,v/1.2));else if(key==="0"){setZoom(1);setOffset({x:0,y:0});}}
     window.addEventListener("keydown",keydown);return()=>window.removeEventListener("keydown",keydown);
-  },[selectedId,tool,annotations,classes,instances,marquee,saving]);
+  },[selectedId,tool,annotations,classes,instances,marquee,saving,draft]);
 
   const draftGeometry = useMemo<VectorGeometry|null>(()=>{if(!draft)return null;if("points" in draft)return draft.tool==="polygon"?{type:"polygon",points:draft.points}:{type:"line",points:draft.points,strokeWidth:3};const x=Math.min(draft.start.x,draft.end.x),y=Math.min(draft.start.y,draft.end.y),w=Math.abs(draft.end.x-draft.start.x),h=Math.abs(draft.end.y-draft.start.y);return draft.tool==="rectangle"?{type:"rectangle",x,y,width:w,height:h}:draft.tool==="circle"?{type:"circle",center:{x:x+w/2,y:y+h/2},radius:Math.min(w,h)/2}:{type:"ellipse",center:{x:x+w/2,y:y+h/2},radiusX:w/2,radiusY:h/2};},[draft]);
   const rect=imageRect;
