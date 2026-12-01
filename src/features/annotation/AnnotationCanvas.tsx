@@ -3,7 +3,7 @@ import { ArrowLeft, Eye, EyeOff, Hand, Tag, Minus, Plus, Redo2, RotateCcw, Save,
 import { getAnnotation, getOriginalImage, saveAnnotation } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
-import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, PolygonAnnotation } from "../datasets/types";
+import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage } from "../datasets/types";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
 type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "marquee"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; original?: VectorAnnotation; moved?: boolean };
@@ -281,7 +281,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
   function deleteSelected(){if(!selectedId)return;updateAnnotations(annotationsRef.current.filter(a=>a.id!==selectedId));setSelectedId(null);}
   function clearAll(){if(!annotationsRef.current.length)return;updateAnnotations([]);setSelectedId(null);setInstances([]);}
   function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
-  async function save(){if(!bitmapRef.current||saving)return;setSaving(true);try{const record:AnnotationRecord={id:image.id,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances,vectorObjects:annotationsRef.current,mask:new ArrayBuffer(0),updatedAt:Date.now()};await saveAnnotation(record);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");}finally{setSaving(false);}}
+  async function save(){if(!bitmapRef.current||saving)return;setSaving(true);try{const record:AnnotationRecord={id:image.id,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances,vectorObjects:annotationsRef.current,updatedAt:Date.now()};await saveAnnotation(record);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");}finally{setSaving(false);}}
   function exportMasks(){
     const bitmap=bitmapRef.current;if(!bitmap)return;
     const {semanticMask,instanceMask}=rasterizeVectorAnnotations(annotationsRef.current,bitmap.width,bitmap.height);
@@ -295,7 +295,6 @@ export function AnnotationCanvas({ image, onClose }: Props) {
 
   const draftGeometry = useMemo<VectorGeometry|null>(()=>{if(!draft)return null;if("points" in draft)return draft.tool==="polygon"?{type:"polygon",points:draft.points}:{type:"line",points:draft.points,strokeWidth:3};const x=Math.min(draft.start.x,draft.end.x),y=Math.min(draft.start.y,draft.end.y),w=Math.abs(draft.end.x-draft.start.x),h=Math.abs(draft.end.y-draft.start.y);return draft.tool==="rectangle"?{type:"rectangle",x,y,width:w,height:h}:draft.tool==="circle"?{type:"circle",center:{x:x+w/2,y:y+h/2},radius:Math.min(w,h)/2}:{type:"ellipse",center:{x:x+w/2,y:y+h/2},radiusX:w/2,radiusY:h/2};},[draft]);
   const rect=imageRect;
-  const selectedClass=selected?classes.find(c=>c.id===selected.classId):null;
 
   return <section className="annotation-studio">
     <header className="studio-header"><button className="studio-back" onClick={onClose}><ArrowLeft size={16}/> Back to dataset</button><div className="studio-file"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} px</span></div><div className="studio-header-actions"><span className="studio-header-tag"><span/> ORIGINAL SOURCE</span><button className="studio-save" onClick={()=>void save()} disabled={!bitmapReady||saving}><Save size={14}/>{saving?"Saving…":"Save vectors"}</button></div></header>
