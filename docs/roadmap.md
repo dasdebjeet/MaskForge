@@ -135,5 +135,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add filename search, dataset/status filters, and sorting by date, name, file size, and annotation count.
 - [x] Show per-image dimensions, file size, annotation count, and thumbnail; open an image directly in Annotation Studio.
 - [x] Download original image files without modifying the source.
+- [x] Select or clear all images in the current filtered view without changing off-screen selections.
+- [x] Inspect image metadata, workflow status, annotation timestamps, and per-class object counts in an image-details panel.
 - [x] Add bulk status updates, cross-dataset moves that preserve image and annotation identities, and confirmed bulk deletion.
 - [x] Keep image deletion atomic across image metadata, original blobs, annotations, and dataset image counts.
