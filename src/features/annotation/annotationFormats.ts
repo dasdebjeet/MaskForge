@@ -131,7 +131,7 @@ export function exportAnnotationsLabelMe(bundle: AnnotationBundle, image: { name
     const instanceNumber = bundle.instances.find(item => item.id === annotation.instanceId)?.value ?? null;
     return {
       label: cls?.name ?? annotation.classId, points: points.map(point => [point.x,point.y]),
-      group_id: instanceNumber, description: "", shape_type: shapeType, flags: {},
+      group_id: instanceNumber, description: "", shape_type: shapeType, flags: {}, mask: null,
       maskforge: { id: annotation.id, classId: annotation.classId, classValue: annotation.classValue, instanceId: annotation.instanceId ?? null, geometry: annotation.geometry }
     };
   });
@@ -154,7 +154,8 @@ export function exportAnnotationsCvat(bundle: AnnotationBundle, image: { name: s
     const points = polygonForExport(g,image.width,image.height);
     return `    <polygon ${common} points="${points.map(p=>p.x+","+p.y).join(";")}"/>`;
   });
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<annotations>\n  <version>1.1</version>\n  <meta><task><name>${xmlEscape(image.name)}</name><size>1</size><mode>annotation</mode><overlap>1</overlap><bugtracker/><created>2026-01-01 00:00:00+00:00</created><updated>2026-01-01 00:00:00+00:00</updated><labels>\n${labels}\n    </labels></task><dumped>2026-01-01 00:00:00+00:00</dumped></meta>\n  <image id="0" name="${xmlEscape(image.name)}" width="${image.width}" height="${image.height}">\n${shapes.join("\n")}\n  </image>\n</annotations>\n`;
+  const timestamp = new Date().toISOString().replace("T"," ").replace(/\.\d{3}Z$/,"+00:00");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<annotations>\n  <version>1.1</version>\n  <meta><task><name>${xmlEscape(image.name)}</name><size>1</size><mode>annotation</mode><overlap>1</overlap><bugtracker/><created>${timestamp}</created><updated>${timestamp}</updated><labels>\n${labels}\n    </labels></task><dumped>${timestamp}</dumped></meta>\n  <image id="0" name="${xmlEscape(image.name)}" width="${image.width}" height="${image.height}">\n${shapes.join("\n")}\n  </image>\n</annotations>\n`;
   downloadText(xml,cleanName(image.name)+"-cvat.xml","application/xml");
 }
 
