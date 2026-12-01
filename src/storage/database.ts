@@ -364,7 +364,7 @@ export async function mergeProjectClassData(projectId: string, classes: Annotati
 export async function deleteProjectData(projectId: string): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["projects", "projectDatasetLinks", "projectAnnotations", "datasets"], "readwrite");
+    const tx = db.transaction(["projects", "projectDatasetLinks", "projectAnnotations", "projectImageWorkflow", "datasets"], "readwrite");
     tx.objectStore("projects").delete(projectId);
     const links = tx.objectStore("projectDatasetLinks");
     const linkCursor = links.openCursor();
@@ -391,6 +391,13 @@ export async function deleteProjectData(projectId: string): Promise<void> {
       const cursor = annotationCursor.result;
       if (!cursor) return;
       if ((cursor.value as AnnotationRecord).projectId === projectId) cursor.delete();
+      cursor.continue();
+    };
+    const workflowCursor = tx.objectStore("projectImageWorkflow").openCursor();
+    workflowCursor.onsuccess = () => {
+      const cursor = workflowCursor.result;
+      if (!cursor) return;
+      if ((cursor.value as { projectId: string }).projectId === projectId) cursor.delete();
       cursor.continue();
     };
     tx.oncomplete = () => resolve();
@@ -438,7 +445,7 @@ export async function deleteImageData(imageIds: string[]): Promise<void> {
   if (!imageIds.length) return;
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["images", "imageOriginals", "projectAnnotations", "annotations", "datasets"], "readwrite");
+    const tx = db.transaction(["images", "imageOriginals", "projectAnnotations", "projectImageWorkflow", "annotations", "datasets"], "readwrite");
     const images = tx.objectStore("images"), originals = tx.objectStore("imageOriginals");
     const selected = new Set(imageIds);
     const imageRequest = images.getAll();
@@ -466,6 +473,13 @@ export async function deleteImageData(imageIds: string[]): Promise<void> {
       const cursor = annotationCursor.result;
       if (!cursor) return;
       if (selected.has((cursor.value as AnnotationRecord).imageId)) cursor.delete();
+      cursor.continue();
+    };
+    const workflowCursor = tx.objectStore("projectImageWorkflow").openCursor();
+    workflowCursor.onsuccess = () => {
+      const cursor = workflowCursor.result;
+      if (!cursor) return;
+      if (selected.has((cursor.value as { imageId: string }).imageId)) cursor.delete();
       cursor.continue();
     };
     tx.oncomplete = () => resolve();
