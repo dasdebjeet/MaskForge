@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Search, Trash2, X } from "lucide-react";
 import { deleteImageData, getAnnotation, getOriginalImage, moveImagesToDataset, updateImageWorkflow } from "../../storage/database";
 import type { DatasetRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
@@ -14,10 +14,10 @@ function hasAnnotation(annotation?: StoredAnnotationRecord) {
 type DropdownOption = { value: string; label: string; };
 function LibraryDropdown({ value, options, onChange, ariaLabel, icon, className = "" }: {
   value: string; options: DropdownOption[]; onChange: (value: string) => void;
-  ariaLabel: string; icon?: React.ReactNode; className?: string;
+  ariaLabel: string; icon?: ReactNode; className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);\n  const triggerRef = useRef<HTMLButtonElement>(null);
   const selectedIndex = Math.max(0, options.findIndex(option => option.value === value));
   const selected = options[selectedIndex];
   useEffect(() => {
@@ -25,7 +25,7 @@ function LibraryDropdown({ value, options, onChange, ariaLabel, icon, className 
     const onPointerDown = (event: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); } };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -37,7 +37,7 @@ function LibraryDropdown({ value, options, onChange, ariaLabel, icon, className 
     <button type="button" className="pil-dropdown-trigger" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(current => !current)}>
       {icon}<span>{selected?.label ?? "Choose…"}</span><ChevronDown size={13} className={open ? "is-open" : ""}/>
     </button>
-    {open && <div className="pil-dropdown-menu" role="listbox" aria-label={ariaLabel}>
+    {open && <div className="pil-dropdown-menu" role="listbox" aria-label={ariaLabel} onKeyDown={handleMenuKeyDown}>
       {options.map(option => <button type="button" role="option" aria-selected={option.value === value} className={`pil-dropdown-option${option.value === value ? " active" : ""}`} key={option.value} onClick={() => { onChange(option.value); setOpen(false); }}>
         <span>{option.label}</span>{option.value === value && <Check size={13}/>}
       </button>)}
