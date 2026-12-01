@@ -11,6 +11,19 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add GitHub Actions for TypeScript validation, production build, and isolated GitHub Pages deployments: production at `/maskforge/` and development/feature preview at `/maskforge/dev/`, each with a direct `/annotate` entry point.
 - [ ] Add linting, formatting, and a contribution guide.
 
+## Project management v1
+
+- [x] Add a dedicated Projects workspace with search and active/archived views.
+- [x] Create and edit project names, descriptions, and computer-vision task types.
+- [x] Show per-project dataset and image counts with a direct dataset-manager entry.
+- [x] Archive and restore projects without deleting their data.
+- [x] Permanently delete a project and its datasets, image previews, original blobs, and image-keyed annotations in one IndexedDB transaction after an in-app confirmation dialog.
+- [x] Duplicate projects with independent project, dataset, image, original-blob, and annotation identities.
+- [x] Export and import complete portable project JSON backups, including original images, thumbnails, classes, and editable annotation records.
+- [x] Show project annotation coverage and per-class annotation counts in a dedicated project-insights dialog.
+- [x] Show per-dataset image totals, annotated-image counts, annotation-object counts, and coverage percentages in project insights.
+- [x] Keep all project action icons inside one secondary-actions group with colour-only hover/focus feedback and no layout movement.
+
 ## Milestone 1 — Dataset foundation
 
 - [x] Create and persist projects and datasets in IndexedDB.
@@ -113,3 +126,17 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 
 - [x] Bound annotation-studio top-bar groups and class/instance lists so content volume and responsive widths cannot unexpectedly expand the editor or sidebar; keep the object-instance heading in its own container above the independently scrolling instance buttons.
+
+
+## Project management v1.1 — Image library
+
+- [x] Add a project-wide image library spanning every dataset in a project.
+- [x] Persist image workflow status independently of annotation geometry: unannotated, in progress, annotated, and needs review.
+- [x] Derive a safe initial status for legacy images without marking existing geometry as complete.
+- [x] Add filename search, dataset/status filters, and sorting by date, name, file size, and annotation count.
+- [x] Show per-image dimensions, file size, annotation count, and thumbnail; open an image directly in Annotation Studio.
+- [x] Download original image files without modifying the source.
+- [x] Select or clear all images in the current filtered view without changing off-screen selections.
+- [x] Inspect image metadata, workflow status, annotation timestamps, and per-class object counts in an image-details panel.
+- [x] Add bulk status updates, cross-dataset moves that preserve image and annotation identities, and confirmed bulk deletion.
+- [x] Keep image deletion atomic across image metadata, original blobs, annotations, and dataset image counts.
