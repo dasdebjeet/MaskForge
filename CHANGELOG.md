@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Add responsive layouts for project management, image library, dialogs, and phone navigation across desktop, tablet, mobile, and narrow-mobile breakpoints; prevent long project and image metadata from causing horizontal overflow.
+
 ### Added
 - Expand project insights with a per-dataset breakdown of image count, annotated-image count, annotation object count, and coverage percentage, alongside project-wide totals and class distribution.
 
