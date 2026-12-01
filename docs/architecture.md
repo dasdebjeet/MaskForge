@@ -24,7 +24,7 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 | Instance annotations | Stable object identity distinct from semantic classes | Polygon instance foundation implemented |
 | Suggestion queue | Candidate masks, confidence, acceptance, and correction | Planned |
 | Experiments | Compare manual labels and model suggestions | Planned |
-| Export | Per-image interchange formats and image-mask output | Implemented; dataset bundles planned |
+| Export | Per-image interchange formats, dataset ZIP bundles, and image-mask output | Implemented; external round-trip QA ongoing |
 
 ## Storage architecture
 
@@ -65,7 +65,7 @@ Older IndexedDB records may still contain these legacy fields. They are read onl
 
 ## Export and future learning workflow
 
-Vector JSON and CSV exports are implemented alongside COCO instance JSON, YOLO detection labels, YOLO segmentation polygons, Pascal VOC XML, LabelMe JSON, CVAT for images 1.1 XML, and Supervisely image annotation JSON. Semantic and instance PNG exports rasterize vector objects at source-image resolution and include a JSON sidecar mapping class and instance values to stable metadata. Export conversion is explicit and does not alter vector persistence. Dataset-wide ZIP bundles, split manifests, and automated external-tool round-trip validation remain planned.
+Vector JSON and CSV exports are implemented alongside COCO instance JSON, YOLO detection labels, YOLO segmentation polygons, Pascal VOC XML, LabelMe JSON, CVAT for images 1.1 XML, and Supervisely image annotation JSON. Semantic and instance PNG exports rasterize vector objects at source-image resolution and include a JSON sidecar mapping class and instance values to stable metadata. Export conversion is explicit and does not alter vector persistence. Format-specific dataset ZIP bundles and imports are implemented. Automated external-tool round-trip validation remains planned.
 
 ### Interoperability notes
 
@@ -84,3 +84,18 @@ Vector JSON and CSV exports are implemented alongside COCO instance JSON, YOLO d
 - A hosted training platform.
 - Automatic acceptance of model predictions.
 - Server-side image processing as a requirement.
+
+
+## Dataset archive interchange
+
+Dataset ZIP export/import is available for MaskForge native JSON, CSV, YOLO detection, YOLO segmentation, COCO instances, Pascal VOC, LabelMe, CVAT for images 1.1, and Supervisely projects. Each exporter writes its format's expected directory structure, source images, annotation files, metadata and configuration. Each importer is selected explicitly by format and parses that format's schema.
+
+- YOLO archives contain `images/{train,val}`, `labels/{train,val}`, and `data.yaml`, with zero-based class indices and normalized coordinates. A deterministic split is generated for datasets with at least two images; a single-image archive has no independent validation holdout.
+- COCO archives contain `images/` and `annotations/instances_default.json` with `images`, `annotations`, and `categories` arrays.
+- Pascal VOC archives contain `JPEGImages/`, `Annotations/`, `ImageSets/Main/train.txt`, and `classes.txt`; the format remains bounding-box-only.
+- LabelMe archives contain paired `images/` and `annotations/` directories with one LabelMe JSON per image.
+- CVAT for images archives contain `images/` and one `annotations.xml` file with image entries ordered by filename.
+- Supervisely archives use `meta.json`, `dataset-1/img/`, and `dataset-1/ann/`; class metadata uses a consistent polygon shape while a MaskForge extension retains exact native geometry.
+- MaskForge and CSV archives contain source images and dataset-level annotation files.
+
+Imports match archive image filenames and dimensions against images already present in the currently selected dataset. They ask before replacing matching annotations and save imported geometry as editable vectors. They do not add new image records; images must already exist in the selected dataset. Raster semantic/instance PNG exports remain separate explicit derivatives and are never stored as the editor's source of truth.
