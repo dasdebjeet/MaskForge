@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { ArrowLeft, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Dot } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Hand, Tag, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Dot } from "lucide-react";
 import { getAnnotation, getOriginalImage, saveAnnotation } from "../../storage/database";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, PolygonAnnotation } from "../datasets/types";
 
@@ -1446,7 +1446,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
         </div>
         <aside className="class-panel">
           <div className="class-panel-heading"><div><span className="section-kicker">SEMANTIC LABELS</span><h3><Tag size={15} /> Classes</h3></div><span>{classes.length.toString().padStart(2, "0")}/255</span></div>
-          <div className="class-list">{classes.map((item) => <button key={item.id} className={activeClassId === item.id ? "class-item active" : "class-item"} onClick={() => { setActiveClassId(item.id); if (tool === "pan") setTool("brush"); }}><span className="class-swatch" style={{ backgroundColor: item.color }} /><span>{item.name}</span><span className="class-selected">{activeClassId === item.id ? "ACTIVE" : ""}</span></button>)}</div>
+          <div className="class-list">{classes.map((item) => <button key={item.id} className={activeClassId === item.id ? "class-item active" : "class-item"} onClick={() => { setActiveClassId(item.id); if (tool === "pan") setTool("select"); }}><span className="class-swatch" style={{ backgroundColor: item.color }} /><span>{item.name}</span><span className="class-selected">{activeClassId === item.id ? "ACTIVE" : ""}</span></button>)}</div>
           {instances.length > 0 && <div className="instance-list"><span className="section-kicker">OBJECT INSTANCES</span>{instances.map((instance) => { const instanceClass = classes.find((item) => item.value === instance.classValue); return <button key={instance.id} className={selectedPolygonId === polygonAnnotations.find((polygon) => polygon.instanceId === instance.id)?.id ? "class-item active" : "class-item"} onClick={() => { const polygon = polygonAnnotations.find((item) => item.instanceId === instance.id); if (!polygon) return; const snapshot = createPolygonSelection(polygon); setTool("select"); setSelectedPolygonId(polygon.id); selectedMaskRef.current = snapshot; setSelectionRect(snapshot?.bounds ?? null); setSelectionCount(snapshot?.indices.length ?? 0); }}><span className="class-swatch" style={{ backgroundColor: instanceClass?.color ?? "#ff7048" }} /><span>{instance.name}</span><span className="class-selected">{instanceClass?.name ?? "Object"}</span></button>; })}</div>}
           <form className="class-add-form" onSubmit={(event) => { event.preventDefault(); addClass(); }}><input value={className} onChange={(event) => setClassName(event.target.value)} placeholder="New class name" aria-label="New class name" maxLength={32} /><button type="submit" disabled={!className.trim() || classes.length >= 255 || classes.some((item) => item.name.toLowerCase() === className.trim().toLowerCase())}>Add</button></form>
           <p className="class-panel-hint">Choose a class and paint. In Select mode, click a painted region to select it; drag the selected mask to move it, use arrow keys to nudge (Shift + arrow for 10 px), or press Delete to remove it. Click a polygon to reveal its nodes, then drag any node to reshape it. Drag on empty canvas to select a marquee. Each pixel stores one integer label; polygon geometry is saved separately and the original image remains read-only.</p>
@@ -1456,7 +1456,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       <footer className="studio-statusbar">
         <span>{bitmap ? "SOURCE IMAGE · READ ONLY" : "SOURCE IMAGE"}</span>
         <span>{sourcePoint ? `X ${Math.floor(sourcePoint.x)} · Y ${Math.floor(sourcePoint.y)}` : "X — · Y —"}</span>
-        <span title="Shortcuts: V pan · S select · B brush · E eraser · P polygon · M mask · Ctrl/⌘+Z undo · Ctrl/⌘+S save">{saveMessage}</span>
+        <span title="Shortcuts: V pan · S select · L polyline · P polygon · R rectangle · C circle · O ellipse · . point · M mask · Ctrl/⌘+Z undo · Ctrl/⌘+S save">{saveMessage}</span>
       </footer>
       <div className="studio-next-step">CANVAS SHORTCUTS <span>—</span> V PAN · S SELECT/MOVE · DELETE SELECTED · ARROWS NUDGE · B BRUSH · E ERASER · P POLYGON · M MASK · +/− ZOOM · 0 RESET · CTRL/⌘+Z UNDO · CTRL/⌘+S SAVE</div>
     </section>
