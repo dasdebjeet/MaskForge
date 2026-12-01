@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Changed
+- Redesign the Dataset workspace as a polished dark/emerald Dataset Studio with a clearer collection sidebar, compact workspace summary, split allocation visualisation, project access controls, refined image rows, and responsive layouts.
+
+### Changed
 - Separate the global Image Library from Dataset Preparation: the library is the single asset repository, while datasets are reusable collections with independent train/validation/test split membership and project links.
 - Allow a dataset to be linked to multiple projects without copying its image blobs; deleting a project now removes its project link and annotation namespace without deleting shared datasets or source images.
 
