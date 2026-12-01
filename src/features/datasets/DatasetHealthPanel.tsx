@@ -63,7 +63,7 @@ export function DatasetHealthPanel({ images }: Props) {
 
       {running && (
         <div className="dataset-health-progress" role="status" aria-live="polite">
-          <div className="dataset-health-progress-copy"><LoaderCircle size={14} /> Checking image {progress + 1} of {images.length}…</div>
+          <div className="dataset-health-progress-copy"><LoaderCircle size={14} /> Checked {progress} of {images.length} images…</div>
           <div className="dataset-health-progress-track"><span style={{ width: `${images.length ? (progress / images.length) * 100 : 0}%` }} /></div>
         </div>
       )}
