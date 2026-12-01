@@ -6,6 +6,9 @@
 - Added a direct `/annotate` entry point that opens the shared vector annotation studio without project setup. Quick annotations use a separate local workspace with direct image upload, browser persistence, and the existing export tools.
 
 ### Fixed
+- Close every open annotation-format dropdown before opening the Preview Annotations dialog, preventing export/import menus from remaining expanded behind the modal.
+
+### Fixed
 - Connected duplicate-name class renaming to an explicit Yes/No merge confirmation. Confirming reassigns vector annotations, object instances, polygon records, and supported legacy mask labels to the existing class across every image in the project, then atomically persists the merged class palette and annotation records; cancelling leaves the original class unchanged.
 
 ### Fixed
