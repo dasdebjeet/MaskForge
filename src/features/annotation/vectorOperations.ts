@@ -111,7 +111,15 @@ export function rasterizeVectorAnnotations(
 
   for (const annotation of annotations) {
     const geometry = annotation.geometry;
-    context.clearRect(0, 0, width, height);
+    const bounds = getVectorBounds(geometry);
+    const x0 = Math.max(0, Math.floor(bounds.x - 1));
+    const y0 = Math.max(0, Math.floor(bounds.y - 1));
+    const x1 = Math.min(width, Math.ceil(bounds.x + bounds.width + 1));
+    const y1 = Math.min(height, Math.ceil(bounds.y + bounds.height + 1));
+    const regionWidth = x1 - x0;
+    const regionHeight = y1 - y0;
+    if (regionWidth <= 0 || regionHeight <= 0) continue;
+    context.clearRect(x0, y0, regionWidth, regionHeight);
     context.beginPath();
     switch (geometry.type) {
       case "point":
@@ -140,15 +148,20 @@ export function rasterizeVectorAnnotations(
         context.stroke();
         break;
     }
-    const pixels = context.getImageData(0, 0, width, height).data;
-    for (let pixel = 0; pixel < semanticMask.length; pixel += 1) {
-      if (pixels[pixel * 4 + 3] === 0) continue;
-      semanticMask[pixel] = annotation.classValue;
-      if (annotation.instanceId) {
-        if (!instanceValues.has(annotation.instanceId)) instanceValues.set(annotation.instanceId, instanceValues.size + 1);
-        instanceMask[pixel] = instanceValues.get(annotation.instanceId)!;
-      } else {
-        instanceMask[pixel] = 0;
+    const pixels = context.getImageData(x0, y0, regionWidth, regionHeight).data;
+    const instanceValue = annotation.instanceId
+      ? (instanceValues.get(annotation.instanceId) ?? instanceValues.size + 1)
+      : 0;
+    if (annotation.instanceId && !instanceValues.has(annotation.instanceId)) {
+      instanceValues.set(annotation.instanceId, instanceValue);
+    }
+    for (let localY = 0; localY < regionHeight; localY += 1) {
+      for (let localX = 0; localX < regionWidth; localX += 1) {
+        const localPixel = localY * regionWidth + localX;
+        if (pixels[localPixel * 4 + 3] === 0) continue;
+        const pixel = (y0 + localY) * width + x0 + localX;
+        semanticMask[pixel] = annotation.classValue;
+        instanceMask[pixel] = instanceValue;
       }
     }
   }
