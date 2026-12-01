@@ -107,8 +107,9 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
       </div>
       <div className="pm-grid">
         {visibleProjects.map((project, index) => {
-          const projectDatasets = datasets.filter((dataset) => dataset.projectId === project.id);
-          const projectImages = images.filter((image) => image.projectId === project.id);
+          const projectDatasets = datasets.filter((dataset) => (dataset.projectIds ?? (dataset.projectId ? [dataset.projectId] : [])).includes(project.id));
+          const projectDatasetIds = new Set(projectDatasets.map(dataset => dataset.id));
+          const projectImages = images.filter(image => (image.datasetIds ?? [image.datasetId]).some(datasetId => projectDatasetIds.has(datasetId)));
           const bytes = projectImages.reduce((sum, image) => sum + image.size, 0);
           return (
             <article className="pm-card" key={project.id}>
