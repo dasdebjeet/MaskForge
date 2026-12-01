@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+- Group every project action icon, including edit, overview, duplicate, import/export, archive/restore, and delete, inside the secondary-actions area.
+- Make project action hover/focus states colour-only, without background, border, movement, or layout changes.
+
+### Fixed
+- Replace the native project-deletion confirmation and project-overview popover with branded, accessible in-app modal dialogs.
+
 ### Added
 - Add project duplication, complete portable project backup/restore, and project overview statistics for annotation coverage and class distribution.
 - Add a dedicated local-first Projects workspace with project search, active/archived views, create/edit flows, task-type configuration, dataset/image summaries, archive/restore, and confirmed cascading deletion of project-owned local data.

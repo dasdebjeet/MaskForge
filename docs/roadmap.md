@@ -17,10 +17,11 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Create and edit project names, descriptions, and computer-vision task types.
 - [x] Show per-project dataset and image counts with a direct dataset-manager entry.
 - [x] Archive and restore projects without deleting their data.
-- [x] Permanently delete a project and its datasets, image previews, original blobs, and image-keyed annotations in one IndexedDB transaction after explicit confirmation.
+- [x] Permanently delete a project and its datasets, image previews, original blobs, and image-keyed annotations in one IndexedDB transaction after an in-app confirmation dialog.
 - [x] Duplicate projects with independent project, dataset, image, original-blob, and annotation identities.
 - [x] Export and import complete portable project JSON backups, including original images, thumbnails, classes, and editable annotation records.
-- [x] Show project annotation coverage and per-class annotation counts in a dedicated project overview.
+- [x] Show project annotation coverage and per-class annotation counts in a dedicated project-insights dialog.
+- [x] Keep all project action icons inside one secondary-actions group with colour-only hover/focus feedback and no layout movement.
 
 ## Milestone 1 — Dataset foundation
 

@@ -29,6 +29,8 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
   const [showArchived, setShowArchived] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ProjectRecord | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<ProjectRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [taskType, setTaskType] = useState<ProjectTaskType>("instance-segmentation");
@@ -74,14 +76,18 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
       onNotice(archived ? "Project “" + project.name + "” restored." : "Project “" + project.name + "” archived. Its data remains stored locally.");
     } catch (error) { onNotice(error instanceof Error ? error.message : "Could not update the project."); }
   }
-  async function removeProject(project: ProjectRecord) {
-    const confirmed = window.confirm("Permanently delete “" + project.name + "” and all of its datasets, images, original files, and annotations from this browser? This cannot be undone. Export a backup first if you may need this data.");
-    if (!confirmed) return;
+  async function removeProject() {
+    if (!projectToDelete || deleting) return;
+    setDeleting(true);
     try {
-      await deleteProjectData(project.id);
+      await deleteProjectData(projectToDelete.id);
+      const deletedName = projectToDelete.name;
+      setProjectToDelete(null);
       await onRefresh();
-      onNotice("Project “" + project.name + "” and its local data were deleted.");
-    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not delete this project."); }
+      onNotice("Project “" + deletedName + "” and its local data were deleted.");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not delete this project.");
+    } finally { setDeleting(false); }
   }
 
   return (
@@ -111,7 +117,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
                 <span className="pm-task-pill">{taskLabel(project.taskType)}</span>
               </div>
               <div className="pm-card-body">
-                <div className="pm-card-title"><h2>{project.name}</h2><button className="icon-button small" aria-label={"Edit " + project.name} onClick={() => openEdit(project)}><Pencil size={14} /></button></div>
+                <div className="pm-card-title"><h2>{project.name}</h2></div>
                 <p className="pm-description">{project.description || "No project description yet."}</p>
                 <div className="pm-stats">
                   <span><Database size={13} /> {projectDatasets.length} datasets</span>
@@ -120,9 +126,11 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
                 <div className="pm-card-foot">{bytes ? (bytes / (1024 * 1024)).toFixed(1) + " MB" : "No image data"} · Updated {new Date(project.updatedAt).toLocaleDateString()}</div>
                 <div className="pm-actions">
                   <button className="text-button" onClick={() => onOpenDatasets(project.id)}>Open datasets <ArrowRight size={14} /></button>
-                  <div className="pm-secondary-actions"><ProjectActions project={project} datasets={datasets} images={images} onRefresh={onRefresh} onNotice={onNotice} />
+                  <div className="pm-secondary-actions" aria-label={"Actions for " + project.name}>
+                    <button className="icon-button small" title="Edit project" aria-label={"Edit " + project.name} onClick={() => openEdit(project)}><Pencil size={14} /></button>
+                    <ProjectActions project={project} datasets={datasets} images={images} onRefresh={onRefresh} onNotice={onNotice} />
                     <button className="icon-button small" title={showArchived ? "Restore project" : "Archive project"} aria-label={(showArchived ? "Restore " : "Archive ") + project.name} onClick={() => void toggleArchive(project)}>{showArchived ? <RotateCcw size={14} /> : <Archive size={14} />}</button>
-                    <button className="icon-button small danger" title="Delete project" aria-label={"Delete " + project.name} onClick={() => void removeProject(project)}><Trash2 size={14} /></button>
+                    <button className="icon-button small danger" title="Delete project" aria-label={"Delete " + project.name} onClick={() => setProjectToDelete(project)}><Trash2 size={14} /></button>
                   </div>
                 </div>
               </div>
@@ -144,6 +152,21 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
             <select id="pm-task" value={taskType} onChange={(event) => setTaskType(event.target.value as ProjectTaskType)}>{taskOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
             <div className="modal-actions"><button className="cancel-button" type="button" onClick={() => setModalOpen(false)}>Cancel</button><button className="create-button" type="submit" disabled={!name.trim() || saving}>{saving ? "Saving…" : editing ? "Save changes" : "Create project"} <ArrowRight size={14} /></button></div>
           </form>
+        </div>
+      )}
+      {projectToDelete && (
+        <div className="pm-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleting) setProjectToDelete(null); }}>
+          <section className="pm-dialog pm-danger-dialog" role="alertdialog" aria-modal="true" aria-labelledby="pm-delete-title" aria-describedby="pm-delete-description">
+            <div className="pm-dialog-icon"><Trash2 size={17} /></div>
+            <span className="section-kicker">PERMANENT DELETION</span>
+            <h2 id="pm-delete-title">Delete this project?</h2>
+            <p id="pm-delete-description">“{projectToDelete.name}” and all of its datasets, images, original files, and annotations will be permanently removed from this browser. This cannot be undone.</p>
+            <p className="pm-dialog-note">If you may need this work later, cancel and export a project backup first.</p>
+            <div className="pm-dialog-actions">
+              <button className="cancel-button" type="button" onClick={() => setProjectToDelete(null)} disabled={deleting}>Keep project</button>
+              <button className="pm-dialog-danger-button" type="button" onClick={() => void removeProject()} disabled={deleting}>{deleting ? "Deleting…" : "Delete project"}</button>
+            </div>
+          </section>
         </div>
       )}
     </section>

@@ -111,3 +111,8 @@ The Projects workspace is local-first and backed by the existing IndexedDB `proj
 Project records are stored in the existing IndexedDB `projects` store. Optional task-type and archive timestamp fields preserve compatibility with earlier local records. The Projects workspace supports create/edit, search, archive/restore, and confirmed cascading deletion. Project duplication and portable backup/restore operate on complete project-owned data: project metadata and classes, datasets, image metadata and thumbnails, original image blobs, and image-keyed annotation records. Imported or duplicated records receive new project, dataset, and image identities; annotation image references are remapped so the copy remains independent of its source. Project overview statistics are derived from the stored annotation records and do not mutate them.
 
 Portable backups use the versioned `.maskforge-project.json` format. They are local user-controlled files, not cloud backups. Large image collections can produce large JSON files because binary image and mask data are encoded for portability. The importer validates the archive format/version and image-to-dataset and annotation-to-image relationships before writing all records in one IndexedDB transaction.
+
+
+## Project action UI
+
+Every project action icon is grouped inside the card's `pm-secondary-actions` container. Hover and keyboard-focus feedback changes icon colour only; it does not change background, border, transform, or element geometry. Project deletion uses an accessible, branded in-app confirmation dialog rather than a native browser confirm box. Project overview opens a dedicated modal dialog with annotation coverage and class statistics.
