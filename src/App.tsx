@@ -279,7 +279,7 @@ function StandaloneAnnotate() {
 
   if (activeImage) {
     return <main className="standalone-annotate-editor">
-      <AnnotationCanvas image={activeImage} images={images} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} />
+      <AnnotationCanvas image={activeImage} images={images} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} backLabel="Back to images" />
     </main>;
   }
 
