@@ -72,16 +72,20 @@ function geometryElement(annotation: VectorAnnotation, color: string, selected: 
       <circle cx={g.center.x} cy={g.center.y} r={radius} fill={color} stroke={shadeColor(color)} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
     </g>;
   }
-  const common = { stroke: selected ? "#fff0a8" : color, strokeWidth: selected ? 2.5 : 2, vectorEffect: "non-scaling-stroke" as const, fill: g.type === "line" ? "none" : color, fillOpacity: g.type === "line" ? 0 : selected ? 0.12 : 0.2 };
+  const meshId = `maskforge-selection-mesh-${annotation.id}`;
+  const common = { stroke: color, strokeWidth: selected ? 2.5 : 2, vectorEffect: "non-scaling-stroke" as const, fill: g.type === "line" ? "none" : selected ? `url(#${meshId})` : color, fillOpacity: g.type === "line" || selected ? 1 : 0.2 };
   let shape;
   switch (g.type) {
     case "circle": shape = <circle cx={g.center.x} cy={g.center.y} r={g.radius} {...common} />; break;
     case "ellipse": shape = <ellipse cx={g.center.x} cy={g.center.y} rx={g.radiusX} ry={g.radiusY} transform={`rotate(${(g.rotation ?? 0) * 180 / Math.PI} ${g.center.x} ${g.center.y})`} {...common} />; break;
     case "rectangle": shape = <rect x={g.x} y={g.y} width={g.width} height={g.height} {...common} />; break;
     case "polygon": shape = <path d={svgPath(g.points, true)} {...common} />; break;
-    case "line": shape = <path d={svgPath(g.points)} stroke={selected ? "#fff0a8" : color} strokeWidth={g.strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" />; break;
+    case "line": shape = <path d={svgPath(g.points)} stroke={color} strokeWidth={g.strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" />; break;
   }
-  return <g key={annotation.id}>{shape}</g>;
+  return <g key={annotation.id}>
+    {selected && g.type !== "line" && <defs><pattern id={meshId} width="8" height="8" patternUnits="userSpaceOnUse"><path d="M 8 0 L 0 0 0 8" fill="none" stroke={shadeColor(color, 0.72)} strokeWidth="0.7" opacity="0.72" vectorEffect="non-scaling-stroke" /></pattern></defs>}
+    {shape}
+  </g>;
 }
 
 /** Converts old pixel labels to exact, non-overlapping vector rectangles. Adjacent
