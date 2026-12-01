@@ -2,9 +2,20 @@
 
 ## Unreleased
 
-- Added browser-local project, dataset, and image persistence with IndexedDB.
+### Added
+- Added browser-local project, dataset, image, and annotation persistence using IndexedDB.
 - Added multi-image import, MIME/size validation, image dimension extraction, and WebP thumbnail generation.
-- Added a persistent dataset manager with imported image previews and rejected-file feedback.
-- Replaced sample workspace metrics and project cards with records from the local database.
-- Added a read-only annotation viewport with on-demand original-image decoding, fit-to-view rendering, zoom, pan, and source-pixel coordinate readout.
-- Split IndexedDB image previews and original blobs into separate stores, including a versioned migration from the previous schema.
+- Added separate storage for image previews and original blobs so gallery reads do not load full-resolution originals.
+- Added an annotation viewport with on-demand original-image decoding, fit-to-view rendering, zoom, pan, and source-pixel coordinate mapping.
+- Added semantic brush and eraser tools, class management, mask visibility, and an integer label raster.
+- Added polygon annotation geometry, closed polygon previews, vertex editing, mask selection, movement, deletion, and keyboard nudging.
+- Added undo/redo coverage for supported mask and polygon edits.
+- Added a separate `Uint32` instance-ID raster and stable instance metadata for polygon-created objects.
+- Added persistence and editing support for polygon instance identity across selection, movement, deletion, vertex edits, save/reopen, and supported undo/redo flows.
+- Added descriptive GitHub Actions workflow and job names for code validation and development preview deployment.
+
+### Compatibility and limitations
+- Existing annotations without an instance raster load with unassigned instance IDs; legacy polygon geometry without vector points cannot regain editable vertices automatically.
+- Brush-painted regions remain semantic-only for now; per-stroke brush instance assignment is a follow-up.
+- Mobile touch dragging for polygon nodes and selected masks remains a known limitation.
+- COCO-style export, model-assisted suggestions, and semi-supervised experiments are planned, not yet implemented.
