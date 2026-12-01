@@ -1200,3 +1200,68 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .pil-empty p { max-width:400px; margin:0; font-size:10px; line-height:1.6; }
 .pm-primary-actions { display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
 @media(max-width:700px) { .pil-toolbar { align-items:stretch; flex-direction:column; } .pil-toolbar .search-field { max-width:none; } .pil-select { justify-content:space-between; } .pil-select select { max-width:none; flex:1; } .pil-heading { align-items:flex-start; flex-direction:column; } }
+
+/* Consistent custom menus and selection controls for the image library. */
+.pil-dropdown { position:relative; min-width:0; }
+.pil-dropdown-trigger {
+  display:flex; align-items:center; justify-content:space-between; gap:9px; width:100%;
+  min-height:34px; padding:0 10px; border:1px solid #39414a; border-radius:4px;
+  color:#c6cbd1; background:#191d22; font:inherit; font-size:10px; text-align:left;
+  cursor:pointer; transition:border-color 140ms ease, background 140ms ease;
+}
+.pil-dropdown-trigger:hover,.pil-dropdown-trigger[aria-expanded="true"] { border-color:#746050; background:#20252b; }
+.pil-dropdown-trigger:focus-visible { outline:2px solid #b88c70; outline-offset:2px; }
+.pil-dropdown-trigger>span { min-width:0; overflow:hidden; flex:1; text-overflow:ellipsis; white-space:nowrap; }
+.pil-dropdown-trigger>svg:first-child { flex:0 0 auto; color:#9299a2; }
+.pil-dropdown-trigger>svg:last-child { flex:0 0 auto; color:#9299a2; transition:transform 140ms ease; }
+.pil-dropdown-trigger>svg.is-open { transform:rotate(180deg); }
+.pil-dropdown-menu {
+  position:absolute; z-index:80; top:calc(100% + 6px); right:0; min-width:100%;
+  max-height: min(300px, 45vh); overflow-y:auto; padding:5px;
+  border:1px solid #414953; border-radius:5px; background:#20252b;
+  box-shadow:0 14px 34px #0009; overscroll-behavior:contain;
+}
+.pil-dropdown-option {
+  display:flex; align-items:center; justify-content:space-between; gap:18px;
+  width:100%; min-height:32px; padding:7px 9px; border:0; border-radius:3px;
+  color:#b9c0c7; background:transparent; font:inherit; font-size:10px;
+  text-align:left; white-space:nowrap; cursor:pointer;
+}
+.pil-dropdown-option:hover,.pil-dropdown-option:focus-visible { outline:0; color:#f0e5db; background:#30363e; }
+.pil-dropdown-option.active { color:#e4c3a9; background:#302a26; }
+.pil-dropdown-option svg { flex:0 0 auto; color:#d2a889; }
+.pil-filter-dropdown { width:190px; }
+.pil-sort-dropdown { width:178px; }
+.pil-move-dropdown { width:165px; }
+.pil-status-dropdown { width:145px; }
+.pil-status-dropdown .pil-dropdown-trigger { min-height:27px; padding:0 7px; font-size:9px; }
+.pil-move-dropdown .pil-dropdown-trigger { min-height:28px; padding:0 8px; background:#22282e; }
+.pil-move-dropdown .pil-dropdown-menu { left:auto; right:0; }
+.pil-check {
+  position:absolute; top:9px; left:9px; display:grid; place-items:center;
+  width:29px; height:29px; border:1px solid #ffffff38; border-radius:5px;
+  background:#101419d9; cursor:pointer; transition:border-color 130ms ease, background 130ms ease;
+}
+.pil-check input {
+  position:absolute; width:1px; height:1px; margin:0; opacity:0; pointer-events:none;
+}
+.pil-checkbox-visual {
+  display:grid; place-items:center; width:17px; height:17px; border:1.5px solid #aab1b8;
+  border-radius:4px; color:transparent; background:#171c21; transition:all 130ms ease;
+}
+.pil-checkbox-visual svg { opacity:0; transform:scale(.65); transition:all 130ms ease; }
+.pil-check:hover { border-color:#d3b197; background:#171c21ed; }
+.pil-check input:checked + .pil-checkbox-visual {
+  border-color:#c69b7d; color:#17191c; background:#c69b7d;
+}
+.pil-check input:checked + .pil-checkbox-visual svg { opacity:1; transform:scale(1); }
+.pil-check input:focus-visible + .pil-checkbox-visual { outline:2px solid #e1b999; outline-offset:3px; }
+.pil-card.selected .pil-check { border-color:#c69b7d; }
+.pil-card.selected .pil-thumb::after {
+  position:absolute; inset:0; border:2px solid #b88c70; content:""; pointer-events:none;
+}
+@media(max-width:700px) {
+  .pil-filter-dropdown,.pil-sort-dropdown { width:100%; }
+  .pil-status-dropdown { width:145px; }
+  .pil-dropdown-menu { max-width:min(280px, calc(100vw - 42px)); }
+}
