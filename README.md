@@ -36,13 +36,13 @@ The development branch currently includes:
 
 ### Vector and export model
 
-Semantic class identity and object identity remain separate metadata attached to each vector object. Vector annotations can be exported as portable JSON. Explicit mask export produces a grayscale semantic PNG, an RGB-encoded instance PNG, and a JSON sidecar mapping class values and encoded instance values back to stable IDs and names. No raster mask is stored during normal editing or saving.
+Semantic class identity and object identity remain separate metadata attached to each vector object. MaskForge JSON is the lossless native interchange format. Per-image exports also include CSV, COCO, YOLO detection and segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON. Explicit mask export produces a grayscale semantic PNG, an RGB-encoded instance PNG, and a JSON sidecar mapping class values and encoded instance values back to stable IDs and names. Formats with limited geometry support use documented conversions; no raster mask is stored during normal editing or saving.
 
 ### Known limitations
 
 - Touch pointer interaction and two-finger pinch zoom are implemented; manual QA on physical mobile devices is still required.
 - Older raster-only annotations are converted to exact-coverage vector rectangles. This preserves labelled pixels but cannot recover the original human-drawn boundary or primitive type when that geometry was never saved.
-- Dataset export, COCO-format export, model-assisted suggestions, and semi-supervised experiment workflows are not implemented yet.
+- Per-image annotation export is available in CSV, MaskForge JSON, COCO, YOLO detection, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON, plus semantic/instance PNG masks. Dataset-wide ZIP bundles and split manifests are not implemented yet.
 - Data is stored in the current browser profile. Export important work before clearing site data or browser storage.
 
 ## Tech stack
