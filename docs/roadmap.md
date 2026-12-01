@@ -8,7 +8,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Create the repository and development-branch workflow.
 - [x] Bootstrap React, TypeScript, and Vite.
 - [x] Build the responsive full-width workspace dashboard that adapts to the available screen width.
-- [x] Add GitHub Actions for TypeScript validation, production build, and development preview deployment.
+- [x] Add GitHub Actions for TypeScript validation, production build, and isolated GitHub Pages deployments: production at `/maskforge/` and development/feature preview at `/maskforge/dev/`, each with a direct `/annotate` entry point.
 - [ ] Add linting, formatting, and a contribution guide.
 
 ## Milestone 1 — Dataset foundation
