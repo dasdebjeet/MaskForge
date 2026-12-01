@@ -393,7 +393,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   min-width: 0;
   padding: 7px 6px;
 }
-.instance-list .class-item.active { border-color: #80513e; color: #f2e8dd; background: linear-gradient(110deg, #3a2b25, #292522); box-shadow: inset 2px 0 0 #d88968; }
+.instance-list .class-item.active { border-color: #80513e; color: #f2e8dd; background: linear-gradient(110deg, #3a2b25, #292522); }
 .instance-list .class-item.active .class-selected { color: #f0a080; }
 .instance-list .class-item:focus-visible { outline: 1px solid #d88968; outline-offset: 1px; }
 .instance-list .class-item > span:nth-child(2) {
