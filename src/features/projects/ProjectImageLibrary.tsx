@@ -5,7 +5,7 @@ import type { DatasetRecord, ImportedImage, ProjectDatasetLink, StoredAnnotation
 
 type Status = "unannotated" | "in-progress" | "annotated" | "needs-review";
 type SortKey = "recent" | "oldest" | "name-asc" | "name-desc" | "largest" | "smallest" | "most-annotations";
-type Props = { projectId: string; images: ImportedImage[]; datasets: DatasetRecord[]; links: ProjectDatasetLink[]; onImportImages: () => void; onOpenImage: (image: ImportedImage) => void; onRefresh: () => Promise<void>; onNotice: (message: string) => void; };
+type Props = { projectId: string; images: ImportedImage[]; datasets: DatasetRecord[]; links: ProjectDatasetLink[]; isImporting: boolean; onImportImages: () => void; onOpenImage: (image: ImportedImage) => void; onRefresh: () => Promise<void>; onNotice: (message: string) => void; };
 const statusLabels: Record<Status, string> = { unannotated: "Unannotated", "in-progress": "In progress", annotated: "Annotated", "needs-review": "Needs review" };
 function hasAnnotation(annotation?: StoredAnnotationRecord) {
   return Boolean(annotation && ((annotation.vectorObjects?.length ?? 0) > 0 || (annotation.polygons?.length ?? 0) > 0 || annotation.mask || annotation.instanceMask));
@@ -64,7 +64,7 @@ function LibraryDropdown({ value, options, onChange, ariaLabel, icon, className 
 }
 function bytes(value: number) { return value < 1024 * 1024 ? Math.round(value / 1024) + " KB" : (value / (1024 * 1024)).toFixed(1) + " MB"; }
 
-export function ProjectImageLibrary({ projectId, images, datasets, links, onImportImages, onOpenImage, onRefresh, onNotice }: Props) {
+export function ProjectImageLibrary({ projectId, images, datasets, links, isImporting, onImportImages, onOpenImage, onRefresh, onNotice }: Props) {
   const [annotations, setAnnotations] = useState<Record<string, StoredAnnotationRecord | undefined>>({});
   const [workflowStatuses, setWorkflowStatuses] = useState<Record<string, Status | undefined>>({});
   const [query, setQuery] = useState("");
@@ -166,7 +166,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onImpo
 
   return <section className="project-image-library">
     <div className="date-line"><span className="date-rule" /> GLOBAL ASSET REPOSITORY <span className="date-dot">•</span> IMAGE LIBRARY</div>
-    <div className="pil-heading"><div><h1>Image <em>library.</em></h1><p className="welcome-copy">Review, organise and track original image assets across the workspace.</p></div><div className="pil-heading-actions"><span className="pil-total">{projectImages.length} IMAGES</span><button className="create-button" onClick={onImportImages}><Upload size={14}/> Import images</button></div></div>
+    <div className="pil-heading"><div><h1>Image <em>library.</em></h1><p className="welcome-copy">Review, organise and track original image assets across the workspace.</p></div><div className="pil-heading-actions"><span className="pil-total">{projectImages.length} IMAGES</span><button className="create-button" onClick={onImportImages} disabled={isImporting}><Upload size={14}/> {isImporting ? "Importing…" : "Import images"}</button></div></div>
     <div className="pil-status-tabs" role="group" aria-label="Filter images by annotation status">
       {(["all","unannotated","in-progress","annotated","needs-review"] as const).map(key => <button key={key} className={status===key?"active":""} onClick={()=>setStatus(key)}>{key==="all"?"All":statusLabels[key]} <span>{counts[key]}</span></button>)}
     </div>
