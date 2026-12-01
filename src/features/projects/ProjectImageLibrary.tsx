@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Search, Trash2, X } from "lucide-react";
+import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Info, Search, Trash2, X } from "lucide-react";
 import { deleteImageData, getAnnotation, getOriginalImage, updateImageWorkflow } from "../../storage/database";
 import type { DatasetRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
 
@@ -73,6 +73,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [detailsImageId, setDetailsImageId] = useState<string | null>(null);
   const projectImages = useMemo(() => images.filter(image => image.projectId === projectId), [images, projectId]);
 
   useEffect(() => {
@@ -115,7 +116,13 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
     return rows;
   }, [projectImages, query, status, datasetId, sort, annotations]);
 
+  const visibleIds = visible.map(image => image.id);
+  const visibleSelectedCount = visibleIds.filter(id => selected.includes(id)).length;
+  const allVisibleSelected = visibleIds.length > 0 && visibleSelectedCount === visibleIds.length;
   function toggleSelected(id: string) { setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]); }
+  function toggleVisibleSelection() {
+    setSelected(current => allVisibleSelected ? current.filter(id => !visibleIds.includes(id)) : [...new Set([...current, ...visibleIds])]);
+  }
   function setSelectionStatus(next: Status) {
     if (!selected.length || busy) return;
     setBusy(true);
@@ -157,16 +164,50 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
       <LibraryDropdown className="pil-sort-dropdown" value={sort} onChange={value=>setSort(value as SortKey)} ariaLabel="Sort images" options={[{value:"recent",label:"Recently added"},{value:"oldest",label:"Oldest first"},{value:"name-asc",label:"Filename A–Z"},{value:"name-desc",label:"Filename Z–A"},{value:"largest",label:"Largest files"},{value:"smallest",label:"Smallest files"},{value:"most-annotations",label:"Most annotations"}]}/>
     </div>
     <div className={`pil-bulk-reveal${selected.length ? " is-visible" : ""}`} aria-hidden={selected.length === 0} inert={selected.length === 0}><div className="pil-bulk" role="region" aria-label="Bulk image actions" aria-live="polite"><span>{selected.length} selected</span><button onClick={()=>setSelectionStatus("annotated")} disabled={busy}><Check size={13}/> Mark complete</button><button onClick={()=>setSelectionStatus("needs-review")} disabled={busy}><Flag size={13}/> Needs review</button><button onClick={()=>setSelectionStatus("in-progress")} disabled={busy}><Clock3 size={13}/> In progress</button><button className="danger" onClick={()=>setConfirmDelete(true)} disabled={busy}><Trash2 size={13}/> Delete</button><button className="pil-clear" onClick={()=>setSelected([])}>Clear</button></div></div>
+    {visible.length > 0 && <div className="pil-selection-row"><span>{visibleSelectedCount} of {visible.length} visible selected</span><button type="button" onClick={toggleVisibleSelection}>{allVisibleSelected ? "Clear visible selection" : "Select all visible"}</button></div>}
     {visible.length ? <div className="pil-grid">{visible.map(image => {
       const imageStatus = getStatus(image), annotationCount = annotations[image.id]?.vectorObjects?.length ?? annotations[image.id]?.polygons?.length ?? 0;
       return <article className={"pil-card"+(selected.includes(image.id)?" selected":"")} key={image.id}>
         <div className="pil-thumb"><img src={image.thumbnailUrl} alt=""/><label className="pil-check" title={"Select "+image.name}><input type="checkbox" checked={selected.includes(image.id)} onChange={()=>toggleSelected(image.id)} aria-label={"Select "+image.name}/><span className="pil-checkbox-visual" aria-hidden="true"><Check size={13}/></span></label><button className="pil-open" onClick={()=>onOpenImage(image)} aria-label={"Open "+image.name+" in annotation studio"}><Eye size={15}/></button></div>
         <div className="pil-card-body"><div className="pil-file-name" title={image.name}>{image.name}</div><div className="pil-meta">{image.width} × {image.height} · {bytes(image.size)} · {annotationCount} objects</div>
           <div className={"pil-status "+imageStatus.replace("-","-")}>{statusLabels[imageStatus]}</div>
-          <div className="pil-card-actions"><button onClick={()=>void downloadOriginal(image)} title="Download original"><ArrowDownToLine size={13}/></button><LibraryDropdown className="pil-status-dropdown" value={imageStatus} onChange={value=>void changeStatus(image,value as Status)} ariaLabel={"Set annotation status for "+image.name} options={[{value:"unannotated",label:"Unannotated"},{value:"in-progress",label:"In progress"},{value:"annotated",label:"Annotated"},{value:"needs-review",label:"Needs review"}]}/></div>
+          <div className="pil-card-actions"><button onClick={()=>setDetailsImageId(image.id)} title="Image details" aria-label={"Details for "+image.name}><Info size={13}/></button><button onClick={()=>void downloadOriginal(image)} title="Download original" aria-label={"Download "+image.name}><ArrowDownToLine size={13}/></button><LibraryDropdown className="pil-status-dropdown" value={imageStatus} onChange={value=>void changeStatus(image,value as Status)} ariaLabel={"Set annotation status for "+image.name} options={[{value:"unannotated",label:"Unannotated"},{value:"in-progress",label:"In progress"},{value:"annotated",label:"Annotated"},{value:"needs-review",label:"Needs review"}]}/></div>
         </div>
       </article>;
     })}</div> : <div className="pil-empty"><FileImage size={28}/><h2>{projectImages.length?"No images match these filters.":"No images in this project yet."}</h2><p>{projectImages.length?"Try changing the search or status filters.":"Import images from the Datasets workspace to see them here."}</p></div>}
+    {detailsImageId && (() => {
+      const image = projectImages.find(item => item.id === detailsImageId);
+      if (!image) return null;
+      const annotation = annotations[image.id];
+      const objects = annotation?.vectorObjects ?? annotation?.polygons ?? [];
+      const classCounts = new Map<number, number>();
+      objects.forEach(object => classCounts.set(object.classValue, (classCounts.get(object.classValue) ?? 0) + 1));
+      const datasetName = datasets.find(item => item.id === image.datasetId)?.name ?? "Unknown dataset";
+      const format = image.mimeType.split("/").pop()?.toUpperCase() ?? "Unknown";
+      return <div className="pm-dialog-backdrop pil-details-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setDetailsImageId(null);}}>
+        <section className="pm-dialog pil-details-dialog" role="dialog" aria-modal="true" aria-labelledby="pil-details-title">
+          <div className="pm-dialog-top"><span className="section-kicker">IMAGE DETAILS</span><button className="icon-button small" onClick={()=>setDetailsImageId(null)} aria-label="Close image details"><X size={15}/></button></div>
+          <div className="pil-details-preview"><img src={image.thumbnailUrl} alt=""/></div>
+          <h2 id="pil-details-title" title={image.name}>{image.name}</h2>
+          <p className="pil-details-subtitle">{datasetName} · {statusLabels[getStatus(image)]}</p>
+          <div className="pil-details-grid">
+            <div><span>Dimensions</span><strong>{image.width} × {image.height}px</strong></div>
+            <div><span>File size</span><strong>{bytes(image.size)}</strong></div>
+            <div><span>Format</span><strong>{format}</strong></div>
+            <div><span>Annotations</span><strong>{objects.length} objects</strong></div>
+            <div><span>Imported</span><strong>{new Date(image.createdAt).toLocaleString()}</strong></div>
+            <div><span>Last annotated</span><strong>{annotation?.updatedAt ? new Date(annotation.updatedAt).toLocaleString() : "Not annotated yet"}</strong></div>
+          </div>
+          <div className="pil-details-classes"><span className="section-kicker">ANNOTATION CLASSES</span>
+            {classCounts.size ? <ul>{Array.from(classCounts.entries()).map(([classValue,count]) => {
+              const className = annotation?.classes.find(item=>item.value===classValue)?.name ?? `Class ${classValue}`;
+              return <li key={classValue}><span>{className}</span><strong>{count}</strong></li>;
+            })}</ul> : <p>No annotation objects have been saved for this image.</p>}
+          </div>
+          <div className="pm-dialog-actions"><button className="cancel-button" onClick={()=>setDetailsImageId(null)}>Close</button><button className="pm-dialog-primary-button" onClick={()=>{setDetailsImageId(null);onOpenImage(image);}}>Open in Annotation Studio</button></div>
+        </section>
+      </div>;
+    })()}
     {confirmDelete && <div className="pm-dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)setConfirmDelete(false);}}><section className="pm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="pil-delete-title"><div className="pm-dialog-top"><span className="section-kicker">DELETE IMAGES</span><button className="icon-button small" onClick={()=>setConfirmDelete(false)} aria-label="Close delete confirmation"><X size={15}/></button></div><h2 id="pil-delete-title">Delete {selected.length} selected image{selected.length===1?"":"s"}?</h2><p>The original files, thumbnails and annotations for these images will be permanently deleted. This cannot be undone.</p><div className="pm-dialog-actions"><button className="cancel-button" onClick={()=>setConfirmDelete(false)} disabled={busy}>Cancel</button><button className="pm-dialog-danger-button" onClick={()=>void removeSelected()} disabled={busy}>{busy?"Deleting…":"Delete images"}</button></div></section></div>}
   </section>;
 }
