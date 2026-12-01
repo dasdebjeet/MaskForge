@@ -682,3 +682,10 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .class-name-edit button:hover, .class-action-button:hover { border-color: #424a54; color: var(--bone); background: #252a30; }
 .class-action-button.danger:hover { border-color: #70413c; color: #ff8b7d; background: #30201f; }
 .class-action-button:disabled { opacity: .3; cursor: not-allowed; }
+
+
+/* Class panel refinements: keep the active label beside its name and use a full-width add action. */
+.class-list .class-selected { margin-left: 0; }
+.class-add-form { flex-direction: column; gap: 6px; }
+.class-add-form input, .class-add-form button { box-sizing: border-box; width: 100%; min-height: 32px; }
+.class-add-form button { padding: 7px 10px; }
