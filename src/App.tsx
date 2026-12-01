@@ -13,10 +13,8 @@ const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
 
 function isStandaloneAnnotateRoute() {
-  const basePath = import.meta.env.BASE_URL;
-  const pathname = window.location.pathname;
-  const relativePath = pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname.replace(/^\/+/, "");
-  return relativePath.replace(/^\/+|\/+$/g, "") === "annotate";
+  const pathname = window.location.pathname.replace(/\/+$/, "");
+  return pathname.split("/").pop() === "annotate";
 }
 
 const navItems = [
@@ -288,7 +286,7 @@ function StandaloneAnnotate() {
   return <main className="standalone-annotate-page">
     <div className="standalone-annotate-shell">
       <header className="standalone-annotate-header">
-        <a className="standalone-brand-link" href={import.meta.env.BASE_URL} aria-label="maskforge home"><BrandMark /></a>
+        <a className="standalone-brand-link" href={window.location.pathname.replace(/annotate\/?$/, "") || "/"} aria-label="maskforge home"><BrandMark /></a>
         <span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span>
       </header>
       <section className="standalone-annotate-intro">
