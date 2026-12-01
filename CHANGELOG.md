@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+- Changed annotation studio fullscreen to an in-page fixed overlay so `Esc` remains available to cancel/release the active annotation draft; use the fullscreen button or `F` to exit fullscreen.
+- Renamed the dataset archive import menu to **Import dataset (.zip)** and made annotation-format dropdowns mutually exclusive.
+
 ### Added
 - Added a fullscreen control beside the annotation canvas zoom controls. The entire annotation studio enters browser fullscreen, with the `F` shortcut to toggle and `Esc` to exit.
 

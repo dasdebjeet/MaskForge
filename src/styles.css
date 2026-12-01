@@ -300,9 +300,9 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 
 /* Annotation studio */
 .annotation-studio { min-height: calc(100vh - 165px); display: flex; flex-direction: column; border: 1px solid #30343b; border-radius: 5px; overflow: hidden; background: #171a1f; }
-.annotation-studio:fullscreen { width: 100vw; height: 100vh; min-height: 100vh; max-height: 100vh; border: 0; border-radius: 0; background: #171a1f; }
-.annotation-studio:fullscreen .studio-editor-body { min-height: 0; }
-.annotation-studio:fullscreen .studio-editor-body .studio-viewport { min-height: 0; }
+.annotation-studio.is-fullscreen { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100vh; height: 100dvh; min-height: 0; max-height: none; border: 0; border-radius: 0; overflow: hidden; background: #171a1f; }
+.annotation-studio.is-fullscreen .studio-editor-body { flex: 1 1 auto; min-height: 0; }
+.annotation-studio.is-fullscreen .studio-viewport { min-height: 0; height: 100%; }
 .studio-header, .studio-toolbar, .studio-statusbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; border-bottom: 1px solid #30343b; }
 .studio-header-navigation { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .studio-image-navigation { display: inline-flex; align-items: center; gap: 3px; padding: 2px; border: 1px solid #343941; border-radius: 5px; background: #1b1e23; }
