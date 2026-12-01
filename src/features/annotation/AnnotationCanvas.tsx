@@ -404,12 +404,15 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
     try{
       const imported=await importDatasetArchive(file,datasetImportFormat);
       const byName=new Map(images.map(item=>[item.name.split("/").pop()?.toLowerCase()??item.name.toLowerCase(),item]));
+      if(byName.size!==images.length)throw new Error("The selected dataset contains duplicate image filenames; resolve duplicates before importing an archive.");
+      const importedNames=imported.map(entry=>entry.imageName.toLowerCase());if(new Set(importedNames).size!==importedNames.length)throw new Error("The archive contains duplicate image filenames and cannot be matched safely.");
       const matches=imported.flatMap(entry=>{const key=entry.imageName.split("/").pop()?.toLowerCase()??entry.imageName.toLowerCase();const target=byName.get(key);return target?[{entry,target}]:[];});
       if(!matches.length)throw new Error("No image filenames in this archive match the currently selected dataset. Import images first or use an archive from this dataset.");
+      const dimensionMismatch=matches.find(({entry,target})=>entry.width>0&&entry.height>0&&(entry.width!==target.width||entry.height!==target.height));
+      if(dimensionMismatch)throw new Error("Image dimensions do not match for "+dimensionMismatch.target.name+". No annotations were changed.");
       if(!window.confirm("Import "+matches.length+" image annotation sets into this dataset? Existing annotations for matching images will be replaced."))return;
       let currentImported=false;
       for(const {entry,target} of matches){
-        if(entry.width>0&&entry.height>0&&(entry.width!==target.width||entry.height!==target.height))throw new Error("Image dimensions do not match for "+target.name+". No later images were imported.");
         const record:AnnotationRecord={id:target.id,imageId:target.id,width:target.width,height:target.height,classes:entry.bundle.classes,instances:entry.bundle.instances,vectorObjects:entry.bundle.annotations,updatedAt:Date.now()};
         await saveAnnotation(record);
         if(target.id===image.id){
