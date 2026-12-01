@@ -3,6 +3,15 @@
 ## Unreleased
 
 ### Changed
+- Separate the global Image Library from Dataset Preparation: the library is the single asset repository, while datasets are reusable collections with independent train/validation/test split membership and project links.
+- Allow a dataset to be linked to multiple projects without copying its image blobs; deleting a project now removes its project link and annotation namespace without deleting shared datasets or source images.
+
+### Added
+- Migrate existing IndexedDB records to reusable dataset memberships and project-specific annotation records, preserving legacy project/dataset ownership as migration metadata.
+- Add dataset preparation controls for creating collections, linking projects, selecting global library assets, and assigning per-dataset splits.
+
+
+### Changed
 - Add responsive layouts for project management, image library, dialogs, and phone navigation across desktop, tablet, mobile, and narrow-mobile breakpoints; prevent long project and image metadata from causing horizontal overflow.
 
 ### Added
