@@ -1,4 +1,4 @@
-import type { AnnotationRecord, DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
+import type { AnnotationClass, AnnotationRecord, DatasetRecord, ImagePreviewRecord, ImageRecord, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
 
 const DATABASE_NAME = "maskforge-local";
 const DATABASE_VERSION = 3;
