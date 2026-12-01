@@ -4,12 +4,13 @@ import {
   Command, Database, FileImage, FolderKanban, Grid2X2, ImagePlus, Layers3,
   Plus, Search, Settings2, Upload, X,
 } from "lucide-react";
-import { getDatasets, getImages, getProjects, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
+import { getDatasets, getImages, getProjects, getProjectDatasetLinks, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imageIngestion";
-import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
+import type { DatasetRecord, ImportedImage, ProjectDatasetLink, ProjectRecord, RejectedFile } from "./features/datasets/types";
 import { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
 import { ProjectManagement } from "./features/projects/ProjectManagement";
 import { ProjectImageLibrary } from "./features/projects/ProjectImageLibrary";
+import { DatasetWorkspace } from "./features/datasets/DatasetWorkspace";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -44,6 +45,7 @@ function DashboardApp() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
   const [images, setImages] = useState<ImportedImage[]>([]);
+  const [projectDatasetLinks, setProjectDatasetLinks] = useState<ProjectDatasetLink[]>([]);
   const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
@@ -53,16 +55,18 @@ function DashboardApp() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function refreshWorkspace() {
-    const [nextProjects, nextDatasets, nextImages, estimate] = await Promise.all([
-      getProjects(), getDatasets(), getImages(), getStorageEstimate(),
+    const [nextProjects, nextDatasets, nextImages, nextLinks, estimate] = await Promise.all([
+      getProjects(), getDatasets(), getImages(), getProjectDatasetLinks(), getStorageEstimate(),
     ]);
     const workspaceProjects = nextProjects.filter((project) => project.id !== QUICK_PROJECT_ID);
     const workspaceDatasets = nextDatasets.filter((dataset) => dataset.id !== QUICK_DATASET_ID);
     const workspaceImages = nextImages.filter((image) => image.projectId !== QUICK_PROJECT_ID);
     setProjects(workspaceProjects.sort((a, b) => b.updatedAt - a.updatedAt));
     setDatasets(workspaceDatasets.sort((a, b) => b.createdAt - a.createdAt));
+    setProjectDatasetLinks(nextLinks);
     setImages(workspaceImages.map((image) => ({
       id: image.id, projectId: image.projectId, datasetId: image.datasetId,
+      projectIds: image.projectIds, datasetIds: image.datasetIds, splitByDataset: image.splitByDataset,
       name: image.name, mimeType: image.mimeType, size: image.size,
       width: image.width, height: image.height, createdAt: image.createdAt,
       workflowStatus: image.workflowStatus, workflowUpdatedAt: image.workflowUpdatedAt,
@@ -82,7 +86,9 @@ function DashboardApp() {
 
   const filteredProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(query.toLowerCase())), [projects, query]);
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
-  const selectedImages = images.filter((image) => image.projectId === selectedProjectId);
+  const selectedDatasetIds = projectDatasetLinks.filter(link => link.projectId === selectedProjectId).map(link => link.datasetId);
+  const selectedImages = images.filter(image => (image.datasetIds ?? [image.datasetId]).some(id => selectedDatasetIds.includes(id)))
+    .map(image => ({ ...image, projectId: selectedProjectId, datasetId: (image.datasetIds ?? [image.datasetId]).find(id => selectedDatasetIds.includes(id)) ?? image.datasetId }));
   const bytesInSelectedDataset = selectedImages.reduce((total, image) => total + image.size, 0);
 
   async function createProject() {
@@ -114,9 +120,9 @@ function DashboardApp() {
         await saveProject(project);
         setSelectedProjectId(project.id);
       }
-      let dataset = datasets.find((item) => item.projectId === project?.id);
+      let dataset = datasets.find((item) => (item.projectIds ?? (item.projectId ? [item.projectId] : [])).includes(project!.id));
       if (!dataset) {
-        dataset = { id: crypto.randomUUID(), projectId: project.id, name: "Source images", imageCount: 0, createdAt: Date.now() };
+        dataset = { id: crypto.randomUUID(), projectIds: [project.id], name: "Source images", imageCount: 0, createdAt: Date.now() };
         await saveDataset(dataset);
       }
       const result = await importImageFiles(project.id, dataset.id, Array.from(fileList));
@@ -177,13 +183,15 @@ function DashboardApp() {
               onNotice={setNotice}
             />
           ) : activeNav === "Datasets" ? (
-            <section className="dataset-workspace">
-              <div className="date-line"><span className="date-rule" /> DATASET MANAGER <span className="date-dot">•</span> LOCAL LIBRARY</div>
-              <div className="dataset-heading"><div><h1>Bring your data<br /><em>into focus.</em></h1><p className="welcome-copy">Original pixels stay untouched. maskforge creates lightweight previews for browsing and keeps the source files locally.</p></div><button className="create-button import-cta" onClick={() => fileRef.current?.click()} disabled={isImporting}>{isImporting ? "Importing…" : <><Upload size={15} /> Import images</>}</button></div>
-              <div className="dataset-toolbar"><div><span className="section-kicker">ACTIVE PROJECT</span><select aria-label="Select project" value={selectedProjectId} onChange={(event) => setSelectedProjectId(event.target.value)}><option value="">Choose a project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></div><div className="dataset-stats"><span>{selectedImages.length} images</span><span>{formatBytes(bytesInSelectedDataset)} original data</span></div></div>
-              {selectedProject ? selectedImages.length ? <div className="image-grid">{selectedImages.map((image) => <article className="image-tile" key={image.id} role="button" tabIndex={0} aria-label={`Open ${image.name} in annotation studio`} onClick={() => setActiveImage(image)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveImage(image); } }}><img src={image.thumbnailUrl} alt="" /><div className="image-tile-info"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} · {formatBytes(image.size)}</span></div><span className="image-tile-open">OPEN IMAGE ↗</span></article>)}</div> : <div className="dataset-empty"><ImagePlus size={28} /><h2>This dataset is waiting for pixels.</h2><p>Import JPG, PNG, WebP, GIF, BMP, or AVIF images. Each image can be up to {formatBytes(MAX_IMAGE_SIZE_BYTES)}.</p><button className="create-button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Choose images</button></div> : <div className="dataset-empty"><FolderKanban size={28} /><h2>Create a project first.</h2><p>Every image belongs to a project. Create one to start building your dataset.</p><button className="create-button" onClick={() => setShowCreate(true)}><Plus size={15} /> New project</button></div>}
-              {rejectedFiles.length > 0 && <div className="rejected-panel"><strong>{rejectedFiles.length} file{rejectedFiles.length === 1 ? "" : "s"} skipped</strong>{rejectedFiles.map((file) => <div key={file.name}><span>{file.name}</span><small>{file.reason}</small></div>)}</div>}
-            </section>
+            <DatasetWorkspace
+              datasets={datasets}
+              projects={projects}
+              images={images}
+              links={projectDatasetLinks}
+              onRefresh={refreshWorkspace}
+              onOpenImage={(image, projectId) => { setSelectedProjectId(projectId); setActiveImage({ ...image, projectId }); }}
+              onNotice={setNotice}
+            />
           ) : activeNav === "Experiments" ? (
             <section className="placeholder-page"><div className="date-line"><span className="date-rule" /> EXPERIMENT WORKBENCH</div><h1>Learning starts<br /><em>with good labels.</em></h1><p className="welcome-copy">Semi-supervised experiments will build on the datasets you import here. Model suggestions will remain separate from human-approved annotations.</p><div className="placeholder-note"><Layers3 size={20} /> Coming after the annotation canvas.</div></section>
           ) : (
