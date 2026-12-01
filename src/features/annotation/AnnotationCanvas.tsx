@@ -387,6 +387,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
         if(!original)throw new Error("Original image is missing from local storage: "+item.name);
         return {item,record,original};
       }));
+      const legacyImage=loaded.find(({record})=>record&&!record.vectorObjects&&(record.mask||record.instanceMask||record.polygons?.length));
+      if(legacyImage)throw new Error("Legacy raster annotations need to be opened and saved as vectors before dataset export: "+legacyImage.item.name);
       const classMap=new Map<string,AnnotationClass>();loaded.forEach(({record})=>record?.classes.forEach(c=>classMap.set(c.id,c)));classes.forEach(c=>classMap.set(c.id,c));
       const allClasses=[...classMap.values()];
       const dataset=loaded.map(({item,record,original})=>({
