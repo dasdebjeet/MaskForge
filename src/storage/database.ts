@@ -153,20 +153,31 @@ export async function getOriginalImage(imageId: string): Promise<Blob | undefine
   });
 }
 
-export async function getAnnotation(imageId: string): Promise<StoredAnnotationRecord | undefined> {
+export async function getAnnotation(imageId: string, projectId?: string): Promise<StoredAnnotationRecord | undefined> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const request = db.transaction("annotations", "readonly").objectStore("annotations").get(imageId);
-    request.onsuccess = () => resolve(request.result as StoredAnnotationRecord | undefined);
+    const storeName = projectId ? "projectAnnotations" : "annotations";
+    const key = projectId ? projectId + ":" + imageId : imageId;
+    const request = db.transaction(storeName, "readonly").objectStore(storeName).get(key);
+    request.onsuccess = () => {
+      const value = request.result as StoredAnnotationRecord | undefined;
+      if (value || !projectId) { resolve(value); return; }
+      const legacy = db.transaction("annotations", "readonly").objectStore("annotations").get(imageId);
+      legacy.onsuccess = () => resolve(legacy.result as StoredAnnotationRecord | undefined);
+      legacy.onerror = () => reject(legacy.error ?? new Error("Could not load legacy annotation data."));
+    };
     request.onerror = () => reject(request.error ?? new Error("Could not load the annotation."));
   });
 }
 
 export async function saveAnnotation(annotation: AnnotationRecord): Promise<void> {
   const db = await openDatabase();
+  const projectId = annotation.projectId;
+  const storeName = projectId ? "projectAnnotations" : "annotations";
+  const stored = projectId ? { ...annotation, id: projectId + ":" + annotation.imageId } : annotation;
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["annotations", "images"], "readwrite");
-    tx.objectStore("annotations").put(annotation);
+    const tx = db.transaction([storeName, "images"], "readwrite");
+    tx.objectStore(storeName).put(stored);
     const images = tx.objectStore("images");
     const request = images.get(annotation.imageId);
     request.onsuccess = () => {
@@ -204,13 +215,17 @@ export async function getStorageEstimate() {
 }
 
 
-export async function saveAnnotations(annotations: AnnotationRecord[]): Promise<void> {
+export async function saveAnnotations(annotations: AnnotationRecord[], projectId?: string): Promise<void> {
   if (!annotations.length) return;
   const db = await openDatabase();
+  const storeName = projectId ? "projectAnnotations" : "annotations";
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("annotations", "readwrite");
-    const store = tx.objectStore("annotations");
-    annotations.forEach((annotation) => store.put(annotation));
+    const tx = db.transaction(storeName, "readwrite");
+    const store = tx.objectStore(storeName);
+    annotations.forEach((annotation) => {
+      const owner = projectId ?? annotation.projectId;
+      store.put(owner ? { ...annotation, projectId: owner, id: owner + ":" + annotation.imageId } : annotation);
+    });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Could not save imported annotations."));
     tx.onabort = () => reject(tx.error ?? new Error("Annotation import transaction was aborted."));
