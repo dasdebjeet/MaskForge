@@ -10,6 +10,7 @@ type Props = {
   images: ImportedImage[];
   onRefresh: () => Promise<void>;
   onOpenDatasets: (projectId: string) => void;
+  onOpenImages: (projectId: string) => void;
   onNotice: (message: string) => void;
 };
 
@@ -24,7 +25,7 @@ function taskLabel(taskType?: ProjectTaskType) {
   return taskOptions.find((option) => option.value === taskType)?.label ?? "Instance segmentation";
 }
 
-export function ProjectManagement({ projects, datasets, images, onRefresh, onOpenDatasets, onNotice }: Props) {
+export function ProjectManagement({ projects, datasets, images, onRefresh, onOpenDatasets, onOpenImages, onNotice }: Props) {
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -125,7 +126,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
                 </div>
                 <div className="pm-card-foot">{bytes ? (bytes / (1024 * 1024)).toFixed(1) + " MB" : "No image data"} · Updated {new Date(project.updatedAt).toLocaleDateString()}</div>
                 <div className="pm-actions">
-                  <button className="text-button" onClick={() => onOpenDatasets(project.id)}>Open datasets <ArrowRight size={14} /></button>
+                  <div className="pm-primary-actions"><button className="text-button" onClick={() => onOpenImages(project.id)}>Image library <ArrowRight size={14} /></button><button className="text-button" onClick={() => onOpenDatasets(project.id)}>Datasets <ArrowRight size={14} /></button></div>
                   <div className="pm-secondary-actions" aria-label={"Actions for " + project.name}>
                     <button className="icon-button small" title="Edit project" aria-label={"Edit " + project.name} onClick={() => openEdit(project)}><Pencil size={14} /></button>
                     <ProjectActions project={project} datasets={datasets} images={images} onRefresh={onRefresh} onNotice={onNotice} />
