@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Check, Pencil, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Download, FileUp, FileDown, ScanEye, Maximize2, Minimize2, X } from "lucide-react";
-import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImages, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
+import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImagesForProject, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
@@ -277,8 +277,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     annotationsRef.current = []; setAnnotations([]); setClasses([DEFAULT_CLASS]); setInstances([]);
     setSelectedId(null); setSelectedIds([]); setDraft(null); draftRef.current = null; setZoom(1); setOffset({ x: 0, y: 0 });
     undoRef.current = []; redoRef.current = []; undoInstancesRef.current = []; redoInstancesRef.current = [];
-    Promise.all([getOriginalImage(image.id), getAnnotation(image.id, image.projectId), getProject(image.projectId), getImages()]).then(async ([blob, record, projectRecord, projectImages]) => {
-      const siblingRecords = await Promise.all(projectImages.filter(item => item.projectId === image.projectId).map(item => getAnnotation(item.id, image.projectId)));
+    Promise.all([getOriginalImage(image.id), getAnnotation(image.id, image.projectId), getProject(image.projectId), getImagesForProject(image.projectId)]).then(async ([blob, record, projectRecord, projectImages]) => {
+      const siblingRecords = await Promise.all(projectImages.map(item => getAnnotation(item.id, image.projectId)));
       if (!blob) throw new Error("The original image could not be found in local storage.");
       source = await createImageBitmap(blob);
       if (cancelled) { source.close(); return; }
@@ -519,7 +519,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     try{
       const {source,target}=pending;
       const nextClasses=classes.filter(item=>item.id!==source.id);
-      const projectImages=(await getImages()).filter(item=>item.projectId===image.projectId);
+      const projectImages=await getImagesForProject(image.projectId);
       const records:StoredAnnotationRecord[]=[];
       const remapVector=(annotation:VectorAnnotation):VectorAnnotation=>annotation.classId===source.id||annotation.classValue===source.value
         ?{...annotation,classId:target.id,classValue:target.value,updatedAt:Date.now()}:annotation;
