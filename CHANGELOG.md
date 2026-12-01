@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Changed
+- Extend responsive behaviour across the full application: dashboard, project workspace, datasets, image library, placeholder views, standalone annotation entry, annotation canvas, class panel, tool dock, export menus, and dialogs. Add large-screen layouts, tablet reflow, narrow-phone handling, landscape optimisations, safe-area support, and touch-friendly targets.
+- Keep every dashboard project card visible at tablet widths; reflow annotation classes beside the canvas on desktop and below it on tablet/mobile.
+
+
+### Changed
 - Add responsive layouts for project management, image library, dialogs, and phone navigation across desktop, tablet, mobile, and narrow-mobile breakpoints; prevent long project and image metadata from causing horizontal overflow.
 
 ### Added
