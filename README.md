@@ -30,13 +30,13 @@ The development branch currently includes:
 - Vector annotation editor with native SVG rendering for point, polyline, polygon, rectangle, circle, and ellipse geometries in source-image coordinates.
 - Object-level hit testing, topmost selection, object movement, polygon/polyline vertex editing, marquee selection, deletion, clear-all, and snapshot-based undo/redo.
 - Vector-only persistence in IndexedDB: class metadata, instance metadata, and vector geometry. No semantic or instance pixel arrays are stored for newly saved annotations.
-- Explicit semantic/instance PNG export rasterizes vectors on demand at original image dimensions; export is not part of the editable state.
+- Explicit semantic/instance PNG export rasterizes vectors on demand at original image dimensions and writes a JSON class/instance mapping sidecar; export is not part of the editable state.
 - Legacy migration converts pixel-only label regions into vertically merged vector rectangles, while previously saved polygon vertices are retained where available.
 - GitHub Actions workflows for TypeScript validation, production builds, and development preview deployment.
 
-### Current instance-segmentation scope
+### Vector and export model
 
-Semantic class identity and object identity are separate data concepts. The current increment assigns explicit instance identities to polygon-created objects, allowing separate polygons to share a semantic class. Brush-painted regions are currently semantic-only and do not yet receive per-object instance IDs. Existing annotations without instance data remain compatible and load with unassigned instance IDs.
+Semantic class identity and object identity remain separate metadata attached to each vector object. Explicit export produces a grayscale semantic PNG, an RGB-encoded instance PNG, and a JSON sidecar mapping class values and encoded instance values back to stable IDs and names. No raster mask is stored during normal editing or saving.
 
 ### Known limitations
 
