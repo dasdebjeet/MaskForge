@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Search, Trash2, X } from "lucide-react";
 import { deleteImageData, getAnnotation, getOriginalImage, moveImagesToDataset, updateImageWorkflow } from "../../storage/database";
 import type { DatasetRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
@@ -36,7 +36,7 @@ function LibraryDropdown({ value, options, onChange, ariaLabel, icon, className 
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
-  function handleMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+  function handleMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const items = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>(".pil-dropdown-option") ?? []);
