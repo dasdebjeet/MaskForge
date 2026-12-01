@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Aligned the single-image Import annotations menu with every format offered by Export annotations: CSV, MaskForge JSON, YOLO detection, COCO, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT XML, and Supervisely JSON. Added format-aware parsing and optional YOLO classes.txt import.
+
 ### Added
 - Format-specific dataset ZIP export/import for MaskForge native JSON, CSV, YOLO detection, YOLO segmentation, COCO instances, Pascal VOC, LabelMe, CVAT for images, and Supervisely projects. Archives include original images and each format's expected labels, metadata, configuration, and directory structure.
 - Explicit format selection, schema-aware archive parsers, image filename/dimension matching, replacement confirmation, and vector persistence for imported annotations.
