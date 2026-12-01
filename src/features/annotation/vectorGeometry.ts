@@ -48,7 +48,7 @@ export function validateVectorAnnotation(annotation: VectorAnnotation): boolean 
 }
 
 export function getVectorBounds(geometry: VectorGeometry): VectorBounds {
-  if (geometry.type === "circle" || geometry.type === "point) {
+  if (geometry.type === "circle" || geometry.type === "point" {
     return {
       x: geometry.center.x - geometry.radius,
       y: geometry.center.y - geometry.radius,
