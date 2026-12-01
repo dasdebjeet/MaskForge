@@ -138,6 +138,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const draftRef = useRef<Draft>(null);
   const undoRef = useRef<VectorAnnotation[][]>([]);
   const redoRef = useRef<VectorAnnotation[][]>([]);
+  const undoInstancesRef = useRef<AnnotationInstance[][]>([]);
+  const redoInstancesRef = useRef<AnnotationInstance[][]>([]);
   const [bitmapReady, setBitmapReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -195,14 +197,15 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const updateAnnotations = useCallback((next: VectorAnnotation[], history = true) => {
     if (history) {
       undoRef.current.push(annotationsRef.current.map(a => structuredClone(a)));
-      if (undoRef.current.length > 50) undoRef.current.shift();
-      redoRef.current = [];
+      undoInstancesRef.current.push(instances.map(item => structuredClone(item)));
+      if (undoRef.current.length > 50) { undoRef.current.shift(); undoInstancesRef.current.shift(); }
+      redoRef.current = []; redoInstancesRef.current = [];
     }
     annotationsRef.current = next;
     setAnnotations(next);
     setRevision(v => v + 1);
     setSaveMessage("UNSAVED CHANGES");
-  }, []);
+  }, [instances]);
 
   useEffect(() => {
     let cancelled = false;
@@ -210,7 +213,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     setLoading(true); setError(""); setBitmapReady(false);
     annotationsRef.current = []; setAnnotations([]); setClasses([DEFAULT_CLASS]); setInstances([]);
     setSelectedId(null); setDraft(null); draftRef.current = null; setZoom(1); setOffset({ x: 0, y: 0 });
-    undoRef.current = []; redoRef.current = [];
+    undoRef.current = []; redoRef.current = []; undoInstancesRef.current = []; redoInstancesRef.current = [];
     Promise.all([getOriginalImage(image.id), getAnnotation(image.id), getProject(image.projectId), getImages()]).then(async ([blob, record, projectRecord, projectImages]) => {
       const siblingRecords = await Promise.all(projectImages.filter(item => item.projectId === image.projectId).map(item => getAnnotation(item.id)));
       if (!blob) throw new Error("The original image could not be found in local storage.");
@@ -397,7 +400,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
       if(drag.kind==="move" || drag.kind==="vertex" || drag.kind==="resize"){
-        if(drag.moved){undoRef.current.push(drag.original ? annotationsRef.current.map(a=>a.id===drag.annotationId?structuredClone(drag.original!):structuredClone(a)) : []); if(undoRef.current.length>50)undoRef.current.shift();redoRef.current=[];setSaveMessage("UNSAVED CHANGES");}
+        if(drag.moved){undoRef.current.push(drag.original ? annotationsRef.current.map(a=>a.id===drag.annotationId?structuredClone(drag.original!):structuredClone(a)) : []);undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));if(undoRef.current.length>50){undoRef.current.shift();undoInstancesRef.current.shift();}redoRef.current=[];redoInstancesRef.current=[];setSaveMessage("UNSAVED CHANGES");}
         setVertexPreview(null);
       }
       if(drag.kind==="marquee" && marquee){
@@ -410,8 +413,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
-  function undo(){const previous=undoRef.current.pop();if(!previous)return;redoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));annotationsRef.current=previous;setAnnotations(previous);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
-  function redo(){const next=redoRef.current.pop();if(!next)return;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));annotationsRef.current=next;setAnnotations(next);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
+  function undo(){const previous=undoRef.current.pop();if(!previous)return;const previousInstances=undoInstancesRef.current.pop()??instances;redoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));redoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=previous;setAnnotations(previous);setInstances(previousInstances);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
+  function redo(){const next=redoRef.current.pop();if(!next)return;const nextInstances=redoInstancesRef.current.pop()??instances;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=next;setAnnotations(next);setInstances(nextInstances);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
   function copySelected(){const annotation=annotationsRef.current.find(item=>item.id===selectedId);if(!annotation)return;vectorClipboardRef.current=structuredClone(annotation);setSaveMessage("VECTOR COPIED");}
   function pasteCopied(){const source=vectorClipboardRef.current;if(!source||!bitmapReady||saving)return;const cls=classes.find(item=>item.id===source.classId)??activeClass;const instanceId=crypto.randomUUID();const value=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const now=Date.now();const copy:VectorAnnotation={...structuredClone(source),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const pasted=translateVectorAnnotation(copy,{x:12,y:12});const instance:AnnotationInstance={id:instanceId,value,classValue:cls.value,name:`Object ${value}`};setInstances(current=>[...current,instance]);updateAnnotations([...annotationsRef.current,pasted]);setSelectedId(pasted.id);setSaveMessage("VECTOR PASTED · UNSAVED");}
   function deleteSelected(){if(!selectedId)return;updateAnnotations(annotationsRef.current.filter(a=>a.id!==selectedId));setSelectedId(null);}
