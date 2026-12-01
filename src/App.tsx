@@ -141,7 +141,7 @@ function App() {
         <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div><div className="topbar-actions"><div className="system-status"><span className="status-dot" /> Browser storage ready</div><button className="icon-button" aria-label="Search" onClick={() => document.getElementById("project-search")?.focus()}><Search size={17} /></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={17} /></button><div className="topbar-divider" /><button className="help-shortcut"><Command size={13} /> <span>K</span></button></div></header>
         <div className="content-wrap">
           {activeImage ? (
-            <AnnotationCanvas image={activeImage} onClose={() => setActiveImage(null)} />
+            <AnnotationCanvas image={activeImage} images={selectedImages} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} />
           ) : activeNav === "Datasets" ? (
             <section className="dataset-workspace">
               <div className="date-line"><span className="date-rule" /> DATASET MANAGER <span className="date-dot">•</span> LOCAL LIBRARY</div>

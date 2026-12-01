@@ -49,6 +49,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Center the floating tool dock vertically and constrain it to a 50px maximum width.
 - [x] Replace freehand brush/eraser controls with compact geometric annotation tools.
 - [x] Persist annotations locally and reload them when reopening an image.
+- [x] Navigate to the previous or next image directly from the annotation studio header.
 - [x] Add stable instance metadata linked to vector-created objects.
 - [x] Define instance-level selection workflows for vector annotations.
 - [x] Implement touch-pointer dragging and two-finger pinch zoom in the vector viewport. Physical-device QA remains outstanding.

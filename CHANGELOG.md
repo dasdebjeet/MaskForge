@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Added previous/next image controls beside Back to dataset in the annotation studio header; navigation stays within the currently selected project dataset.
 - Removed the polygon/polyline action strip from the floating tool dock; finish drafts with Enter and cancel with Escape.
 
 ### Architecture migration
