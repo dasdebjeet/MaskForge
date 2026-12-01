@@ -26,6 +26,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Navigate between dataset images with `Ctrl/⌘ + ←` and `Ctrl/⌘ + →`, saving the current annotation before switching.
 
 ## Milestone 2 — Annotation studio
+- [x] Prevent annotation-studio controls and panels from changing geometry on hover, focus, or press; keep menus and dialogs outside normal layout flow.
 - [x] Share one editable class palette across every image in a project, including persistent per-class colors.
 - [x] Rename project classes and delete a class only after confirmation, permanently removing its annotations and instances across the project.
 - [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
