@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Changed
+- Standardized the technical repository slug and GitHub Pages base paths on lowercase `maskforge`, while retaining **MaskForge** as the product display name.
+
+### Changed
 - Added class renaming and deletion controls. Deleting a class now requires confirmation and permanently removes its annotations and instances across the project without reassigning them; the final remaining class cannot be deleted.
 
 ### Changed
