@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Info, Search, Trash2, X } from "lucide-react";
+import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Info, Search, Trash2, Upload, X } from "lucide-react";
 import { deleteImageData, getAnnotation, getImageWorkflow, getOriginalImage, updateImageWorkflow } from "../../storage/database";
 import type { DatasetRecord, ImportedImage, ProjectDatasetLink, StoredAnnotationRecord } from "../datasets/types";
 
 type Status = "unannotated" | "in-progress" | "annotated" | "needs-review";
 type SortKey = "recent" | "oldest" | "name-asc" | "name-desc" | "largest" | "smallest" | "most-annotations";
-type Props = { projectId: string; images: ImportedImage[]; datasets: DatasetRecord[]; links: ProjectDatasetLink[]; onOpenImage: (image: ImportedImage) => void; onRefresh: () => Promise<void>; onNotice: (message: string) => void; };
+type Props = { projectId: string; images: ImportedImage[]; datasets: DatasetRecord[]; links: ProjectDatasetLink[]; onImportImages: () => void; onOpenImage: (image: ImportedImage) => void; onRefresh: () => Promise<void>; onNotice: (message: string) => void; };
 const statusLabels: Record<Status, string> = { unannotated: "Unannotated", "in-progress": "In progress", annotated: "Annotated", "needs-review": "Needs review" };
 function hasAnnotation(annotation?: StoredAnnotationRecord) {
   return Boolean(annotation && ((annotation.vectorObjects?.length ?? 0) > 0 || (annotation.polygons?.length ?? 0) > 0 || annotation.mask || annotation.instanceMask));
@@ -64,7 +64,7 @@ function LibraryDropdown({ value, options, onChange, ariaLabel, icon, className 
 }
 function bytes(value: number) { return value < 1024 * 1024 ? Math.round(value / 1024) + " KB" : (value / (1024 * 1024)).toFixed(1) + " MB"; }
 
-export function ProjectImageLibrary({ projectId, images, datasets, links, onOpenImage, onRefresh, onNotice }: Props) {
+export function ProjectImageLibrary({ projectId, images, datasets, links, onImportImages, onOpenImage, onRefresh, onNotice }: Props) {
   const [annotations, setAnnotations] = useState<Record<string, StoredAnnotationRecord | undefined>>({});
   const [workflowStatuses, setWorkflowStatuses] = useState<Record<string, Status | undefined>>({});
   const [query, setQuery] = useState("");
@@ -166,7 +166,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onOpen
 
   return <section className="project-image-library">
     <div className="date-line"><span className="date-rule" /> GLOBAL ASSET REPOSITORY <span className="date-dot">•</span> IMAGE LIBRARY</div>
-    <div className="pil-heading"><div><h1>Image <em>library.</em></h1><p className="welcome-copy">Review, organise and track original image assets across the workspace.</p></div><span className="pil-total">{projectImages.length} IMAGES</span></div>
+    <div className="pil-heading"><div><h1>Image <em>library.</em></h1><p className="welcome-copy">Review, organise and track original image assets across the workspace.</p></div><div className="pil-heading-actions"><span className="pil-total">{projectImages.length} IMAGES</span><button className="create-button" onClick={onImportImages}><Upload size={14}/> Import images</button></div></div>
     <div className="pil-status-tabs" role="group" aria-label="Filter images by annotation status">
       {(["all","unannotated","in-progress","annotated","needs-review"] as const).map(key => <button key={key} className={status===key?"active":""} onClick={()=>setStatus(key)}>{key==="all"?"All":statusLabels[key]} <span>{counts[key]}</span></button>)}
     </div>
@@ -220,6 +220,6 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onOpen
         </section>
       </div>;
     })()}
-    {confirmDelete && <div className="pm-dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)setConfirmDelete(false);}}><section className="pm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="pil-delete-title"><div className="pm-dialog-top"><span className="section-kicker">DELETE IMAGES</span><button className="icon-button small" onClick={()=>setConfirmDelete(false)} aria-label="Close delete confirmation"><X size={15}/></button></div><h2 id="pil-delete-title">Delete {selected.length} selected image{selected.length===1?"":"s"}?</h2><p>The original files, thumbnails and annotations for these images will be permanently deleted. This cannot be undone.</p><div className="pm-dialog-actions"><button className="cancel-button" onClick={()=>setConfirmDelete(false)} disabled={busy}>Cancel</button><button className="pm-dialog-danger-button" onClick={()=>void removeSelected()} disabled={busy}>{busy?"Deleting…":"Delete images"}</button></div></section></div>}
+    {confirmDelete && <div className="pm-dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)setConfirmDelete(false);}}><section className="pm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="pil-delete-title"><div className="pm-dialog-top"><span className="section-kicker">DELETE IMAGES</span><button className="icon-button small" onClick={()=>setConfirmDelete(false)} aria-label="Close delete confirmation"><X size={15}/></button></div><h2 id="pil-delete-title">Delete {selected.length} selected image{selected.length===1?"":"s"}?</h2><p>The original files, thumbnails, and every project-specific annotation for these images will be permanently deleted. They will also be removed from all datasets and projects. This cannot be undone.</p><div className="pm-dialog-actions"><button className="cancel-button" onClick={()=>setConfirmDelete(false)} disabled={busy}>Cancel</button><button className="pm-dialog-danger-button" onClick={()=>void removeSelected()} disabled={busy}>{busy?"Deleting…":"Delete images"}</button></div></section></div>}
   </section>;
 }
