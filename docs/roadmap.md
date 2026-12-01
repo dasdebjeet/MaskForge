@@ -63,6 +63,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [ ] Build an accept, reject, and edit review queue.
 - [ ] Track human correction and suggestion quality.
 
+- [x] Keep annotation format dropdowns mutually exclusive and use the concise “Import dataset (.zip)” label.
+
 ## Milestone 4 — Semi-supervised experiments
 
 - [ ] Define labelled/unlabelled dataset splits.
