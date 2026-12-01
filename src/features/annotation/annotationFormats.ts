@@ -124,7 +124,7 @@ export function exportAnnotationsLabelMe(bundle: AnnotationBundle, image: { name
     let points: VectorPoint[];
     if (g.type === "rectangle") { shapeType = "rectangle"; points = [{x:g.x,y:g.y},{x:g.x+g.width,y:g.y+g.height}]; }
     else if (g.type === "point") { shapeType = "point"; points = [g.center]; }
-    else if (g.type === "line") { shapeType = "linestrip"; points = g.points; }
+    else if (g.type === "line") { shapeType = g.points.length === 2 ? "line" : "linestrip"; points = g.points; }
     else if (g.type === "circle") { shapeType = "circle"; points = [g.center,{x:g.center.x+g.radius,y:g.center.y}]; }
     else points = polygonForExport(g,image.width,image.height);
     const cls = bundle.classes.find(item => item.id === annotation.classId);
@@ -158,18 +158,28 @@ export function exportAnnotationsCvat(bundle: AnnotationBundle, image: { name: s
   downloadText(xml,cleanName(image.name)+"-cvat.xml","application/xml");
 }
 
-/** Supervisely image annotation JSON. Unsupported primitive types are polygonized; original geometry is retained in a MaskForge extension. */
+/** Supervisely single-image annotation JSON using the documented geometryType/geometry schema. */
 export function exportAnnotationsSupervisely(bundle: AnnotationBundle, image: { name: string; width: number; height: number }) {
   const objects = bundle.annotations.map(annotation => {
     const cls = bundle.classes.find(item => item.id === annotation.classId);
-    const points = polygonForExport(annotation.geometry,image.width,image.height);
+    const g = annotation.geometry;
+    let geometryType: "point" | "rectangle" | "line" | "polygon";
+    let exterior: number[][];
+    if (g.type === "point") { geometryType = "point"; exterior = [[g.center.x,g.center.y]]; }
+    else if (g.type === "rectangle") { geometryType = "rectangle"; exterior = [[g.x,g.y],[g.x+g.width,g.y+g.height]]; }
+    else if (g.type === "line") { geometryType = "line"; exterior = g.points.map(point => [point.x,point.y]); }
+    else { geometryType = "polygon"; exterior = polygonForExport(g,image.width,image.height).map(point => [point.x,point.y]); }
     return {
-      classTitle: cls?.name ?? annotation.classId, description: "", geometryType: annotation.geometry.type === "point" ? "point" : annotation.geometry.type === "line" ? "line" : "polygon",
-      points: { exterior: points.map(point => [point.x,point.y]), interior: [] }, tags: [],
+      classId: cls?.value ?? annotation.classValue,
+      classTitle: cls?.name ?? annotation.classId,
+      description: "",
+      geometryType,
+      points: { exterior, interior: [] as number[][][] },
+      tags: [],
       maskforge: { id: annotation.id, classId: annotation.classId, classValue: annotation.classValue, instanceId: annotation.instanceId ?? null, geometry: annotation.geometry }
     };
   });
-  const document = { description: "", size: { width: image.width, height: image.height }, objects,
-    tags: [], maskforge: { format: "maskforge-vector-annotations", version: 1, imageName: image.name, classes: bundle.classes, instances: bundle.instances } };
+  const document = { name: image.name, description: "", size: { width: image.width, height: image.height }, objects, tags: [],
+    maskforge: { format: "maskforge-vector-annotations", version: 1, classes: bundle.classes, instances: bundle.instances } };
   downloadText(JSON.stringify(document,null,2),cleanName(image.name)+"-supervisely.json","application/json");
 }
