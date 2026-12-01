@@ -24,7 +24,7 @@ function svgPath(points: VectorPoint[], close = false) {
 }
 function geometryElement(annotation: VectorAnnotation, color: string, selected: boolean) {
   const g = annotation.geometry;
-  const common = { stroke: selected ? "#fff0a8" : color, strokeWidth: selected ? 2.5 : 2, vectorEffect: "non-scaling-stroke" as const, fill: g.type === "line" ? "none" : color, fillOpacity: g.type === "line" ? 0 : selected ? 0.12 : 0.2 };
+  const common = { stroke: selected ? "#fff0a8" : color, strokeWidth: selected ? 2.5 : 2, vectorEffect: "non-scaling-stroke" as const, fill: g.type === "line" ? "none" : color, fillOpacity: g.type === "line" ? 0 : g.type === "point" ? 1 : selected ? 0.12 : 0.2 };
   let shape;
   switch (g.type) {
     case "point": shape = <circle cx={g.center.x} cy={g.center.y} r={g.radius} {...common} />; break;
@@ -32,7 +32,7 @@ function geometryElement(annotation: VectorAnnotation, color: string, selected: 
     case "ellipse": shape = <ellipse cx={g.center.x} cy={g.center.y} rx={g.radiusX} ry={g.radiusY} transform={`rotate(${(g.rotation ?? 0) * 180 / Math.PI} ${g.center.x} ${g.center.y})`} {...common} />; break;
     case "rectangle": shape = <rect x={g.x} y={g.y} width={g.width} height={g.height} {...common} />; break;
     case "polygon": shape = <path d={svgPath(g.points, true)} {...common} />; break;
-    case "line": shape = <path d={svgPath(g.points)} strokeWidth={g.strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" />; break;
+    case "line": shape = <path d={svgPath(g.points)} stroke={selected ? "#fff0a8" : color} strokeWidth={g.strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" />; break;
   }
   return <g key={annotation.id}>{shape}</g>;
 }
@@ -279,9 +279,9 @@ export function AnnotationCanvas({ image, onClose }: Props) {
   function undo(){const previous=undoRef.current.pop();if(!previous)return;redoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));annotationsRef.current=previous;setAnnotations(previous);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
   function redo(){const next=redoRef.current.pop();if(!next)return;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));annotationsRef.current=next;setAnnotations(next);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
   function deleteSelected(){if(!selectedId)return;updateAnnotations(annotationsRef.current.filter(a=>a.id!==selectedId));setSelectedId(null);}
-  function clearAll(){if(!annotationsRef.current.length)return;updateAnnotations([]);setSelectedId(null);setInstances([]);}
+  function clearAll(){if(!annotationsRef.current.length)return;updateAnnotations([]);setSelectedId(null);}
   function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
-  async function save(){if(!bitmapRef.current||saving)return;setSaving(true);try{const record:AnnotationRecord={id:image.id,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances,vectorObjects:annotationsRef.current,updatedAt:Date.now()};await saveAnnotation(record);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");}finally{setSaving(false);}}
+  async function save(){if(!bitmapRef.current||saving)return;setSaving(true);try{const record:AnnotationRecord={id:image.id,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances:instances.filter(i=>annotationsRef.current.some(a=>a.instanceId===i.id)),vectorObjects:annotationsRef.current,updatedAt:Date.now()};await saveAnnotation(record);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");}finally{setSaving(false);}}
   function exportMasks(){
     const bitmap=bitmapRef.current;if(!bitmap)return;
     const {semanticMask,instanceMask}=rasterizeVectorAnnotations(annotationsRef.current,bitmap.width,bitmap.height);
@@ -307,7 +307,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
       <div className="studio-zoom-controls"><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(MIN_ZOOM,v/1.2))}><Minus size={14}/></button><span>{Math.round(zoom*100)}%</span><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(MAX_ZOOM,v*1.2))}><Plus size={14}/></button><button aria-label="Reset view" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}}><RotateCcw size={13}/></button></div>
       {loading&&<div className="studio-state">Loading original image and vector annotations…</div>}{error&&<div className="studio-state studio-error">{error}</div>}
       <canvas ref={imageCanvasRef} className={bitmapReady?"studio-canvas":"studio-canvas is-hidden"} aria-label={`Original image ${image.name}`}/>
-      {rect&&bitmapRef.current&&<svg ref={svgRef} className="studio-vector-layer" viewBox={`0 0 ${bitmapRef.current.width} ${bitmapRef.current.height}`} style={{left:rect.x,top:rect.y,width:rect.width,height:rect.height}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
+      {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} viewBox={`0 0 ${bitmapRef.current.width} ${bitmapRef.current.height}`} style={{left:rect.x,top:rect.y,width:rect.width,height:rect.height}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
         {showAnnotations&&annotations.map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,annotation.id===selectedId))}
         {showAnnotations&&selected&& (selected.geometry.type==="polygon"||selected.geometry.type==="line")&&selected.geometry.points.map((p,index)=><circle key={index} cx={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.x:p.x} cy={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.y:p.y} r={4} fill="#ff9a38" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
         {draftGeometry&&geometryElement({id:"draft",classId:activeClass.id,classValue:activeClass.value,geometry:draftGeometry,createdAt:0,updatedAt:0},activeClass.color,false)}
