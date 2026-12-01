@@ -613,6 +613,72 @@ export async function updateDatasetImageSplit(datasetId: string, imageId: string
   });
 }
 
+/** Remove selected assets from one dataset while keeping their global originals and other memberships. */
+export async function removeImagesFromDataset(imageIds: string[], datasetId: string): Promise<void> {
+  if (!imageIds.length) return;
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["images", "datasets"], "readwrite");
+    const images = tx.objectStore("images");
+    const datasets = tx.objectStore("datasets");
+    const datasetRequest = datasets.get(datasetId);
+    datasetRequest.onsuccess = () => {
+      const dataset = datasetRequest.result as DatasetRecord | undefined;
+      if (!dataset) { tx.abort(); reject(new Error("The dataset could not be found.")); return; }
+      const imageRequest = images.getAll();
+      imageRequest.onsuccess = () => {
+        const selected = new Set(imageIds);
+        let removed = 0;
+        (imageRequest.result as ImagePreviewRecord[]).forEach(image => {
+          if (!selected.has(image.id)) return;
+          const memberships = image.datasetIds ?? [image.datasetId];
+          if (!memberships.includes(datasetId)) return;
+          const nextMemberships = memberships.filter(id => id !== datasetId);
+          const nextSplits = { ...(image.splitByDataset ?? {}) };
+          delete nextSplits[datasetId];
+          images.put({
+            ...image,
+            datasetId: nextMemberships[0] ?? "",
+            datasetIds: nextMemberships,
+            splitByDataset: nextSplits,
+          });
+          removed += 1;
+        });
+        if (removed) datasets.put({ ...dataset, imageCount: Math.max(0, dataset.imageCount - removed), updatedAt: Date.now() });
+      };
+      imageRequest.onerror = () => reject(imageRequest.error ?? new Error("Could not load global images."));
+    };
+    datasetRequest.onerror = () => reject(datasetRequest.error ?? new Error("Could not load the dataset."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not remove images from the dataset."));
+    tx.onabort = () => reject(tx.error ?? new Error("Dataset membership removal was cancelled."));
+  });
+}
+
+/** Unlink a dataset from one project without deleting either the dataset or its images. */
+export async function unlinkDatasetFromProject(datasetId: string, projectId: string): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["datasets", "projectDatasetLinks"], "readwrite");
+    const datasets = tx.objectStore("datasets");
+    const request = datasets.get(datasetId);
+    request.onsuccess = () => {
+      const dataset = request.result as DatasetRecord | undefined;
+      if (!dataset) { tx.abort(); reject(new Error("The dataset could not be found.")); return; }
+      datasets.put({
+        ...dataset,
+        projectIds: (dataset.projectIds ?? (dataset.projectId ? [dataset.projectId] : [])).filter(id => id !== projectId),
+        updatedAt: Date.now(),
+      });
+      tx.objectStore("projectDatasetLinks").delete(projectId + ":" + datasetId);
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load the dataset."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not unlink the dataset from this project."));
+    tx.onabort = () => reject(tx.error ?? new Error("Dataset unlink was cancelled."));
+  });
+}
+
 export async function getImagesForProject(projectId: string): Promise<ImagePreviewRecord[]> {
   const [images, links] = await Promise.all([getImages(), getProjectDatasetLinks()]);
   const datasetIds = links.filter(link => link.projectId === projectId).map(link => link.datasetId);
