@@ -6,7 +6,7 @@ import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, t
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage } from "../datasets/types";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
-type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; original?: VectorAnnotation; moved?: boolean };
+type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; handle?: string; original?: VectorAnnotation; moved?: boolean };
 type Draft = { tool: "polyline" | "polygon"; points: VectorPoint[] } | { tool: "rectangle" | "circle" | "ellipse"; start: VectorPoint; end: VectorPoint } | null;
 type Props = { image: ImportedImage; onClose: () => void };
 const DEFAULT_CLASS: AnnotationClass = { id: "foreground", value: 1, name: "Foreground", color: "#ff7048" };
