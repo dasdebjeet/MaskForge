@@ -4,8 +4,11 @@
 
 ### Architecture migration
 - Introduced the canonical vector annotation geometry contract for points/circles, ellipses, rectangles, polylines, and polygons, including validation, bounds, translation, and native path tracing.
-- Added `vectorObjects` to the annotation record as the persistence entry point for vector objects; legacy raster fields remain temporarily for staged compatibility and have not yet been removed from the editor.
-- Added vector geometry hit-testing, topmost-object selection lookup, polygon/polyline vertex updates, and an on-demand semantic/instance rasterization utility with deterministic instance-value mapping. The utility is not yet connected to the editor or export UI.
+- Added the native SVG vector editor as the active canvas: point, polyline, polygon, rectangle, circle, and ellipse geometry are created and rendered directly over the read-only source image.
+- Replaced pixel-based selection, movement, vertex editing, deletion, clear-all, and undo/redo with vector-object operations and snapshots.
+- Newly saved annotation records contain vector geometry and metadata only; the legacy raster fields are optional and omitted on save.
+- Added automatic legacy raster conversion to exact-coverage, vertically merged vector rectangles, preserving previously saved polygon geometry where available.
+- Added explicit semantic and instance PNG export by rasterizing vector objects on demand. Export processing is bounded to each object's geometry bounds rather than reading the full image for every object.
 
 ### Added
 - Replaced brush and eraser with polyline, rectangle, circle, ellipse, and point tools; retained polygon, select, and pan in the compact 50px canvas dock.
@@ -23,7 +26,6 @@
 - Added descriptive GitHub Actions workflow and job names for code validation and development preview deployment.
 
 ### Compatibility and limitations
-- Existing annotations without an instance raster load with unassigned instance IDs; legacy polygon geometry without vector points cannot regain editable vertices automatically.
-
-- Mobile touch dragging for polygon nodes and selected masks remains a known limitation.
+- Raster-only legacy annotations are vectorized as rectangles that preserve pixel coverage; the original hand-drawn contour and primitive intent cannot be reconstructed.
+- Mobile touch dragging for polygon nodes and selected objects still needs dedicated device QA.
 - COCO-style export, model-assisted suggestions, and semi-supervised experiments are planned, not yet implemented.
