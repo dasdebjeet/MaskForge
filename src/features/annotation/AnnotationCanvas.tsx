@@ -578,7 +578,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     const currentAnnotations=annotationsRef.current.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
     const currentInstances=instances.filter(item=>item.classValue!==removed.value);
     for(const projectImage of projectImages){
-      const stored=await getAnnotation(projectImage.id);
+      const stored=await getAnnotation(projectImage.id, image.projectId);
       if(projectImage.id===image.id){
         records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,updatedAt:Date.now()});
         continue;
