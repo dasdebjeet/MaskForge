@@ -1,8 +1,8 @@
-# MaskForge architecture
+# maskforge architecture
 
 ## Product boundary
 
-MaskForge is a browser-first annotation environment for semantic and instance segmentation. The current product foundation covers local dataset management and human-authored annotations. Model-assisted and semi-supervised workflows are planned as separate, measurable capabilities.
+maskforge is a browser-first annotation environment for semantic and instance segmentation. The current product foundation covers local dataset management and human-authored annotations. Model-assisted and semi-supervised workflows are planned as separate, measurable capabilities.
 
 ## MVP principles
 
@@ -69,13 +69,13 @@ Vector JSON and CSV exports are implemented alongside COCO instance JSON, YOLO d
 
 ### Interoperability notes
 
-- MaskForge JSON is the lossless native interchange format and preserves IDs, class/instance metadata, timestamps, and exact geometry.
-- COCO uses absolute pixel coordinates and polygon segmentation; circles/ellipses are sampled as polygons, while polylines export as bbox-only annotations with empty segmentation. The `maskforge` extension preserves exact geometry and stable IDs for MaskForge-aware consumers.
+- maskforge JSON is the lossless native interchange format and preserves IDs, class/instance metadata, timestamps, and exact geometry.
+- COCO uses absolute pixel coordinates and polygon segmentation; circles/ellipses are sampled as polygons, while polylines export as bbox-only annotations with empty segmentation. The `maskforge` extension preserves exact geometry and stable IDs for maskforge-aware consumers.
 - YOLO detection exports normalized axis-aligned boxes; YOLO segmentation exports normalized polygon vertices. Dataset ZIPs contain `data.yaml` with zero-based class names and `images/{train,val}` / `labels/{train,val}` pairing. Curves and point marks are polygonized; polylines are represented by their enclosing rectangle because YOLO segmentation has no line primitive.
-- Pascal VOC is detection-only and exports axis-aligned enclosing boxes; the external XML cannot represent native vector contours or stable instance IDs, so the MaskForge sidecar preserves them for round-trip import.
-- LabelMe exports its supported point, line, line-strip, rectangle, circle, and polygon primitives in per-image JSON files. Ellipses are polygonized; MaskForge metadata retains exact source geometry.
+- Pascal VOC is detection-only and exports axis-aligned enclosing boxes; the external XML cannot represent native vector contours or stable instance IDs, so the maskforge sidecar preserves them for round-trip import.
+- LabelMe exports its supported point, line, line-strip, rectangle, circle, and polygon primitives in per-image JSON files. Ellipses are polygonized; maskforge metadata retains exact source geometry.
 - CVAT for images exports boxes, ellipses (including circles), points, polylines, and polygons in `annotations.xml`, paired with an `images/` directory. Instance IDs are mapped to CVAT group IDs. Rotated ellipses lose rotation because the CVAT ellipse primitive is axis-aligned.
-- Supervisely exports a project archive containing `meta.json`, `dataset-1/img/`, and `dataset-1/ann/`. Classes declare a consistent polygon shape; each object's polygon geometry is accepted by Supervisely, while MaskForge metadata retains the original primitive and IDs.
+- Supervisely exports a project archive containing `meta.json`, `dataset-1/img/`, and `dataset-1/ann/`. Classes declare a consistent polygon shape; each object's polygon geometry is accepted by Supervisely, while maskforge metadata retains the original primitive and IDs.
 - Semantic and instance PNGs are raster derivatives generated only on explicit export; they are not persisted as the editor's source of truth. Future model suggestions will be stored separately from accepted annotations and require explicit human review. Semi-supervised experiments will build on labelled/unlabelled dataset splits, pseudo-label confidence thresholds, and tracked evaluation metrics.
 
 ## Non-goals for the first milestone
@@ -88,14 +88,14 @@ Vector JSON and CSV exports are implemented alongside COCO instance JSON, YOLO d
 
 ## Dataset archive interchange
 
-Dataset ZIP export/import is available for MaskForge native JSON, CSV, YOLO detection, YOLO segmentation, COCO instances, Pascal VOC, LabelMe, CVAT for images 1.1, and Supervisely projects. Each exporter writes its format's expected directory structure, source images, annotation files, metadata and configuration. Each importer is selected explicitly by format and parses that format's schema. Every non-native archive also carries `maskforge-vector-metadata.json`; after validating the selected external format, MaskForge uses this sidecar to restore exact native geometry, class/instance IDs, and timestamps on round-trip. Third-party applications can ignore the sidecar.
+Dataset ZIP export/import is available for maskforge native JSON, CSV, YOLO detection, YOLO segmentation, COCO instances, Pascal VOC, LabelMe, CVAT for images 1.1, and Supervisely projects. Each exporter writes its format's expected directory structure, source images, annotation files, metadata and configuration. Each importer is selected explicitly by format and parses that format's schema. Every non-native archive also carries `maskforge-vector-metadata.json`; after validating the selected external format, maskforge uses this sidecar to restore exact native geometry, class/instance IDs, and timestamps on round-trip. Third-party applications can ignore the sidecar.
 
 - YOLO archives contain `images/{train,val}`, `labels/{train,val}`, and `data.yaml`, with zero-based class indices and normalized coordinates. A deterministic split is generated for datasets with at least two images; a single-image archive has no independent validation holdout.
 - COCO archives contain `images/` and `annotations/instances_default.json` with `images`, `annotations`, and `categories` arrays.
-- Pascal VOC archives contain `JPEGImages/`, `Annotations/`, `ImageSets/Main/train.txt` and `default.txt`, `labelmap.txt`, and `classes.txt`; the external XML representation remains bounding-box-only. The MaskForge sidecar preserves native shapes and instances for re-import.
+- Pascal VOC archives contain `JPEGImages/`, `Annotations/`, `ImageSets/Main/train.txt` and `default.txt`, `labelmap.txt`, and `classes.txt`; the external XML representation remains bounding-box-only. The maskforge sidecar preserves native shapes and instances for re-import.
 - LabelMe archives contain paired `img/` and `ann/` directories with one LabelMe JSON per image and relative `imagePath` references.
 - CVAT for images archives contain `images/` and one `annotations.xml` file with image entries ordered by filename.
-- Supervisely archives use `meta.json`, `dataset-1/img/`, and `dataset-1/ann/`; class metadata uses a consistent polygon shape while a MaskForge extension retains exact native geometry.
-- MaskForge and CSV archives contain source images and dataset-level annotation files.
+- Supervisely archives use `meta.json`, `dataset-1/img/`, and `dataset-1/ann/`; class metadata uses a consistent polygon shape while a maskforge extension retains exact native geometry.
+- maskforge and CSV archives contain source images and dataset-level annotation files.
 
 Imports match archive image filenames and dimensions against images already present in the currently selected dataset. When source images are included, SHA-256 fingerprints are checked as well to prevent same-name/same-dimension mismatches. They ask before replacing matching annotations and save imported geometry as editable vectors. They do not add new image records; images must already exist in the selected dataset. Raster semantic/instance PNG exports remain separate explicit derivatives and are never stored as the editor's source of truth.

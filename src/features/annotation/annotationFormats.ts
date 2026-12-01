@@ -42,7 +42,7 @@ export function exportAnnotationsCoco(bundle: AnnotationBundle, image: { id:stri
     return {id:index+1,image_id:1,category_id:a.classValue,segmentation,bbox:[bounds.x,bounds.y,bounds.width,bounds.height],area,iscrowd:0,
       maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};
   });
-  downloadText(JSON.stringify({info:{description:"MaskForge vector annotation export"},images:[{id:1,file_name:image.name,width:image.width,height:image.height}],categories,annotations},null,2),cleanName(image.name)+"-coco.json","application/json");
+  downloadText(JSON.stringify({info:{description:"maskforge vector annotation export"},images:[{id:1,file_name:image.name,width:image.width,height:image.height}],categories,annotations},null,2),cleanName(image.name)+"-coco.json","application/json");
 }
 
 function parseCsv(text:string):Record<string,string>[] {
@@ -124,7 +124,7 @@ export function exportAnnotationsPascalVoc(bundle: AnnotationBundle, image: { na
   downloadText(xml,cleanName(image.name)+".xml","application/xml");
 }
 
-/** LabelMe JSON with native supported shape types and an extension preserving MaskForge IDs/geometry. */
+/** LabelMe JSON with native supported shape types and an extension preserving maskforge IDs/geometry. */
 export function exportAnnotationsLabelMe(bundle: AnnotationBundle, image: { name: string; width: number; height: number }) {
   const shapes = bundle.annotations.map(annotation => {
     const g = annotation.geometry;

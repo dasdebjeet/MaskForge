@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Standardized the technical repository slug and GitHub Pages base paths on lowercase `maskforge`, while retaining **MaskForge** as the product display name.
+- Standardized the product name, UI copy, technical identifiers, documentation, and GitHub Pages references on lowercase `maskforge`.
 
 ### Changed
 - Added class renaming and deletion controls. Deleting a class now requires confirmation and permanently removes its annotations and instances across the project without reassigning them; the final remaining class cannot be deleted.
@@ -12,7 +12,7 @@
 - Made annotation classes project-wide so every image in a project shares the same class names, IDs, values, and colors. Added per-class color editing and persisted the shared class palette with the project. Renamed the class section label to **CLASSES**, changed class swatches to unoutlined circles, reduced vector edit nodes, and removed the duplicate help icon from the shortcuts control.
 
 ### Changed
-- Reworked the per-image annotation preview into a format-aware inspector with a visual vector overlay, native MaskForge JSON view, and structured CSV-style table. Added compact responsive tabs, readable code styling, sticky table headers, and horizontally scrollable narrow-screen table layout.
+- Reworked the per-image annotation preview into a format-aware inspector with a visual vector overlay, native maskforge JSON view, and structured CSV-style table. Added compact responsive tabs, readable code styling, sticky table headers, and horizontally scrollable narrow-screen table layout.
 
 ### Added
 - Added `Ctrl/⌘ + ←` and `Ctrl/⌘ + →` shortcuts to browse previous/next images in the active dataset; navigation saves the current annotation first and respects dataset boundaries. Added both shortcuts to the bottom strip and shortcut guide.
@@ -34,17 +34,17 @@
 - Added a fullscreen control beside the annotation canvas zoom controls. The entire annotation studio enters browser fullscreen, with the `F` shortcut to toggle and `Esc` to exit.
 
 ### Changed
-- Aligned the single-image Import annotations menu with every format offered by Export annotations: CSV, MaskForge JSON, YOLO detection, COCO, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT XML, and Supervisely JSON. Added format-aware parsing and optional YOLO classes.txt import.
+- Aligned the single-image Import annotations menu with every format offered by Export annotations: CSV, maskforge JSON, YOLO detection, COCO, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT XML, and Supervisely JSON. Added format-aware parsing and optional YOLO classes.txt import.
 
 ### Added
-- Format-specific dataset ZIP export/import for MaskForge native JSON, CSV, YOLO detection, YOLO segmentation, COCO instances, Pascal VOC, LabelMe, CVAT for images, and Supervisely projects. Archives include original images and each format's expected labels, metadata, configuration, and directory structure.
+- Format-specific dataset ZIP export/import for maskforge native JSON, CSV, YOLO detection, YOLO segmentation, COCO instances, Pascal VOC, LabelMe, CVAT for images, and Supervisely projects. Archives include original images and each format's expected labels, metadata, configuration, and directory structure.
 - Explicit format selection, schema-aware archive parsers, image filename/dimension matching, replacement confirmation, and vector persistence for imported annotations.
 - ZIP central-directory parsing for stored/deflated archives, safe path handling, deterministic YOLO splits, and duplicate-filename safeguards.
-- SHA-256 source-image fingerprints in MaskForge metadata sidecars; imports verify image identity before replacing annotations.
+- SHA-256 source-image fingerprints in maskforge metadata sidecars; imports verify image identity before replacing annotations.
 
 ### Changed
-- Expanded annotation export interoperability with YOLO instance-segmentation labels, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON alongside CSV, MaskForge JSON, YOLO detection, and COCO.
-- Documented format-specific geometry conversion: box-only formats use enclosing boxes; polygon-based formats sample circles/ellipses; MaskForge metadata extensions retain exact native geometry where supported by the receiving format.
+- Expanded annotation export interoperability with YOLO instance-segmentation labels, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON alongside CSV, maskforge JSON, YOLO detection, and COCO.
+- Documented format-specific geometry conversion: box-only formats use enclosing boxes; polygon-based formats sample circles/ellipses; maskforge metadata extensions retain exact native geometry where supported by the receiving format.
 - Removed the fixed maximum width from the main content wrapper so the workspace uses the available screen width, retaining responsive side padding.
 - Styled image navigation as ‹ Prev and Next ›, with directional icons outside their labels.
 - Removed the inset left accent stripe from the active object-instance row while retaining its selected background and text styling.
@@ -53,7 +53,7 @@
 - Removed the polygon/polyline action strip from the floating tool dock; finish drafts with Enter and cancel with Escape.
 
 ### Architecture migration
-- Added annotation interchange actions for CSV, MaskForge JSON, YOLO detection labels, and COCO instance annotations, plus CSV/JSON/COCO import and an original-image vector-overlay preview.
+- Added annotation interchange actions for CSV, maskforge JSON, YOLO detection labels, and COCO instance annotations, plus CSV/JSON/COCO import and an original-image vector-overlay preview.
 - Introduced the canonical vector annotation geometry contract for points/circles, ellipses, rectangles, polylines, and polygons, including validation, bounds, translation, and native path tracing.
 - Added the native SVG vector editor as the active canvas: point, polyline, polygon, rectangle, circle, and ellipse geometry are created and rendered directly over the read-only source image.
 - Replaced pixel-based selection, movement, vertex editing, deletion, clear-all, and undo/redo with vector-object operations and snapshots.
