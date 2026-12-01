@@ -1371,3 +1371,41 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   background: transparent;
   box-shadow: none;
 }
+
+
+/* Reveal bulk actions as a contextual selection toolbar without an abrupt pop-in. */
+.pil-bulk-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-bottom: 0;
+  opacity: 0;
+  transform: translateY(-5px);
+  pointer-events: none;
+  transition: grid-template-rows 180ms ease, margin-bottom 180ms ease, opacity 140ms ease, transform 180ms ease;
+}
+.pil-bulk-reveal > .pil-bulk {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-color: transparent;
+  transition: padding 180ms ease, border-color 180ms ease;
+}
+.pil-bulk-reveal.is-visible {
+  grid-template-rows: 1fr;
+  margin-bottom: 14px;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.pil-bulk-reveal.is-visible > .pil-bulk {
+  padding: 9px 10px;
+  border-color: #3b424b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pil-bulk-reveal,
+  .pil-bulk-reveal > .pil-bulk {
+    transition: none;
+  }
+}
