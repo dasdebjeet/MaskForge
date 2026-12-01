@@ -1,4 +1,4 @@
-name: Code Quality & Build Verification
+name: TypeScript Checks & Production Build
 
 on:
   push:
@@ -17,12 +17,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: code-quality-${{ github.workflow }}-${{ github.ref }}
+  group: validation-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: TypeScript Validation & Production Build
+    name: TypeScript Checks and Production Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
