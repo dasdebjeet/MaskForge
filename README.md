@@ -36,7 +36,7 @@ The development branch currently includes:
 
 ### Vector and export model
 
-Semantic class identity and object identity remain separate metadata attached to each vector object. Explicit export produces a grayscale semantic PNG, an RGB-encoded instance PNG, and a JSON sidecar mapping class values and encoded instance values back to stable IDs and names. No raster mask is stored during normal editing or saving.
+Semantic class identity and object identity remain separate metadata attached to each vector object. Vector annotations can be exported as portable JSON. Explicit mask export produces a grayscale semantic PNG, an RGB-encoded instance PNG, and a JSON sidecar mapping class values and encoded instance values back to stable IDs and names. No raster mask is stored during normal editing or saving.
 
 ### Known limitations
 
