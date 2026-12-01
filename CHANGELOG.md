@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Reworked the per-image annotation preview into a format-aware inspector with a visual vector overlay, native MaskForge JSON view, and structured CSV-style table. Added compact responsive tabs, readable code styling, sticky table headers, and horizontally scrollable narrow-screen table layout.
+
 ### Added
 - Added `Ctrl/⌘ + ←` and `Ctrl/⌘ + →` shortcuts to browse previous/next images in the active dataset; navigation saves the current annotation first and respects dataset boundaries. Added both shortcuts to the bottom strip and shortcut guide.
 
