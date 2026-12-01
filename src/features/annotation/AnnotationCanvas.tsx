@@ -1385,8 +1385,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       else if (key === "+" || key === "=") zoomBy(1.2);
       else if (key === "-") zoomBy(1 / 1.2);
       else if (key === "0") resetView();
-      else if (key === "[") setBrushSize((value) => Math.max(1, value - 2));
-      else if (key === "]") setBrushSize((value) => Math.min(160, value + 2));
     }
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
