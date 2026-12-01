@@ -76,7 +76,10 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Export Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON.
 - [x] Document geometry-loss behavior and preserve native MaskForge geometry in extension metadata where available.
 - [x] Preview vector annotations over the original image before export.
-- [ ] Add dataset-wide export bundles (ZIP) with image files, labels, split manifests, and strict schema validation.
+- [x] Add format-specific dataset ZIP exports with source images, labels, metadata, configuration, and expected directory structures.
+- [x] Add matching format-specific dataset archive imports for MaskForge JSON, CSV, YOLO detection/segmentation, COCO, Pascal VOC, LabelMe, CVAT, and Supervisely.
+- [x] Validate filename/dimension matching and confirm before replacing annotations; persist imported annotations as editable vectors.
+- [ ] Add automated external-tool round-trip tests and strict schema validation against current target application releases.
 - [ ] Add a reproducible demo dataset and guided walkthrough.
 - [ ] Add end-to-end tests and accessibility review.
 - [ ] Publish architecture notes and a technical case study.
