@@ -27,11 +27,12 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 - [x] Define canonical typed vector geometry for points, lines, polygons, rectangles, circles, and ellipses.
 - [x] Add geometry validation, bounds calculation, translation, and native path tracing primitives.
+- [x] Add vector hit-testing, topmost-object lookup, vertex updates, and an on-demand rasterization utility (not yet wired to the export UI).
 - [x] Add a vector-object persistence field while preserving legacy records during staged migration.
 - [ ] Make vector objects the sole editable source of truth in the annotation canvas.
 - [ ] Replace raster-based selection, movement, deletion, and history with object-level operations.
 - [ ] Remove semantic/instance raster buffers from normal editor state and persistence.
-- [ ] Add explicit semantic-mask and instance-mask raster export from vector objects.
+- [ ] Connect the vector rasterization utility to an explicit semantic-mask and instance-mask export workflow.
 - [ ] Add legacy raster import/conversion with clear handling for shapes whose original geometry cannot be recovered.
 
 
