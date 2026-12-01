@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Changed
+- Make the image-library bulk action bar contextual: keep it hidden with no selected thumbnails, reveal it with a subtle height/fade transition on selection, and remove it when the selection is cleared without an abrupt pop-in.
+
+### Changed
 - Group every project action icon, including edit, overview, duplicate, import/export, archive/restore, and delete, inside the secondary-actions area.
 - Make project action hover/focus states colour-only, without background, border, movement, or layout changes.
 
