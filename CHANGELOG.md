@@ -4,7 +4,7 @@
 
 ### Added
 - Replaced brush and eraser with polyline, rectangle, circle, ellipse, and point tools; retained polygon, select, and pan in the compact 50px canvas dock.
-- Added drag previews for rectangle, circle, and ellipse, click-to-place polyline vertices, and single-click point marks without editable vertex nodes. Reduced geometric vertex handles and circle/ellipse tessellation for a cleaner canvas.
+- Added drag previews for rectangle, circle, and ellipse, click-to-place polyline vertices, and single-click point marks without editable vertex nodes. Reduced geometric vertex handles and circle/ellipse tessellation to 10 vertices. Point marks are compact circular dots, and the object-instance list scrolls independently.
 - Added a canvas-first annotation layout with a compact icon-only tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar with context-aware disabled states.
 - Added browser-local project, dataset, image, and annotation persistence using IndexedDB.
 - Added multi-image import, MIME/size validation, image dimension extraction, and WebP thumbnail generation.
