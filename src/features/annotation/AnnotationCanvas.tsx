@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Tag, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Dot, Download, FileUp, FileDown, ScanEye, Maximize2, Minimize2, CircleHelp, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Tag, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Dot, Download, FileUp, FileDown, ScanEye, Maximize2, Minimize2, X } from "lucide-react";
 import { getAnnotation, getOriginalImage, saveAnnotation, saveAnnotations } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
