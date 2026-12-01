@@ -9,6 +9,16 @@ import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imag
 import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
 import { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
 
+const QUICK_PROJECT_ID = "maskforge-quick-annotations";
+const QUICK_DATASET_ID = "maskforge-quick-images";
+
+function isStandaloneAnnotateRoute() {
+  const basePath = import.meta.env.BASE_URL;
+  const pathname = window.location.pathname;
+  const relativePath = pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname.replace(/^\\/+/, "");
+  return relativePath.replace(/^\\/+|\\/+$/g, "") === "annotate";
+}
+
 const navItems = [
   { label: "Overview", icon: Grid2X2 },
   { label: "Projects", icon: FolderKanban },
@@ -24,7 +34,7 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function App() {
+function DashboardApp() {
   const [activeNav, setActiveNav] = useState("Overview");
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
@@ -45,9 +55,12 @@ function App() {
     const [nextProjects, nextDatasets, nextImages, estimate] = await Promise.all([
       getProjects(), getDatasets(), getImages(), getStorageEstimate(),
     ]);
-    setProjects(nextProjects.sort((a, b) => b.updatedAt - a.updatedAt));
-    setDatasets(nextDatasets.sort((a, b) => b.createdAt - a.createdAt));
-    setImages(nextImages.map((image) => ({
+    const workspaceProjects = nextProjects.filter((project) => project.id !== QUICK_PROJECT_ID);
+    const workspaceDatasets = nextDatasets.filter((dataset) => dataset.id !== QUICK_DATASET_ID);
+    const workspaceImages = nextImages.filter((image) => image.projectId !== QUICK_PROJECT_ID);
+    setProjects(workspaceProjects.sort((a, b) => b.updatedAt - a.updatedAt));
+    setDatasets(workspaceDatasets.sort((a, b) => b.createdAt - a.createdAt));
+    setImages(workspaceImages.map((image) => ({
       id: image.id, projectId: image.projectId, datasetId: image.datasetId,
       name: image.name, mimeType: image.mimeType, size: image.size,
       width: image.width, height: image.height, createdAt: image.createdAt,
@@ -55,7 +68,7 @@ function App() {
     })));
     setStorageUsage(estimate?.usage ?? 0);
     setStorageQuota(estimate?.quota ?? 0);
-    if (!selectedProjectId && nextProjects[0]) setSelectedProjectId(nextProjects[0].id);
+    if (!selectedProjectId && workspaceProjects[0]) setSelectedProjectId(workspaceProjects[0].id);
   }
 
   useEffect(() => {
@@ -176,4 +189,138 @@ function App() {
     </div>
   );
 }
+
+function StandaloneAnnotate() {
+  const [images, setImages] = useState<ImportedImage[]>([]);
+  const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
+  const [dataset, setDataset] = useState<DatasetRecord | null>(null);
+  const [isReady, setIsReady] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const objectUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [projects, datasets, storedImages] = await Promise.all([getProjects(), getDatasets(), getImages()]);
+        let project = projects.find((item) => item.id === QUICK_PROJECT_ID);
+        if (!project) {
+          const now = Date.now();
+          project = { id: QUICK_PROJECT_ID, name: "Quick annotations", description: "Private image workspace for standalone annotation", createdAt: now, updatedAt: now };
+          await saveProject(project);
+        }
+        let quickDataset = datasets.find((item) => item.id === QUICK_DATASET_ID);
+        if (!quickDataset) {
+          quickDataset = { id: QUICK_DATASET_ID, projectId: QUICK_PROJECT_ID, name: "Quick images", imageCount: 0, createdAt: Date.now() };
+          await saveDataset(quickDataset);
+        }
+        const urls: string[] = [];
+        const quickImages = storedImages.filter((item) => item.projectId === QUICK_PROJECT_ID).map((item) => {
+          const thumbnailUrl = URL.createObjectURL(item.thumbnail);
+          urls.push(thumbnailUrl);
+          return { ...item, thumbnailUrl };
+        });
+        if (cancelled) {
+          urls.forEach((url) => URL.revokeObjectURL(url));
+          return;
+        }
+        objectUrls.current.push(...urls);
+        setImages(quickImages);
+        setDataset(quickDataset);
+        setIsReady(true);
+      } catch (error) {
+        if (!cancelled) {
+          setNotice(error instanceof Error ? error.message : "Could not prepare the annotation workspace.");
+          setIsReady(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      objectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      objectUrls.current = [];
+    };
+  }, []);
+
+  async function handleFiles(fileList: FileList | null) {
+    if (!fileList?.length || !dataset) return;
+    setIsImporting(true);
+    setNotice("");
+    setRejectedFiles([]);
+    try {
+      const result = await importImageFiles(QUICK_PROJECT_ID, QUICK_DATASET_ID, Array.from(fileList));
+      const nextImages = result.imported.map((item) => {
+        const thumbnailUrl = URL.createObjectURL(item.thumbnail);
+        objectUrls.current.push(thumbnailUrl);
+        return {
+          id: item.id, projectId: item.projectId, datasetId: item.datasetId, name: item.name,
+          mimeType: item.mimeType, size: item.size, width: item.width, height: item.height,
+          createdAt: item.createdAt, thumbnailUrl,
+        };
+      });
+      if (nextImages.length) {
+        await saveDataset({ ...dataset, imageCount: dataset.imageCount + nextImages.length });
+        setDataset((current) => current ? { ...current, imageCount: current.imageCount + nextImages.length } : current);
+        setImages((current) => [...current, ...nextImages]);
+        setActiveImage(nextImages[0]);
+        setNotice(nextImages.length === 1 ? "Image ready. Start annotating." : `${nextImages.length} images ready. Start annotating.`);
+      } else {
+        setNotice("No images were imported. Check the file format and size.");
+      }
+      setRejectedFiles(result.rejected);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Image import failed.");
+    } finally {
+      setIsImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  if (activeImage) {
+    return <main className="standalone-annotate-editor">
+      <AnnotationCanvas image={activeImage} images={images} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} />
+    </main>;
+  }
+
+  return <main className="standalone-annotate-page">
+    <div className="standalone-annotate-shell">
+      <header className="standalone-annotate-header">
+        <a className="standalone-brand-link" href={import.meta.env.BASE_URL} aria-label="maskforge home"><BrandMark /></a>
+        <span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span>
+      </header>
+      <section className="standalone-annotate-intro">
+        <span className="section-kicker">IMAGE ANNOTATION · NO SETUP REQUIRED</span>
+        <h1>Annotate images.<br /><em>Keep it simple.</em></h1>
+        <p>Upload an image, draw your annotations, and export them in the format you need. No project setup required.</p>
+        <div className="standalone-upload-panel">
+          <div className="standalone-upload-icon"><ImagePlus size={24} /></div>
+          <strong>{isImporting ? "Preparing your images…" : "Start with an image"}</strong>
+          <span>JPG, PNG, WebP, GIF, BMP or AVIF · Up to {formatBytes(MAX_IMAGE_SIZE_BYTES)} per image</span>
+          <button className="create-button" type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}>
+            <Upload size={15} /> {isImporting ? "Importing…" : "Choose images"}
+          </button>
+          {!isReady && <small>Preparing your local workspace…</small>}
+        </div>
+        {notice && <div className="standalone-notice" role="status">{notice}</div>}
+        {rejectedFiles.length > 0 && <div className="standalone-rejected"><strong>{rejectedFiles.length} file(s) skipped</strong>{rejectedFiles.map((file) => <span key={file.name}>{file.name} — {file.reason}</span>)}</div>}
+      </section>
+      {images.length > 0 && <section className="standalone-recent">
+        <div className="section-heading"><div><span className="section-kicker">THIS BROWSER</span><h2>Recent images <span className="heading-count">{images.length.toString().padStart(2, "0")}</span></h2></div><button className="text-button" onClick={() => fileRef.current?.click()}><Plus size={14} /> Add images</button></div>
+        <div className="standalone-image-grid">{images.map((image) => <button className="standalone-image-card" key={image.id} onClick={() => setActiveImage(image)}>
+          <img src={image.thumbnailUrl} alt="" /><span><strong>{image.name}</strong><small>{image.width} × {image.height} · {formatBytes(image.size)}</small></span><ArrowUpRight size={16} />
+        </button>)}</div>
+      </section>}
+      <footer className="standalone-annotate-footer"><span>maskforge · FREE IMAGE ANNOTATION WORKSPACE</span><span>LOCAL-FIRST BY DESIGN</span></footer>
+      <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleFiles(event.target.files)} />
+    </div>
+  </main>;
+}
+
+function App() {
+  return isStandaloneAnnotateRoute() ? <StandaloneAnnotate /> : <DashboardApp />;
+}
+
 export default App;
