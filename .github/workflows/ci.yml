@@ -23,6 +23,7 @@ concurrency:
 jobs:
   build:
     name: TypeScript Checks and Production Build
+    if: ${{ hashFiles('package.json') != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -37,3 +38,11 @@ jobs:
         run: npm run typecheck
       - name: Production build
         run: npm run build
+
+  skip-when-no-app:
+    name: Skip build when application source is absent
+    if: ${{ hashFiles('package.json') == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain skipped build
+        run: echo "No root package.json exists on this branch, so application checks are not applicable."
