@@ -27,6 +27,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 ## Milestone 2 — Annotation studio
 - [x] Add a standalone `/annotate` entry point with direct image upload, a project-free quick workflow, local persistence, and the shared vector annotation/export studio.
+- [x] Multi-select vectors with Ctrl/Cmd-click or marquee selection; drag and delete the selected group together.
+- [x] Copy selected vector groups with Ctrl/⌘+C and paste them into another image with Ctrl/⌘+V; retain the clipboard across image navigation and studio remounts in the same tab, scale the group to the target image while preserving relative spacing, preserve class mapping, keep the group in bounds, and create fresh vector and object-instance IDs in one undoable edit.
 - [x] Close all open export/import format menus before opening the annotation preview dialog.
 - [x] Confirm duplicate class-name merges in a Yes/No dialog; preserve the existing class identity and reassign annotations, instances, polygon records, and supported legacy mask labels project-wide.
 - [x] Use a 4px on-canvas point marker and a visibly smaller 5px hollow-circle Point toolbar SVG icon.
