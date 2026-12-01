@@ -22,10 +22,3 @@
 ### Changed
 - Extend project metadata with optional computer-vision task type and archive timestamp fields while remaining compatible with existing IndexedDB project records.
 
-### Added
-- Add project duplication, complete portable project backup/restore, and project overview statistics for annotation coverage and class distribution.
-- Add a dedicated local-first Projects workspace with project search, active/archived views, create/edit flows, task-type configuration, dataset/image summaries, archive/restore, and confirmed cascading deletion of project-owned local data.
-
-### Changed
-- Extend project metadata with optional computer-vision task type and archive timestamp fields while remaining compatible with existing IndexedDB project records.
-
