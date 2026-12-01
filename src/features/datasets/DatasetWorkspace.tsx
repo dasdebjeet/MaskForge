@@ -154,23 +154,29 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     </section>
 
     {!datasets.length ? <div className="dataset-first-empty"><div className="dataset-empty-symbol"><Database size={25}/></div><h2>Your dataset workspace starts here</h2><p>Create a collection above, then bring in images from the Image Library. Your original files stay in one place.</p></div> : <>
-      <div className="dataset-v2-layout dataset-studio-layout">
-        <aside className="dataset-v2-list dataset-collection-sidebar">
-          <div className="dataset-sidebar-heading"><div><span className="section-kicker">YOUR COLLECTIONS</span><small>{datasets.length} total</small></div><span className="dataset-sidebar-count">{datasets.length.toString().padStart(2, "0")}</span></div>
-          <div className="dataset-collection-items">
-            {datasets.map(dataset => {
-              const count = images.filter(image => (image.datasetIds ?? [image.datasetId]).includes(dataset.id)).length;
-              const projectCount = links.filter(link => link.datasetId === dataset.id).length;
-              const active = dataset.id === activeDataset?.id;
-              return <button key={dataset.id} className={"dataset-v2-item dataset-collection-item" + (active ? " active" : "")} aria-current={active ? "true" : undefined} onClick={() => { setActiveId(dataset.id); setSelectedImages([]); setShowAddImages(false); setLinkProjectId(""); }}>
-                <span className="dataset-collection-icon"><Database size={16}/></span><span className="dataset-collection-copy"><strong>{dataset.name}</strong><small>{count} images <i>·</i> {projectCount} projects</small></span><ArrowUpRight size={14} className="dataset-collection-arrow"/>
-              </button>;
-            })}
-          </div>
-          <div className="dataset-sidebar-note"><ImagePlus size={14}/><span>Images are referenced from your global library — never duplicated.</span></div>
-        </aside>
+      <section className="dataset-collection-browser" aria-label="Your dataset collections">
+        <div className="dataset-collection-browser-head">
+          <div><span className="section-kicker">DATASET LIBRARY</span><h2>Your collections</h2><p>Select a collection to manage its images, splits and project access.</p></div>
+          <span className="dataset-collection-total">{datasets.length} {datasets.length === 1 ? "collection" : "collections"}</span>
+        </div>
+        <div className="dataset-collection-grid">
+          {datasets.map(dataset => {
+            const count = images.filter(image => (image.datasetIds ?? [image.datasetId]).includes(dataset.id)).length;
+            const projectCount = links.filter(link => link.datasetId === dataset.id).length;
+            const active = dataset.id === activeDataset?.id;
+            return <button key={dataset.id} className={"dataset-collection-card" + (active ? " active" : "")} aria-current={active ? "true" : undefined} onClick={() => { setActiveId(dataset.id); setSelectedImages([]); setShowAddImages(false); setLinkProjectId(""); }}>
+              <span className="dataset-collection-card-icon"><Database size={18}/></span>
+              <span className="dataset-collection-card-main"><strong>{dataset.name}</strong><small>{dataset.description || "Reusable image collection"}</small></span>
+              <span className="dataset-collection-card-stats"><span><b>{count.toLocaleString()}</b><small>{count === 1 ? "image" : "images"}</small></span><i/><span><b>{projectCount.toLocaleString()}</b><small>{projectCount === 1 ? "project" : "projects"}</small></span></span>
+              <span className="dataset-collection-card-state">{active ? <><i/> Selected</> : "Open collection"}</span>
+              <ArrowUpRight size={15} className="dataset-collection-card-arrow"/>
+            </button>;
+          })}
+        </div>
+        <p className="dataset-collection-browser-note"><ImagePlus size={13}/> Images are referenced from your global library — never duplicated.</p>
+      </section>
 
-        {activeDataset && <div className="dataset-v2-detail dataset-studio-detail">
+      {activeDataset && <div className="dataset-v2-detail dataset-studio-detail">
           <div className="dataset-detail-topline"><span>COLLECTION OVERVIEW</span><span className="dataset-detail-id">ID / {activeDataset.id.slice(0, 8).toUpperCase()}</span></div>
           <div className="dataset-v2-detail-head dataset-studio-detail-head">
             <div><h2>{activeDataset.name}</h2><p>{activeDataset.description || "A reusable image collection for computer-vision workflows."}</p></div>
@@ -218,7 +224,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
           </section>
           <DatasetHealthPanel images={datasetImages} />
         </div>}
-      </div>
+
     </>}
   </section>;
 }
