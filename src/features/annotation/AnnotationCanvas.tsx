@@ -289,6 +289,18 @@ export function AnnotationCanvas({ image, onClose }: Props) {
     const {semanticMask,instanceMask,instanceValues}=rasterizeVectorAnnotations(annotationsRef.current,bitmap.width,bitmap.height);
     const download=(data:Uint8Array|Uint32Array,name:string,channels:1|4)=>{const c=document.createElement("canvas");c.width=bitmap.width;c.height=bitmap.height;const ctx=c.getContext("2d");if(!ctx)return;const pixels=ctx.createImageData(c.width,c.height);for(let i=0;i<data.length;i++){const value=data[i];if(channels===1){pixels.data[i*4]=value;pixels.data[i*4+1]=value;pixels.data[i*4+2]=value;pixels.data[i*4+3]=value?255:0;}else{pixels.data[i*4]=value&255;pixels.data[i*4+1]=(value>>>8)&255;pixels.data[i*4+2]=(value>>>16)&255;pixels.data[i*4+3]=value?255:0;}}ctx.putImageData(pixels,0,0);c.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);},"image/png");};
     download(semanticMask,`${image.name.replace(/\.[^.]+$/,"")}-semantic.png`,1);download(instanceMask,`${image.name.replace(/\.[^.]+$/,"")}-instances.png`,4);
+    const mapping = {
+      classes: classes.map(({ id, value, name, color }) => ({ id, value, name, color })),
+      instances: [...instanceValues.entries()].map(([id, value]) => ({ value, id, name: instances.find(instance => instance.id === id)?.name ?? "Object" })),
+      instanceEncoding: "24-bit little-endian RGB; 0 is background",
+    };
+    const mappingBlob = new Blob([JSON.stringify(mapping, null, 2)], { type: "application/json" });
+    const mappingUrl = URL.createObjectURL(mappingBlob);
+    const mappingLink = document.createElement("a");
+    mappingLink.href = mappingUrl;
+    mappingLink.download = `${image.name.replace(/\\.[^.]+$/, "")}-mapping.json`;
+    mappingLink.click();
+    URL.revokeObjectURL(mappingUrl);
   }
 
   useEffect(()=>{function keydown(event:KeyboardEvent){const target=event.target;if(target instanceof HTMLElement&&(target.isContentEditable||target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement))return;const key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey;if(mod&&key==="z"){event.preventDefault();event.shiftKey?redo():undo();return;}if(mod&&key==="y"){event.preventDefault();redo();return;}if(mod&&key==="s"){event.preventDefault();void save();return;}if(mod||event.altKey)return;if((key==="delete"||key==="backspace")&&selectedId){event.preventDefault();deleteSelected();return;}if(key==="escape"){draftRef.current=null;setDraft(null);setMarquee(null);return;}if(key==="enter"&&(tool==="polygon"||tool==="polyline")){event.preventDefault();finishDraft();return;}const next:Tool|null=key==="s"?"select":key==="v"?"pan":key==="l"?"polyline":key==="p"?"polygon":key==="r"?"rectangle":key==="c"?"circle":key==="o"?"ellipse":key==="."?"point":null;if(next){setTool(next);draftRef.current=null;setDraft(null);}else if(key==="m")setShowAnnotations(v=>!v);else if(key==="+"||key==="=")setZoom(v=>Math.min(MAX_ZOOM,v*1.2));else if(key==="-")setZoom(v=>Math.max(MIN_ZOOM,v/1.2));else if(key==="0"){setZoom(1);setOffset({x:0,y:0});}}
