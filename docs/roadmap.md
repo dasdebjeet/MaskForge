@@ -1,6 +1,6 @@
 # maskforge roadmap
 
-This roadmap tracks shipped foundations separately from remaining product work. A checked item means the capability exists in the current development branch; it does not imply every browser/device interaction has received manual QA.
+This roadmap tracks shipped foundations separately from remaining product work. A checked item means the capability exists in the current development branch; it does not imply every browser/device interaction has received manual QA. The broader product direction, target data model, storage strategy, annotation provenance, semi-supervised workflow, and milestone exit criteria are documented in [the development plan](./development-plan.md).
 
 ## Milestone 0 — Foundation
 
