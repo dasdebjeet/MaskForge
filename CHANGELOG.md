@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Removed the polygon/polyline action strip from the floating tool dock; finish drafts with Enter and cancel with Escape.
+
 ### Architecture migration
 - Introduced the canonical vector annotation geometry contract for points/circles, ellipses, rectangles, polylines, and polygons, including validation, bounds, translation, and native path tracing.
 - Added the native SVG vector editor as the active canvas: point, polyline, polygon, rectangle, circle, and ellipse geometry are created and rendered directly over the read-only source image.

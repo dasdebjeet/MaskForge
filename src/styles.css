@@ -501,14 +501,6 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .studio-editor-body .studio-viewport { min-height: 380px; }
 }
 
-.studio-dock-polygon-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 34px; padding-top: 6px; border-top: 1px solid #353a42; color: #9298a2; font: 7px var(--mono); text-align: center; }
-.studio-dock-polygon-actions span { grid-column: 1 / -1; }
-.studio-dock-polygon-actions button { height: 25px; border: 1px solid #41464e; border-radius: 4px; color: #c8c4bc; background: #252930; font-size: 13px; }
-.studio-dock-polygon-actions button:disabled { opacity: .3; cursor: not-allowed; }
-.studio-dock-polygon-actions button:last-child:not(:disabled) { color: #ff9a78; border-color: #80513e; }
-
-
-
 /* Floating geometric annotation dock */
 .studio-tool-dock {
   top: 50%;
@@ -540,31 +532,6 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   border-color: #95634e;
   background: linear-gradient(145deg, #493027, #302521);
   box-shadow: inset 0 0 0 1px rgb(255 154 120 / 10%), 0 2px 8px #0003;
-}
-.studio-dock-polygon-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  width: 100%;
-  padding-top: 7px;
-  border-top: 1px solid #3a4049;
-  color: #9298a2;
-  font: 7px var(--mono);
-  text-align: center;
-}
-.studio-dock-polygon-actions span { grid-column: 1 / -1; }
-.studio-dock-polygon-actions button {
-  height: 24px;
-  border: 1px solid #41464e;
-  border-radius: 4px;
-  color: #c8c4bc;
-  background: #252930;
-  font-size: 13px;
-}
-.studio-dock-polygon-actions button:disabled { opacity: .3; cursor: not-allowed; }
-.studio-dock-polygon-actions button:last-child:not(:disabled) {
-  color: #ff9a78;
-  border-color: #80513e;
 }
 .studio-canvas.tool-polyline,
 .studio-canvas.tool-polygon,
