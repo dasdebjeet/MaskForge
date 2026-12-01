@@ -101,12 +101,21 @@ function cvatXml(images:DatasetImage[]) {
 }
 function superviselyMeta(images:DatasetImage[]) {
   const classes=new Map<string,AnnotationClass>();images.forEach(i=>i.bundle.classes.forEach(c=>classes.set(c.id,c)));
-  return {classes:classOrder([...classes.values()]).map((c,index)=>({title:c.name,shape:"polygon",color:c.color,geometry_config:{},id:index+1,hotkey:"",maskforge_id:c.id,maskforge_value:c.value})),tags:[],projectType:"images",projectSettings:{}};
+  return {
+    classes:classOrder([...classes.values()]).map((c,index)=>({title:c.name,shape:"polygon",color:c.color,geometry_config:{},id:index+1,hotkey:"",maskforge_id:c.id,maskforge_value:c.value})),
+    tags:[{name:"@label-group-id",value_type:"any_string",color:"#FF0000",id:1,hotkey:"",applicable_type:"objectsOnly",classes:[],target_type:"all"}],
+    projectType:"images",projectSettings:{}
+  };
 }
 function superviselyAnnotation(image:DatasetImage) {
-  return {description:"",name:image.name,size:{height:image.height,width:image.width},tags:[],objects:image.bundle.annotations.map(a=>{
-    const cls=image.bundle.classes.find(c=>c.id===a.classId);
-    return {description:"",geometryType:"polygon",tags:[],classTitle:cls?.name??a.classId,points:{exterior:polygon(a.geometry).map(p=>[p.x,p.y]),interior:[]},
+  const orderedClasses=classOrder(image.bundle.classes);
+  return {description:"",name:image.name,size:{height:image.height,width:image.width},tags:[],objects:image.bundle.annotations.map((a,index)=>{
+    const cls=orderedClasses.find(c=>c.id===a.classId),classId=orderedClasses.findIndex(c=>c.id===a.classId)+1;
+    const instance=image.bundle.instances.find(item=>item.id===a.instanceId);
+    const tags=instance?[{name:"@label-group-id",value:instance.id,labelerLogin:"maskforge"}]:[];
+    return {id:index+1,classId,description:"",geometryType:"polygon",labelerLogin:"maskforge",
+      createdAt:new Date(a.createdAt).toISOString(),updatedAt:new Date(a.updatedAt).toISOString(),tags,
+      classTitle:cls?.name??a.classId,points:{exterior:polygon(a.geometry).map(p=>[p.x,p.y]),interior:[]},
       maskforge:{id:a.id,classId:a.classId,classValue:a.classValue,instanceId:a.instanceId??null,geometry:a.geometry}};
   })};
 }
@@ -337,7 +346,7 @@ function parseSupervisely(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
       if(!geometry&&o.geometryType==="point"&&pts.length)geometry={type:"point",center:pts[0],radius:3};
       if(!geometry&&o.geometryType==="line"&&pts.length>=2)geometry={type:"line",points:pts,strokeWidth:2};
       if(!geometry&&pts.length>=3)geometry={type:"polygon",points:pts};
-      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:Number(mf?.classValue??cls.value),instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
+      if(geometry){const groupTag=(o.tags||[]).find((tag:any)=>tag.name==="@label-group-id");annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:Number(mf?.classValue??cls.value),instanceId:mf?.instanceId||groupTag?.value||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});}
     });return bundleFor(name,Number(raw.size?.width||0),Number(raw.size?.height||0),annotations,classes);});
 }
 export async function importDatasetArchive(file:File,format:DatasetFormat):Promise<ImportedDatasetItem[]> {
