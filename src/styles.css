@@ -2011,3 +2011,8 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .dataset-access-project { gap:7px; padding:8px; }
   .dataset-access-connected { font-size:7px; }
 }
+
+/* Keep split menus visible above neighbouring image rows. */
+.dataset-studio-image-list { overflow:visible; }
+.dataset-studio-image-row { position:relative; overflow:visible; }
+.dataset-image-split-picker .pil-dropdown-menu { top:auto; bottom:calc(100% + 6px); }
