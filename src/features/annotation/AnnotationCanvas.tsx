@@ -5,7 +5,7 @@ import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } fro
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage } from "../datasets/types";
 import { exportAnnotationsCsv, exportAnnotationsJson, exportAnnotationsYolo, exportAnnotationsYoloSegmentation, exportAnnotationsCoco, exportAnnotationsPascalVoc, exportAnnotationsLabelMe, exportAnnotationsCvat, exportAnnotationsSupervisely, importAnnotationFile } from "./annotationFormats";
-import { createDatasetArchive, downloadArchive, importDatasetArchive, type DatasetFormat } from "./datasetArchiveFormats";
+import { createDatasetArchive, downloadArchive, hashBlob, importDatasetArchive, type DatasetFormat } from "./datasetArchiveFormats";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
 type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; handle?: string; original?: VectorAnnotation; moved?: boolean };
@@ -410,6 +410,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
       if(!matches.length)throw new Error("No image filenames in this archive match the currently selected dataset. Import images first or use an archive from this dataset.");
       const dimensionMismatch=matches.find(({entry,target})=>entry.width>0&&entry.height>0&&(entry.width!==target.width||entry.height!==target.height));
       if(dimensionMismatch)throw new Error("Image dimensions do not match for "+dimensionMismatch.target.name+". No annotations were changed.");
+      const hashMismatch=await Promise.all(matches.map(async ({entry,target})=>{if(!entry.sourceHash)return false;const original=await getOriginalImage(target.id);if(!original)throw new Error("Original image is missing from local storage: "+target.name);return (await hashBlob(original))!==entry.sourceHash;}));
+      const mismatchIndex=hashMismatch.findIndex(Boolean);if(mismatchIndex>=0)throw new Error("The image content does not match the archive for "+matches[mismatchIndex].target.name+". No annotations were changed.");
       if(!window.confirm("Import "+matches.length+" image annotation sets into this dataset? Existing annotations for matching images will be replaced."))return;
       const records=matches.map(({entry,target})=>({id:target.id,imageId:target.id,width:target.width,height:target.height,classes:entry.bundle.classes,instances:entry.bundle.instances,vectorObjects:entry.bundle.annotations,updatedAt:Date.now()} satisfies AnnotationRecord));
       await saveAnnotations(records);
