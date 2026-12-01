@@ -190,3 +190,28 @@ export async function saveProjectClasses(projectId: string, classes: AnnotationC
     tx.onabort = () => reject(tx.error ?? new Error("Project class save was aborted."));
   });
 }
+
+/** Atomically removes a project class and persists the cleaned annotations for every image. */
+export async function deleteProjectClassData(projectId: string, classes: AnnotationClass[], annotations: StoredAnnotationRecord[]): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["projects", "annotations"], "readwrite");
+    const projects = tx.objectStore("projects");
+    const request = projects.get(projectId);
+    request.onsuccess = () => {
+      const project = request.result as ProjectRecord | undefined;
+      if (!project) {
+        tx.abort();
+        reject(new Error("The project could not be found while deleting its class."));
+        return;
+      }
+      projects.put({ ...project, classes, updatedAt: Date.now() });
+      const store = tx.objectStore("annotations");
+      annotations.forEach((annotation) => store.put(annotation));
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load the project before deleting its class."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not delete the class and its annotations."));
+    tx.onabort = () => reject(tx.error ?? new Error("Class deletion was cancelled."));
+  });
+}
