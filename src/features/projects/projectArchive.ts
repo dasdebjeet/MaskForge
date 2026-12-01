@@ -110,8 +110,8 @@ async function importBundle(bundle: Bundle, duplicateName?: string): Promise<Pro
     throw new Error("This is not a supported MaskForge project archive.");
   }
   const newProjectId = crypto.randomUUID();
-  const datasetIds = new Map(bundle.datasets.map((dataset) => [dataset.id, crypto.randomUUID()]));
-  const imageIds = new Map(bundle.images.map((image) => [image.id, crypto.randomUUID()]));
+  const datasetIds = new Map<string, string>(bundle.datasets.map((dataset) => [dataset.id, crypto.randomUUID()]));
+  const imageIds = new Map<string, string>(bundle.images.map((image) => [image.id, crypto.randomUUID()]));
   const project: ProjectRecord = {
     ...bundle.project, id: newProjectId, name: duplicateName ?? bundle.project.name,
     archivedAt: undefined, createdAt: Date.now(), updatedAt: Date.now(),
@@ -126,7 +126,7 @@ async function importBundle(bundle: Bundle, duplicateName?: string): Promise<Pro
       preview: {
         ...metadata, id: imageIds.get(image.id)!, projectId: newProjectId,
         projectIds: [newProjectId],
-        datasetId: datasetIds.get(image.datasetId) ?? mappedDatasetIds[0],
+        datasetId: (datasetIds.get(image.datasetId) ?? mappedDatasetIds[0])!,
         datasetIds: mappedDatasetIds,
         thumbnail: new Blob([fromBase64(thumbnail)], { type: "image/webp" }),
       },
