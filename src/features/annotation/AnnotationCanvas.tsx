@@ -6,7 +6,7 @@ import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, t
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage } from "../datasets/types";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
-type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "marquee"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; original?: VectorAnnotation; moved?: boolean };
+type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; original?: VectorAnnotation; moved?: boolean };
 type Draft = { tool: "polyline" | "polygon"; points: VectorPoint[] } | { tool: "rectangle" | "circle" | "ellipse"; start: VectorPoint; end: VectorPoint } | null;
 type Props = { image: ImportedImage; onClose: () => void };
 const DEFAULT_CLASS: AnnotationClass = { id: "foreground", value: 1, name: "Foreground", color: "#ff7048" };
@@ -18,6 +18,39 @@ function hueToHex(hue: number) {
   const rgb = hue < 60 ? [c,x,0] : hue < 120 ? [x,c,0] : hue < 180 ? [0,c,x] : hue < 240 ? [0,x,c] : hue < 300 ? [x,0,c] : [c,0,x];
   const m = l - c / 2;
   return "#" + rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2,"0")).join("");
+}
+function geometryHandles(geometry: VectorGeometry): { key: string; point: VectorPoint }[] {
+  if (geometry.type === "rectangle") {
+    const x0=geometry.x, y0=geometry.y, x1=geometry.x+geometry.width, y1=geometry.y+geometry.height;
+    return [{key:"nw",point:{x:x0,y:y0}},{key:"ne",point:{x:x1,y:y0}},{key:"se",point:{x:x1,y:y1}},{key:"sw",point:{x:x0,y:y1}}];
+  }
+  if (geometry.type === "circle") return [
+    {key:"n",point:{x:geometry.center.x,y:geometry.center.y-geometry.radius}},
+    {key:"e",point:{x:geometry.center.x+geometry.radius,y:geometry.center.y}},
+    {key:"s",point:{x:geometry.center.x,y:geometry.center.y+geometry.radius}},
+    {key:"w",point:{x:geometry.center.x-geometry.radius,y:geometry.center.y}},
+  ];
+  if (geometry.type === "ellipse") return [
+    {key:"n",point:{x:geometry.center.x,y:geometry.center.y-geometry.radiusY}},
+    {key:"e",point:{x:geometry.center.x+geometry.radiusX,y:geometry.center.y}},
+    {key:"s",point:{x:geometry.center.x,y:geometry.center.y+geometry.radiusY}},
+    {key:"w",point:{x:geometry.center.x-geometry.radiusX,y:geometry.center.y}},
+  ];
+  return [];
+}
+function resizeVectorObject(annotation: VectorAnnotation, handle: string, point: VectorPoint): VectorAnnotation {
+  const geometry=annotation.geometry;
+  let next: VectorGeometry=geometry;
+  if(geometry.type==="rectangle"){
+    const anchors:Record<string,VectorPoint>={nw:{x:geometry.x+geometry.width,y:geometry.y+geometry.height},ne:{x:geometry.x,y:geometry.y+geometry.height},se:{x:geometry.x,y:geometry.y},sw:{x:geometry.x+geometry.width,y:geometry.y}};
+    const anchor=anchors[handle];
+    if(anchor) next={type:"rectangle",x:Math.min(anchor.x,point.x),y:Math.min(anchor.y,point.y),width:Math.max(0.5,Math.abs(point.x-anchor.x)),height:Math.max(0.5,Math.abs(point.y-anchor.y))};
+  } else if(geometry.type==="circle") {
+    next={...geometry,radius:Math.max(0.5,Math.hypot(point.x-geometry.center.x,point.y-geometry.center.y))};
+  } else if(geometry.type==="ellipse") {
+    next={...geometry,radiusX:Math.max(0.5,handle==="e"||handle==="w"?Math.abs(point.x-geometry.center.x):geometry.radiusX),radiusY:Math.max(0.5,handle==="n"||handle==="s"?Math.abs(point.y-geometry.center.y):geometry.radiusY)};
+  }
+  return {...annotation,geometry:next,updatedAt:Date.now()};
 }
 function svgPath(points: VectorPoint[], close = false) {
   return points.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" ") + (close ? " Z" : "");
@@ -233,6 +266,10 @@ export function AnnotationCanvas({ image, onClose }: Props) {
     }
     if (tool==="rectangle" || tool==="circle" || tool==="ellipse") { const next={tool,start:point,end:point} as Draft; draftRef.current=next; setDraft(next); return; }
     const tolerance=8/(imageRect?.scale ?? 1);
+    if (selected) {
+      const handle=geometryHandles(selected.geometry).find(item=>Math.hypot(item.point.x-point.x,item.point.y-point.y)<=tolerance);
+      if(handle){dragRef.current={pointerId:event.pointerId,kind:"resize",start:point,last:point,annotationId:selected.id,handle:handle.key,original:structuredClone(selected)};return;}
+    }
     if (selected && (selected.geometry.type==="polygon" || selected.geometry.type==="line")) {
       const points=selected.geometry.points;
       const vertex=points.findIndex(p=>Math.hypot(p.x-point.x,p.y-point.y)<=tolerance);
@@ -252,6 +289,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
       if(drag.kind==="pan"){setOffset(v=>({x:v.x+event.clientX-drag.last.x,y:v.y+event.clientY-drag.last.y}));drag.last={x:event.clientX,y:event.clientY};return;}
+      if(drag.kind==="resize" && drag.original && drag.annotationId && drag.handle){const next=resizeVectorObject(drag.original,drag.handle,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);drag.moved=true;return;}
       if(drag.kind==="move" && drag.original && drag.annotationId){const next=translateVectorAnnotation(drag.original,{x:point.x-drag.start.x,y:point.y-drag.start.y});annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);drag.moved=true;return;}
       if(drag.kind==="vertex" && drag.original && drag.annotationId && drag.vertexIndex!==undefined){const next=moveVectorVertex(drag.original,drag.vertexIndex,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);setVertexPreview({id:drag.annotationId,index:drag.vertexIndex,point});drag.moved=true;return;}
       if(drag.kind==="marquee"){setMarquee({x:Math.min(drag.start.x,point.x),y:Math.min(drag.start.y,point.y),width:Math.abs(point.x-drag.start.x),height:Math.abs(point.y-drag.start.y)});return;}
@@ -264,7 +302,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
   function handlePointerUp(event: ReactPointerEvent<SVGSVGElement>) {
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
-      if(drag.kind==="move" || drag.kind==="vertex"){
+      if(drag.kind==="move" || drag.kind==="vertex" || drag.kind==="resize"){
         if(drag.moved){undoRef.current.push(drag.original ? annotationsRef.current.map(a=>a.id===drag.annotationId?structuredClone(drag.original!):structuredClone(a)) : []); if(undoRef.current.length>50)undoRef.current.shift();redoRef.current=[];setSaveMessage("UNSAVED CHANGES");}
         setVertexPreview(null);
       }
@@ -324,6 +362,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
       {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} viewBox={`0 0 ${bitmapRef.current.width} ${bitmapRef.current.height}`} style={{left:rect.x,top:rect.y,width:rect.width,height:rect.height}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
         {showAnnotations&&annotations.map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,annotation.id===selectedId))}
         {showAnnotations&&selected&& (selected.geometry.type==="polygon"||selected.geometry.type==="line")&&selected.geometry.points.map((p,index)=><circle key={index} cx={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.x:p.x} cy={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.y:p.y} r={4} fill="#ff9a38" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+        {showAnnotations&&selected&&geometryHandles(selected.geometry).map(handle=><circle key={handle.key} cx={handle.point.x} cy={handle.point.y} r={5} fill="#e9eee9" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
         {draftGeometry&&geometryElement({id:"draft",classId:activeClass.id,classValue:activeClass.value,geometry:draftGeometry,createdAt:0,updatedAt:0},activeClass.color,false)}
         {marquee&&<rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} fill="#ff9a78" fillOpacity={0.08} stroke="#ff9a78" strokeDasharray="7 4" vectorEffect="non-scaling-stroke"/>}
       </svg>}
