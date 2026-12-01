@@ -57,12 +57,19 @@ function resizeVectorObject(annotation: VectorAnnotation, handle: string, point:
 function svgPath(points: VectorPoint[], close = false) {
   return points.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" ") + (close ? " Z" : "");
 }
-function geometryElement(annotation: VectorAnnotation, color: string, selected: boolean) {
+function geometryElement(annotation: VectorAnnotation, color: string, selected: boolean, displayScale = 1) {
   const g = annotation.geometry;
-  const common = { stroke: selected ? "#fff0a8" : color, strokeWidth: selected ? 2.5 : 2, vectorEffect: "non-scaling-stroke" as const, fill: g.type === "line" ? "none" : color, fillOpacity: g.type === "line" ? 0 : g.type === "point" ? 1 : selected ? 0.12 : 0.2 };
+  if (g.type === "point") {
+    const radius = 6 / Math.max(displayScale, 0.0001);
+    return <g key={annotation.id}>
+      {selected && <circle cx={g.center.x} cy={g.center.y} r={8 / Math.max(displayScale, 0.0001)} fill="none" stroke="#fff0a8" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
+      <circle cx={g.center.x} cy={g.center.y} r={radius} fill={color} stroke="#101419" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+    </g>;
+  }
+  const common = { stroke: selected ? "#fff0a8" : color, strokeWidth: selected ? 2.5 : 2, vectorEffect: "non-scaling-stroke" as const, fill: g.type === "line" ? "none" : color, fillOpacity: g.type === "line" ? 0 : selected ? 0.12 : 0.2 };
   let shape;
   switch (g.type) {
-    case "point": shape = <circle cx={g.center.x} cy={g.center.y} r={g.radius} {...common} />; break;
+    case "point": return null;
     case "circle": shape = <circle cx={g.center.x} cy={g.center.y} r={g.radius} {...common} />; break;
     case "ellipse": shape = <ellipse cx={g.center.x} cy={g.center.y} rx={g.radiusX} ry={g.radiusY} transform={`rotate(${(g.rotation ?? 0) * 180 / Math.PI} ${g.center.x} ${g.center.y})`} {...common} />; break;
     case "rectangle": shape = <rect x={g.x} y={g.y} width={g.width} height={g.height} {...common} />; break;
@@ -303,7 +310,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
     const bitmap=bitmapRef.current;
     const inside=!!bitmap&&point.x>=0&&point.y>=0&&point.x<bitmap.width&&point.y<bitmap.height;
     if(!inside)return;
-    if (tool==="point") { const annotation=makeAnnotation({type:"point",center:point,radius:2.5}); updateAnnotations([...annotationsRef.current,annotation]); setSelectedId(annotation.id); return; }
+    if (tool==="point") { const annotation=makeAnnotation({type:"point",center:point,radius:4}); updateAnnotations([...annotationsRef.current,annotation]); setSelectedId(annotation.id); return; }
     if (tool==="polygon" || tool==="polyline") {
       const current=draftRef.current;
       const next = current && current.tool===tool ? {...current,points:[...current.points,point]} as Draft : {tool,points:[point]} as Draft;
@@ -531,7 +538,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
       <canvas ref={imageCanvasRef} className={bitmapReady?"studio-canvas":"studio-canvas is-hidden"} aria-label={`Original image ${image.name}`}/>
       {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} aria-label="Vector annotation interaction layer" viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
         <g transform={`translate(${rect.x} ${rect.y}) scale(${rect.scale})`}>
-        {showAnnotations&&annotations.map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,annotation.id===selectedId))}
+        {showAnnotations&&annotations.map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,annotation.id===selectedId,rect.scale))}
         {showAnnotations&&selected&& (selected.geometry.type==="polygon"||selected.geometry.type==="line")&&selected.geometry.points.map((p,index)=><circle key={index} cx={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.x:p.x} cy={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.y:p.y} r={3/rect.scale} fill="#ff9a38" stroke="#ffffff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
         {showAnnotations&&selected&&geometryHandles(selected.geometry).map(handle=><circle key={handle.key} cx={handle.point.x} cy={handle.point.y} r={4/rect.scale} fill="#e9eee9" stroke="#ffffff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
         {draftGeometry&&geometryElement({id:"draft",classId:activeClass.id,classValue:activeClass.value,geometry:draftGeometry,createdAt:0,updatedAt:0},activeClass.color,false)}
