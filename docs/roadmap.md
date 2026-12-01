@@ -101,7 +101,6 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Validate filename/dimension matching and confirm before replacing annotations; persist imported annotations as editable vectors.
 - [ ] Add automated external-tool round-trip tests and strict schema validation against current target application releases.
 - [x] Improve COCO interoperability with standard metadata, stable category references, and reconstructed object-instance records on import; manual VGG Annotator COCO round-trip QA remains outstanding.
-- [x] Export native VIA 2.x project JSON using VIA's filename-plus-file-size image key, so annotations can be imported into an image already opened in VGG Annotator.
 - [ ] Add a reproducible demo dataset and guided walkthrough.
 - [ ] Add end-to-end tests and accessibility review.
 - [ ] Publish architecture notes and a technical case study.
