@@ -158,3 +158,35 @@ export async function saveAnnotations(annotations: AnnotationRecord[]): Promise<
     tx.onabort = () => reject(tx.error ?? new Error("Annotation import transaction was aborted."));
   });
 }
+
+
+export async function getProject(projectId: string): Promise<ProjectRecord | undefined> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("projects", "readonly").objectStore("projects").get(projectId);
+    request.onsuccess = () => resolve(request.result as ProjectRecord | undefined);
+    request.onerror = () => reject(request.error ?? new Error("Could not load the project."));
+  });
+}
+
+export async function saveProjectClasses(projectId: string, classes: AnnotationClass[]): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("projects", "readwrite");
+    const store = tx.objectStore("projects");
+    const request = store.get(projectId);
+    request.onsuccess = () => {
+      const project = request.result as ProjectRecord | undefined;
+      if (!project) {
+        tx.abort();
+        reject(new Error("The project could not be found while saving its classes."));
+        return;
+      }
+      store.put({ ...project, classes, updatedAt: Date.now() });
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load project classes."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not save project classes."));
+    tx.onabort = () => reject(tx.error ?? new Error("Project class save was aborted."));
+  });
+}
