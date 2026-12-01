@@ -51,7 +51,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Persist annotations locally and reload them when reopening an image.
 - [x] Add stable instance metadata linked to vector-created objects.
 - [x] Define instance-level selection workflows for vector annotations.
-- [ ] Complete mobile touch interaction for dragging selected masks and polygon nodes.
+- [x] Implement touch-pointer dragging and two-finger pinch zoom in the vector viewport. Physical-device QA remains outstanding.
 - [ ] Add automated browser-level tests for annotation interactions.
 
 ## Milestone 3 — Assisted annotation
