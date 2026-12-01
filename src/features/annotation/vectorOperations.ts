@@ -107,6 +107,7 @@ export function rasterizeVectorAnnotations(
   if (!context) throw new Error("This browser could not create an export surface.");
   const semanticMask = new Uint8Array(width * height);
   const instanceMask = new Uint32Array(width * height);
+  const instanceValues = new Map<string, number>();
 
   for (const annotation of annotations) {
     const geometry = annotation.geometry;
@@ -143,10 +144,13 @@ export function rasterizeVectorAnnotations(
     for (let pixel = 0; pixel < semanticMask.length; pixel += 1) {
       if (pixels[pixel * 4 + 3] === 0) continue;
       semanticMask[pixel] = annotation.classValue;
-      instanceMask[pixel] = annotation.instanceId
-        ? Number.parseInt(annotation.instanceId.replace(/-/g, "").slice(0, 8), 16) >>> 0
-        : 0;
+      if (annotation.instanceId) {
+        if (!instanceValues.has(annotation.instanceId)) instanceValues.set(annotation.instanceId, instanceValues.size + 1);
+        instanceMask[pixel] = instanceValues.get(annotation.instanceId)!;
+      } else {
+        instanceMask[pixel] = 0;
+      }
     }
   }
-  return { semanticMask, instanceMask };
+  return { semanticMask, instanceMask, instanceValues };
 }
