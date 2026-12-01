@@ -200,6 +200,7 @@ function DashboardApp() {
               images={images}
               datasets={datasets}
               links={projectDatasetLinks}
+              isImporting={isImporting}
               onImportImages={() => libraryFileRef.current?.click()}
               onOpenImage={(image) => {
                 const datasetId = (image.datasetIds ?? [image.datasetId]).find(id => selectedDatasetIds.includes(id));
