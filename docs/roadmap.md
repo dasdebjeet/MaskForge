@@ -29,25 +29,26 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add geometry validation, bounds calculation, translation, and native path tracing primitives.
 - [x] Add vector hit-testing, topmost-object lookup, vertex updates, and an on-demand rasterization utility (not yet wired to the export UI).
 - [x] Add a vector-object persistence field while preserving legacy records during staged migration.
-- [ ] Make vector objects the sole editable source of truth in the annotation canvas.
-- [ ] Replace raster-based selection, movement, deletion, and history with object-level operations.
-- [ ] Remove semantic/instance raster buffers from normal editor state and persistence.
-- [ ] Connect the vector rasterization utility to an explicit semantic-mask and instance-mask export workflow.
-- [ ] Add legacy raster import/conversion with clear handling for shapes whose original geometry cannot be recovered.
+- [x] Make vector objects the sole editable source of truth in the annotation canvas.
+- [x] Replace raster-based selection, movement, deletion, and history with object-level operations.
+- [x] Remove semantic/instance raster buffers from normal editor state and persistence for newly saved records.
+- [x] Connect vector rasterization to explicit semantic-mask and instance-mask PNG export.
+- [x] Add legacy raster import/conversion using exact-coverage vector rectangles; document that original primitive boundaries cannot be recovered.
 
 
 - [x] Build a zoomable and pannable image viewport with source-pixel coordinate mapping.
-- [x] Add polyline, polygon, rectangle, circle, ellipse, and point annotation tools.
-- [x] Add polygon drawing with persisted vector vertices.
-- [x] Implement semantic label raster and class palette.
-- [x] Add mask visibility, selection, movement, deletion, and polygon vertex editing.
-- [x] Add undo/redo and keyboard shortcuts for supported annotation operations.
+- [x] Add native vector polyline, polygon, rectangle, circle, ellipse, and point annotation tools.
+- [x] Add polygon drawing with persisted vector vertices and closed paths.
+- [x] Render vector objects directly over the read-only source image at every zoom level.
+- [x] Add vector visibility, hit-tested selection, movement, deletion, and polygon/polyline vertex editing.
+- [x] Add vector-object undo/redo and keyboard shortcuts.
+- [x] Add explicit semantic and instance PNG export from vector geometry.
 - [x] Consolidate the annotation UI into a canvas-first tool dock, in-canvas zoom controls, and a contextual command bar.
 - [x] Center the floating tool dock vertically and constrain it to a 50px maximum width.
 - [x] Replace freehand brush/eraser controls with compact geometric annotation tools.
 - [x] Persist annotations locally and reload them when reopening an image.
-- [x] Add a separate instance-ID raster and stable instance metadata for polygon-created objects.
-- [ ] Define richer instance-level selection workflows for geometric annotations.
+- [x] Add stable instance metadata linked to vector-created objects.
+- [x] Define instance-level selection workflows for vector annotations.
 - [ ] Complete mobile touch interaction for dragging selected masks and polygon nodes.
 - [ ] Add automated browser-level tests for annotation interactions.
 
