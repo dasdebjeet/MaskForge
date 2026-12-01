@@ -40,7 +40,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Keep the current filename and image dimensions centered on the annotation studio header's horizontal midpoint across responsive layouts.
 - [x] Share one editable class palette across every image in a project, including persistent per-class colors.
 - [x] Rename project classes and delete a class only after confirmation, permanently removing its annotations and instances across the project.
-- [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
+- [x] Keep the standalone `/annotate` route as the full-window annotation workspace; no additional canvas fullscreen toggle or `F` shortcut.
 
 ### Vector-first architecture migration
 
