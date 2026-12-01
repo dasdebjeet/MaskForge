@@ -230,8 +230,8 @@ export function AnnotationCanvas({ image, onClose }: Props) {
   const activeClass = classes.find(c => c.id === activeClassId) ?? DEFAULT_CLASS;
   const visibleInstances = instances.filter(instance => annotations.some(annotation => annotation.instanceId === instance.id));
   const imagePoint = (event: ReactPointerEvent<SVGSVGElement>): VectorPoint => {
-    const bounds = event.currentTarget.getBoundingClientRect(), bitmap = bitmapRef.current!;
-    return { x: Math.max(0, Math.min(bitmap.width, (event.clientX-bounds.left)*bitmap.width/bounds.width)), y: Math.max(0, Math.min(bitmap.height, (event.clientY-bounds.top)*bitmap.height/bounds.height)) };
+    const bounds = event.currentTarget.getBoundingClientRect(), rect = imageRect;
+    return { x: (event.clientX-bounds.left-(rect?.x ?? 0))/(rect?.scale ?? 1), y: (event.clientY-bounds.top-(rect?.y ?? 0))/(rect?.scale ?? 1) };
   };
   const makeAnnotation = (geometry: VectorGeometry): VectorAnnotation => {
     const now = Date.now(), instanceId = crypto.randomUUID();
@@ -259,6 +259,9 @@ export function AnnotationCanvas({ image, onClose }: Props) {
     event.currentTarget.setPointerCapture(event.pointerId);
     const point=imagePoint(event);
     if (tool==="pan") { dragRef.current={pointerId:event.pointerId,kind:"pan",start:{x:event.clientX,y:event.clientY},last:{x:event.clientX,y:event.clientY}}; return; }
+    const bitmap=bitmapRef.current;
+    const inside=!!bitmap&&point.x>=0&&point.y>=0&&point.x<bitmap.width&&point.y<bitmap.height;
+    if(!inside)return;
     if (tool==="point") { const annotation=makeAnnotation({type:"point",center:point,radius:2.5}); updateAnnotations([...annotationsRef.current,annotation]); setSelectedId(annotation.id); return; }
     if (tool==="polygon" || tool==="polyline") {
       const current=draftRef.current;
@@ -284,8 +287,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
 
   function handlePointerMove(event: ReactPointerEvent<SVGSVGElement>) {
     if (!bitmapRef.current) return;
-    const bounds=event.currentTarget.getBoundingClientRect();
-    const point={x:(event.clientX-bounds.left)*bitmapRef.current.width/bounds.width,y:(event.clientY-bounds.top)*bitmapRef.current.height/bounds.height};
+    const point=imagePoint(event);
     setCursor(point);
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
@@ -360,12 +362,14 @@ export function AnnotationCanvas({ image, onClose }: Props) {
       <div className="studio-zoom-controls"><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(MIN_ZOOM,v/1.2))}><Minus size={14}/></button><span>{Math.round(zoom*100)}%</span><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(MAX_ZOOM,v*1.2))}><Plus size={14}/></button><button aria-label="Reset view" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}}><RotateCcw size={13}/></button></div>
       {loading&&<div className="studio-state">Loading original image and vector annotations…</div>}{error&&<div className="studio-state studio-error">{error}</div>}
       <canvas ref={imageCanvasRef} className={bitmapReady?"studio-canvas":"studio-canvas is-hidden"} aria-label={`Original image ${image.name}`}/>
-      {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} viewBox={`0 0 ${bitmapRef.current.width} ${bitmapRef.current.height}`} style={{left:rect.x,top:rect.y,width:rect.width,height:rect.height}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
+      {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
+        <g transform={`translate(${rect.x} ${rect.y}) scale(${rect.scale})`}>
         {showAnnotations&&annotations.map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,annotation.id===selectedId))}
         {showAnnotations&&selected&& (selected.geometry.type==="polygon"||selected.geometry.type==="line")&&selected.geometry.points.map((p,index)=><circle key={index} cx={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.x:p.x} cy={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.y:p.y} r={4} fill="#ff9a38" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
         {showAnnotations&&selected&&geometryHandles(selected.geometry).map(handle=><circle key={handle.key} cx={handle.point.x} cy={handle.point.y} r={5} fill="#e9eee9" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
         {draftGeometry&&geometryElement({id:"draft",classId:activeClass.id,classValue:activeClass.value,geometry:draftGeometry,createdAt:0,updatedAt:0},activeClass.color,false)}
         {marquee&&<rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} fill="#ff9a78" fillOpacity={0.08} stroke="#ff9a78" strokeDasharray="7 4" vectorEffect="non-scaling-stroke"/>}
+        </g>
       </svg>}
       <div className="studio-crosshair" aria-hidden="true"><span/><span/></div>
     </div><aside className="class-panel"><div className="class-panel-heading"><div><span className="section-kicker">SEMANTIC LABELS</span><h3><Tag size={15}/> Classes</h3></div><span>{classes.length.toString().padStart(2,"0")}/255</span></div><div className="class-list">{classes.map(item=><button key={item.id} className={activeClassId===item.id?"class-item active":"class-item"} onClick={()=>setActiveClassId(item.id)}><span className="class-swatch" style={{backgroundColor:item.color}}/><span>{item.name}</span><span className="class-selected">{activeClassId===item.id?"ACTIVE":""}</span></button>)}</div>{instances.length>0&&<div className="instance-list"><span className="section-kicker">OBJECT INSTANCES</span>{visibleInstances.map(instance=><button key={instance.id} className="class-item" onClick={()=>setSelectedId(annotations.find(a=>a.instanceId===instance.id)?.id??null)}><span className="class-swatch" style={{backgroundColor:classes.find(c=>c.value===instance.classValue)?.color??DEFAULT_CLASS.color}}/><span>{instance.name}</span><span className="class-selected">{classes.find(c=>c.value===instance.classValue)?.name??"Object"}</span></button>)}</div>}<form className="class-add-form" onSubmit={event=>{event.preventDefault();addClass();}}><input value={className} onChange={event=>setClassName(event.target.value)} placeholder="New class name" aria-label="New class name" maxLength={32}/><button type="submit" disabled={!className.trim()||classes.length>=255}>Add</button></form><p className="class-panel-hint">All annotations are native vector objects. Select and drag an object to move it; select a polygon or polyline and drag a node to reshape it. Press Enter or use ✓ to finish open paths. Raster masks are generated only when you explicitly export.</p><div className="class-panel-footer"><span>ANNOTATION MODEL</span><strong>VECTOR · {annotations.length} OBJECTS</strong></div></aside></div>
