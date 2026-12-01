@@ -44,8 +44,8 @@ function ellipsePoints(start: Point, end: Point, circle = false): Point[] {
   const center = { x: left + width / 2, y: top + height / 2 };
   const radiusX = circle ? Math.min(width, height) / 2 : width / 2;
   const radiusY = circle ? radiusX : height / 2;
-  return Array.from({ length: 48 }, (_, index) => {
-    const angle = (index / 48) * Math.PI * 2;
+  return Array.from({ length: 16 }, (_, index) => {
+    const angle = (index / 16) * Math.PI * 2;
     return { x: center.x + Math.cos(angle) * radiusX, y: center.y + Math.sin(angle) * radiusY };
   });
 }
@@ -76,10 +76,6 @@ function geometryPoints(tool: Tool, start: Point, end: Point): Point[] {
   ];
   if (tool === "circle") return ellipsePoints(start, end, true);
   if (tool === "ellipse") return ellipsePoints(start, end);
-  if (tool === "point") return Array.from({ length: 20 }, (_, index) => {
-    const angle = (index / 20) * Math.PI * 2;
-    return { x: start.x + Math.cos(angle) * 3.5, y: start.y + Math.sin(angle) * 3.5 };
-  });
   return [];
 }
 
@@ -388,7 +384,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       context.setLineDash([]);
       for (const point of points) {
         context.beginPath();
-        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 5, 0, Math.PI * 2);
+        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 2.75, 0, Math.PI * 2);
         context.fillStyle = "#ff9a38";
         context.fill();
         context.strokeStyle = "#171717";
@@ -419,7 +415,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       context.setLineDash([]);
       for (const point of polygonPoints) {
         context.beginPath();
-        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 3.5, 0, Math.PI * 2);
+        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 2, 0, Math.PI * 2);
         context.fillStyle = "#f4eee5";
         context.fill();
       }
@@ -441,7 +437,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       context.setLineDash([]);
       points.forEach((point) => {
         context.beginPath();
-        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 3, 0, Math.PI * 2);
+        context.arc(rect.x + point.x * rect.scale, rect.y + point.y * rect.scale, 1.75, 0, Math.PI * 2);
         context.fillStyle = "#f4eee5";
         context.fill();
       });
@@ -534,6 +530,42 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     context.putImageData(imageData, 0, 0);
     setMaskRevision((value) => value + 1);
+  }
+
+  function finishPoint(point: Point) {
+    if (!bitmap) return;
+    const labels = labelsRef.current;
+    const instanceIds = instanceIdsRef.current;
+    if (!labels || !instanceIds) return;
+    const label = classes.find((item) => item.id === activeClassId)?.value ?? 1;
+    const previousInstances = instances;
+    const instance = createInstance(label);
+    const changes = new Map<number, number>();
+    const instanceChanges = new Map<number, number>();
+    const radius = 1.5;
+    const minX = Math.max(0, Math.floor(point.x - radius));
+    const maxX = Math.min(bitmap.width - 1, Math.ceil(point.x + radius));
+    const minY = Math.max(0, Math.floor(point.y - radius));
+    const maxY = Math.min(bitmap.height - 1, Math.ceil(point.y + radius));
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        if (Math.hypot(x - point.x, y - point.y) > radius) continue;
+        const index = y * bitmap.width + x;
+        if (labels[index] === label && instanceIds[index] === instance.value) continue;
+        if (!changes.has(index)) changes.set(index, labels[index]);
+        if (!instanceChanges.has(index)) instanceChanges.set(index, instanceIds[index]);
+        labels[index] = label;
+        instanceIds[index] = instance.value;
+      }
+    }
+    if (!changes.size) return;
+    commitHistory(changes, undefined, instanceChanges, { before: previousInstances, after: [...previousInstances, instance] });
+    redrawMaskOverlay();
+    setSelectionRect(null);
+    setSelectionPreview(null);
+    selectedMaskRef.current = null;
+    setSelectionCount(0);
+    setSaveMessage("POINT APPLIED · UNSAVED CHANGES");
   }
 
   function finishPolygon(pointsToCommit: Point[] = polygonPoints, operation = "POLYGON") {
@@ -999,7 +1031,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     }
     if (tool === "point") {
       const source = sourcePointAt(event.clientX, event.clientY, canvas);
-      if (source) finishPolygon(geometryPoints("point", source, source), "POINT");
+      if (source) finishPoint(source);
       return;
     }
     if (tool === "pan") {
