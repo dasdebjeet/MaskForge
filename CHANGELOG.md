@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Architecture migration
+- Introduced the canonical vector annotation geometry contract for points/circles, ellipses, rectangles, polylines, and polygons, including validation, bounds, translation, and native path tracing.
+- Added `vectorObjects` to the annotation record as the persistence entry point for vector objects; legacy raster fields remain temporarily for staged compatibility and have not yet been removed from the editor.
+
 ### Added
 - Replaced brush and eraser with polyline, rectangle, circle, ellipse, and point tools; retained polygon, select, and pan in the compact 50px canvas dock.
 - Added drag previews for rectangle, circle, and ellipse, click-to-place polyline vertices, and single-click point marks without editable vertex nodes. Reduced geometric vertex handles and circle/ellipse tessellation to 10 vertices. Point marks are compact circular dots, and the object-instance list scrolls independently.
