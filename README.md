@@ -42,7 +42,7 @@ Semantic class identity and object identity remain separate metadata attached to
 
 - Touch pointer interaction and two-finger pinch zoom are implemented; manual QA on physical mobile devices is still required.
 - Older raster-only annotations are converted to exact-coverage vector rectangles. This preserves labelled pixels but cannot recover the original human-drawn boundary or primitive type when that geometry was never saved.
-- Per-image annotation export is available in CSV, MaskForge JSON, COCO, YOLO detection, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON, plus semantic/instance PNG masks. Dataset-wide ZIP bundles and split manifests are not implemented yet.
+- Per-image annotation export is available in CSV, MaskForge JSON, COCO, YOLO detection, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON, plus semantic/instance PNG masks. Dataset-wide format-specific ZIP archives include source images, labels, metadata, configuration and each format's expected directory structure. Matching archive import is available for the same formats, validates image filename/dimensions and SHA-256 content where source images are included, and restores editable vectors for images already present in the selected dataset.
 - Data is stored in the current browser profile. Export important work before clearing site data or browser storage.
 
 ## Tech stack

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Format-specific dataset ZIP export/import for MaskForge native JSON, CSV, YOLO detection, YOLO segmentation, COCO instances, Pascal VOC, LabelMe, CVAT for images, and Supervisely projects. Archives include original images and each format's expected labels, metadata, configuration, and directory structure.
+- Explicit format selection, schema-aware archive parsers, image filename/dimension matching, replacement confirmation, and vector persistence for imported annotations.
+- ZIP central-directory parsing for stored/deflated archives, safe path handling, deterministic YOLO splits, and duplicate-filename safeguards.
+- SHA-256 source-image fingerprints in MaskForge metadata sidecars; imports verify image identity before replacing annotations.
+
 ### Changed
 - Expanded annotation export interoperability with YOLO instance-segmentation labels, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON alongside CSV, MaskForge JSON, YOLO detection, and COCO.
 - Documented format-specific geometry conversion: box-only formats use enclosing boxes; polygon-based formats sample circles/ellipses; MaskForge metadata extensions retain exact native geometry where supported by the receiving format.

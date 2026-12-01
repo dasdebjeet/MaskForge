@@ -144,3 +144,17 @@ export async function getStorageEstimate() {
   const estimate = await navigator.storage.estimate();
   return { usage: estimate.usage ?? 0, quota: estimate.quota ?? 0 };
 }
+
+
+export async function saveAnnotations(annotations: AnnotationRecord[]): Promise<void> {
+  if (!annotations.length) return;
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("annotations", "readwrite");
+    const store = tx.objectStore("annotations");
+    annotations.forEach((annotation) => store.put(annotation));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not save imported annotations."));
+    tx.onabort = () => reject(tx.error ?? new Error("Annotation import transaction was aborted."));
+  });
+}
