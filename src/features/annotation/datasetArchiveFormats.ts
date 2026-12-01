@@ -43,19 +43,26 @@ function yoloLine(a:VectorAnnotation,classes:AnnotationClass[],w:number,h:number
 }
 function cocoBundle(images:DatasetImage[]) {
   const allClasses=new Map<string,AnnotationClass>();
-  images.forEach(i=>i.bundle.classes.forEach(c=>allClasses.set(c.id,c)));
-  const categories=classOrder([...allClasses.values()]).map(c=>({id:c.value,name:c.name,supercategory:""}));
-  const imageIds=new Map(images.map((i,n)=>[i.id,n+1]));
+  images.forEach(image=>image.bundle.classes.forEach(cls=>allClasses.set(cls.id,cls)));
+  const orderedClasses=classOrder([...allClasses.values()]);
+  const categoryIds=new Map(orderedClasses.map((cls,index)=>[cls.id,index+1]));
+  const categories=orderedClasses.map((cls,index)=>({id:index+1,name:cls.name,supercategory:"object",maskforge_id:cls.id,maskforge_value:cls.value}));
+  const imageIds=new Map(images.map((image,index)=>[image.id,index+1]));
   let annotationId=1;
-  const annotations=images.flatMap(image=>image.bundle.annotations.map(a=>{
-    const b=bounds(a.geometry),pts=a.geometry.type==="line"?[]:clampPolygon(a.geometry,image.width,image.height);
-    const flat=pts.flat();
-    const x0=Math.max(0,Math.min(image.width,b.x)),y0=Math.max(0,Math.min(image.height,b.y)),x1=Math.max(0,Math.min(image.width,b.x+b.width)),y1=Math.max(0,Math.min(image.height,b.y+b.height));const bbox=[x0,y0,Math.max(0,x1-x0),Math.max(0,y1-y0)];
-    const area=pts.length>=3?Math.abs(pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2:bbox[2]*bbox[3];
-    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:a.classValue,segmentation:flat.length?[flat]:[],bbox,area,iscrowd:0,
-      maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};
+  const annotations=images.flatMap(image=>image.bundle.annotations.map(annotation=>{
+    const b=bounds(annotation.geometry),pts=clampPolygon(annotation.geometry,image.width,image.height);
+    const flat=pts.length>=3?pts.flat():[];
+    const x0=Math.max(0,Math.min(image.width,b.x)),y0=Math.max(0,Math.min(image.height,b.y));
+    const x1=Math.max(0,Math.min(image.width,b.x+b.width)),y1=Math.max(0,Math.min(image.height,b.y+b.height));
+    const bbox=[x0,y0,Math.max(0,x1-x0),Math.max(0,y1-y0)];
+    const area=pts.length>=3?Math.abs(pts.reduce((sum,point,index)=>{const next=pts[(index+1)%pts.length];return sum+point[0]*next[1]-next[0]*point[1];},0))/2:0;
+    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(annotation.classId)??1,segmentation:flat.length?[flat]:[],bbox,area,iscrowd:0,
+      maskforge:{id:annotation.id,classId:annotation.classId,classValue:annotation.classValue,instanceId:annotation.instanceId??null,geometry:annotation.geometry}};
   }));
-  return {info:{description:"maskforge vector annotation dataset"},licenses:[],images:images.map((i,n)=>({id:n+1,file_name:i.name,width:i.width,height:i.height})),categories,annotations};
+  return {info:{year:new Date().getFullYear(),version:"1.0",description:"maskforge vector annotation dataset",contributor:"maskforge",url:"https://github.com/dasdebjeet/maskforge",date_created:new Date().toISOString()},
+    licenses:[{id:0,name:"Unknown License",url:""}],
+    images:images.map((image,index)=>({id:index+1,file_name:image.name,width:image.width,height:image.height,license:0,date_captured:""})),
+    categories,annotations};
 }
 function vocXml(image:DatasetImage) {
   const objects=image.bundle.annotations.map(a=>{
@@ -301,31 +308,70 @@ function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   });
 }
 function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
-  const item=[...files].find(([name,data])=>/\.json$/i.test(name)&&(()=>{try{const candidate=JSON.parse(decoder.decode(data));return Array.isArray(candidate.images)&&Array.isArray(candidate.annotations)&&Array.isArray(candidate.categories);}catch{return false;}})());if(!item)throw new Error("COCO archive has no JSON file with images, annotations, and categories.");
-  const raw=JSON.parse(decoder.decode(item[1])) as any,categoryMap=new Map<number,AnnotationClass>(),classes:AnnotationClass[]=(raw.categories||[]).map((c:any,index:number)=>{
-    const sourceId=Number(c.id),cls={id:String(c.maskforge_id??"coco-"+c.id),value:sourceId>0&&sourceId<=255?sourceId:index+1,name:String(c.name),color:"#ff7048"};
-    categoryMap.set(sourceId,cls);return cls;
+  const item=[...files].find(([name,data])=>/\.json$/i.test(name)&&(()=>{
+    try{const candidate=JSON.parse(decoder.decode(data));return Array.isArray(candidate.images)&&Array.isArray(candidate.annotations)&&Array.isArray(candidate.categories);}catch{return false;}
+  })());
+  if(!item)throw new Error("COCO archive has no JSON file with images, annotations, and categories.");
+  const raw=JSON.parse(decoder.decode(item[1])) as any;
+  const categoryMap=new Map<number,AnnotationClass>();
+  const classes:AnnotationClass[]=(raw.categories||[]).map((category:any,index:number)=>{
+    const sourceId=Number(category.id);
+    const sourceValue=Number(category.maskforge_value??sourceId);
+    const value=Number.isInteger(sourceValue)&&sourceValue>0&&sourceValue<=255&&!classesValueUsed(categoryMap,sourceValue)
+      ?sourceValue:index+1;
+    const cls:AnnotationClass={id:String(category.maskforge_id??"coco-"+category.id),value,name:String(category.name||"Class "+(index+1)),color:"#ff7048"};
+    categoryMap.set(sourceId,cls);
+    return cls;
   });
   return (raw.images||[]).map((image:any)=>{
     const annotations:VectorAnnotation[]=[];
-    (raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{
-      const mf=a.maskforge,cls=categoryMap.get(Number(a.category_id))||classes[0];if(!cls)return;
-      if(mf?.geometry){
-        annotations.push({id:mf.id||crypto.randomUUID(),classId:mf.classId||cls.id,classValue:cls.value,instanceId:mf.instanceId||undefined,geometry:mf.geometry,createdAt:Date.now(),updatedAt:Date.now()});
+    const instances:AnnotationInstance[]=[];
+    const seenInstances=new Set<string>();
+    const imageAnnotations=(raw.annotations||[]).filter((annotation:any)=>Number(annotation.image_id)===Number(image.id));
+    imageAnnotations.forEach((annotation:any)=>{
+      const mf=annotation.maskforge||{};
+      const category=categoryMap.get(Number(annotation.category_id));
+      if(!category)return;
+      const maskforgeClass=classes.find(cls=>cls.id===String(mf.classId??""));
+      const cls=maskforgeClass??category;
+      const instanceId=mf.instanceId?String(mf.instanceId):"coco-instance-"+String(annotation.id);
+      const addInstance=()=>{
+        if(seenInstances.has(instanceId))return;
+        seenInstances.add(instanceId);
+        instances.push({id:instanceId,value:instances.length+1,classValue:cls.value,name:"Object "+(instances.length+1)});
+      };
+      const addGeometry=(geometry:VectorGeometry,id?:string)=>{
+        const vector:VectorAnnotation={id:id??crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,geometry,createdAt:Date.now(),updatedAt:Date.now()};
+        if(validateVectorAnnotation(vector)){annotations.push(vector);addInstance();}
+      };
+      const nativeGeometry=mf.geometry as VectorGeometry|undefined;
+      if(nativeGeometry){
+        addGeometry(nativeGeometry,mf.id?String(mf.id):undefined);
         return;
       }
-      const polygons=Array.isArray(a.segmentation)?a.segmentation.filter((segment:any)=>Array.isArray(segment)&&segment.length>=6):[];
-      if(polygons.length){
-        polygons.forEach((segment:number[])=>{
-          const points:VectorPoint[]=[];for(let i=0;i+1<segment.length;i+=2)points.push({x:Number(segment[i]),y:Number(segment[i+1])});
-          if(points.length>=3)annotations.push({id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId:"coco-instance-"+a.id,geometry:{type:"polygon",points},createdAt:Date.now(),updatedAt:Date.now()});
-        });
-      } else if(Array.isArray(a.bbox)&&a.bbox.length>=4){
-        const [x,y,w,h]=a.bbox.map(Number);if(w>0&&h>0)annotations.push({id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,geometry:{type:"rectangle",x,y,width:w,height:h},createdAt:Date.now(),updatedAt:Date.now()});
+      const segmentation=annotation.segmentation;
+      const polygons=Array.isArray(segmentation)?segmentation.filter((segment:any)=>Array.isArray(segment)&&segment.length>=6&&segment.length%2===0):[];
+      let importedPolygon=false;
+      polygons.forEach((segment:number[],partIndex:number)=>{
+        const points:VectorPoint[]=[];
+        for(let index=0;index<segment.length;index+=2){
+          const x=Number(segment[index]),y=Number(segment[index+1]);
+          if(Number.isFinite(x)&&Number.isFinite(y))points.push({x,y});
+        }
+        if(points.length>=3){addGeometry({type:"polygon",points},partIndex===0&&mf.id?String(mf.id):undefined);importedPolygon=true;}
+      });
+      if(importedPolygon)return;
+      // RLE masks and bbox-only COCO detections are represented as editable rectangles.
+      if(Array.isArray(annotation.bbox)&&annotation.bbox.length>=4){
+        const [x,y,width,height]=annotation.bbox.slice(0,4).map(Number);
+        if([x,y,width,height].every(Number.isFinite)&&width>0&&height>0)addGeometry({type:"rectangle",x,y,width,height},mf.id?String(mf.id):undefined);
       }
     });
-    return bundleFor(image.file_name,image.width,image.height,annotations,classes);
+    return bundleFor(image.file_name,image.width,image.height,annotations,classes,instances);
   });
+}
+function classesValueUsed(categoryMap:Map<number,AnnotationClass>,value:number):boolean {
+  return [...categoryMap.values()].some(category=>category.value===value);
 }
 function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const item=fileBySuffix(files,"annotations.xml");if(!item)throw new Error("CVAT archive is missing annotations.xml.");
