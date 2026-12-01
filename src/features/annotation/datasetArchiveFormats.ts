@@ -387,7 +387,7 @@ export async function importSingleImageDatasetFormat(files: File[], format: Data
   if (format === "yolo-detection" || format === "yolo-segmentation") {
     const classFile = files.find(file => file.name.toLowerCase() === "classes.txt");
     const names = classFile ? (await classFile.text()).split(/\r?\n/).map(line => { const match = line.match(/^\s*\d+\s+(.+?)\s*$/); return match ? match[1] : ""; }).filter(Boolean) : current.classes.slice().sort((a,b) => a.value-b.value).map(item => item.name);
-    const yamlNames = names.map((value,index) => JSON.stringify(index) + ": " + JSON.stringify(value)).join(", ");
+    const yamlNames = names.map((value,index) => String(index) + ": " + JSON.stringify(value)).join(", ");
     map.set("data.yaml", encoder.encode("path: .\ntrain: images\nnames: {" + yamlNames + "}\nmaskforge_task: " + (format === "yolo-segmentation" ? "segment" : "detect") + "\n"));
     map.set("images/" + name, new Uint8Array(await image.original.arrayBuffer()));
     map.set("labels/" + base + ".txt", source);
