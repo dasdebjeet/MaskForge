@@ -169,6 +169,8 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
     const ids:string[]=[];
     for(const i of images){const name=baseName(i.name);ids.push(stem(name));await addBlob("JPEGImages/"+name,i.original);addText("Annotations/"+stem(name)+".xml",vocXml(i));}
     addText("ImageSets/Main/train.txt",ids.join("\n")+"\n");
+    addText("ImageSets/Main/default.txt",ids.join("\n")+"\n");
+    addText("labelmap.txt",["background:::",...classOrder(allClasses).map(c=>c.name+":::")].join("\n")+"\n");
     addText("classes.txt",classOrder(allClasses).map(c=>c.name).join("\n"));
   } else if(format==="labelme") {
     for(const i of images){const name=baseName(i.name);await addBlob("images/"+name,i.original);addText("annotations/"+name+".json",json(labelMeJson(i)));}
