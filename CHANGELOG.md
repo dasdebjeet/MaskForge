@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Changed
+- Align the Dataset workspace visual language with MaskForge's existing slate surfaces, warm orange accent, DM Sans / Space Grotesk / DM Mono typography, compact borders, and established page-heading patterns.
+
+### Changed
 - Redesign the Dataset workspace as a polished dark/emerald Dataset Studio with a clearer collection sidebar, compact workspace summary, split allocation visualisation, project access controls, refined image rows, and responsive layouts.
 
 ### Changed
