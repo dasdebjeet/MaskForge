@@ -54,44 +54,6 @@ export function exportAnnotationsCoco(bundle: AnnotationBundle, image: { id:stri
   downloadText(JSON.stringify(document,null,2),cleanName(image.name)+"-coco.json","application/json");
 }
 
-/**
- * VIA 2.x native project JSON. Its image key is filename + file size, matching
- * VIA's own _via_get_image_id(); this merges regions into an image already open in VIA.
- */
-export function exportAnnotationsVggVia(bundle: AnnotationBundle, image: { name: string; width: number; height: number; size: number }) {
-  const filename = image.name.split(/[\\/]/).pop() || image.name;
-  const regions = bundle.annotations.map(annotation => {
-    const geometry = annotation.geometry;
-    let shape_attributes: Record<string, unknown>;
-    if (geometry.type === "rectangle") {
-      shape_attributes = { name: "rect", x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height };
-    } else if (geometry.type === "circle") {
-      shape_attributes = { name: "circle", cx: geometry.center.x, cy: geometry.center.y, r: geometry.radius };
-    } else if (geometry.type === "point") {
-      shape_attributes = { name: "point", cx: geometry.center.x, cy: geometry.center.y };
-    } else if (geometry.type === "ellipse") {
-      shape_attributes = { name: "ellipse", cx: geometry.center.x, cy: geometry.center.y, rx: geometry.radiusX, ry: geometry.radiusY, theta: geometry.rotation ?? 0 };
-    } else {
-      shape_attributes = {
-        name: geometry.type === "line" ? "polyline" : "polygon",
-        all_points_x: geometry.points.map(point => point.x),
-        all_points_y: geometry.points.map(point => point.y)
-      };
-    }
-    const className = bundle.classes.find(item => item.id === annotation.classId)?.name ?? annotation.classId;
-    return { shape_attributes, region_attributes: { class: className } };
-  });
-  const imageId = filename + image.size;
-  const project = {
-    [imageId]: {
-      filename,
-      size: image.size,
-      file_attributes: { width: image.width, height: image.height },
-      regions
-    }
-  };
-  downloadText(JSON.stringify(project, null, 2), cleanName(filename) + "-via.json", "application/json");
-}
 
 function parseCsv(text:string):Record<string,string>[] {
   const rows:string[][]=[];let row:string[]=[],cell="",quoted=false;
