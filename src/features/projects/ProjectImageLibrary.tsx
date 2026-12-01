@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Info, Search, Trash2, X } from "lucide-react";
-import { deleteImageData, getAnnotation, getOriginalImage, updateImageWorkflow } from "../../storage/database";
+import { deleteImageData, getAnnotation, getImageWorkflow, getOriginalImage, updateImageWorkflow } from "../../storage/database";
 import type { DatasetRecord, ImportedImage, ProjectDatasetLink, StoredAnnotationRecord } from "../datasets/types";
 
 type Status = "unannotated" | "in-progress" | "annotated" | "needs-review";
@@ -66,6 +66,7 @@ function bytes(value: number) { return value < 1024 * 1024 ? Math.round(value / 
 
 export function ProjectImageLibrary({ projectId, images, datasets, links, onOpenImage, onRefresh, onNotice }: Props) {
   const [annotations, setAnnotations] = useState<Record<string, StoredAnnotationRecord | undefined>>({});
+  const [workflowStatuses, setWorkflowStatuses] = useState<Record<string, Status | undefined>>({});
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | Status>("all");
   const [datasetId, setDatasetId] = useState("all");
@@ -80,14 +81,23 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onOpen
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all(projectImages.map(async image => [image.id, await getAnnotation(image.id, projectId)] as const))
-      .then(entries => { if (!cancelled) setAnnotations(Object.fromEntries(entries)); })
+    Promise.all(projectImages.map(async image => [
+      image.id,
+      await getAnnotation(image.id, projectId),
+      await getImageWorkflow(image.id, projectId),
+    ] as const))
+      .then(entries => {
+        if (!cancelled) {
+          setAnnotations(Object.fromEntries(entries.map(([id, annotation]) => [id, annotation])));
+          setWorkflowStatuses(Object.fromEntries(entries.map(([id, _annotation, workflow]) => [id, workflow])));
+        }
+      })
       .catch(error => onNotice(error instanceof Error ? error.message : "Could not load image annotation status."));
     return () => { cancelled = true; };
-  }, [projectImages, onNotice]);
+  }, [projectImages, projectId, onNotice]);
 
   const getStatus = (image: ImportedImage): Status => {
-    const explicit = (image as ImportedImage & { workflowStatus?: Status }).workflowStatus;
+    const explicit = workflowStatuses[image.id];
     if (explicit) return explicit;
     return hasAnnotation(annotations[image.id]) ? "in-progress" : "unannotated";
   };
@@ -128,7 +138,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onOpen
   function setSelectionStatus(next: Status) {
     if (!selected.length || busy) return;
     setBusy(true);
-    Promise.all(selected.map(id => updateImageWorkflow(id, next)))
+    Promise.all(selected.map(id => updateImageWorkflow(id, next, projectId)))
       .then(async () => { await onRefresh(); setSelected([]); onNotice("Updated workflow status for the selected images."); })
       .catch(error => onNotice(error instanceof Error ? error.message : "Could not update image status."))
       .finally(() => setBusy(false));
@@ -150,7 +160,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onOpen
     } catch (error) { onNotice(error instanceof Error ? error.message : "Could not download the original image."); }
   }
   async function changeStatus(image: ImportedImage, next: Status) {
-    try { await updateImageWorkflow(image.id, next); await onRefresh(); onNotice("Image marked as " + statusLabels[next].toLowerCase() + "."); }
+    try { await updateImageWorkflow(image.id, next, projectId); await onRefresh(); onNotice("Image marked as " + statusLabels[next].toLowerCase() + "."); }
     catch (error) { onNotice(error instanceof Error ? error.message : "Could not update image status."); }
   }
 
