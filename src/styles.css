@@ -463,3 +463,9 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .studio-zoom-controls button { width: 26px; height: 26px; }
   .studio-editor-body .studio-viewport { min-height: 380px; }
 }
+
+.studio-dock-polygon-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 34px; padding-top: 6px; border-top: 1px solid #353a42; color: #9298a2; font: 7px var(--mono); text-align: center; }
+.studio-dock-polygon-actions span { grid-column: 1 / -1; }
+.studio-dock-polygon-actions button { height: 25px; border: 1px solid #41464e; border-radius: 4px; color: #c8c4bc; background: #252930; font-size: 13px; }
+.studio-dock-polygon-actions button:disabled { opacity: .3; cursor: not-allowed; }
+.studio-dock-polygon-actions button:last-child:not(:disabled) { color: #ff9a78; border-color: #80513e; }
