@@ -345,7 +345,7 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   if(format==="maskforge"){const f=fileBySuffix(files,"dataset.json");if(!f)throw new Error("MaskForge archive is missing dataset.json.");result=readMaskForgeBundle(JSON.parse(decoder.decode(f[1])) as Record<string,unknown>);}
   else if(format==="csv"){const f=fileBySuffix(files,"annotations.csv");if(!f)throw new Error("CSV dataset archive is missing annotations.csv.");result=parseCsvDataset(decoder.decode(f[1]));}
   else if(format==="yolo-detection"||format==="yolo-segmentation")result=await parseYolo(files,format);
-  else if(format==="coco"){const f=[...files].find(([n])=>/\.json$/i.test(n)&&!n.endsWith("meta.json"));if(!f)throw new Error("COCO archive is missing its instances JSON.");const temp=new Map(files);temp.set("instances.json",f[1]);result=parseCoco(temp);}
+  else if(format==="coco")result=parseCoco(files);
   else if(format==="pascal-voc")result=parseVoc(files);
   else if(format==="labelme")result=parseLabelMe(files);
   else if(format==="cvat")result=parseCvat(files);
