@@ -125,3 +125,15 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 
 - [x] Bound annotation-studio top-bar groups and class/instance lists so content volume and responsive widths cannot unexpectedly expand the editor or sidebar; keep the object-instance heading in its own container above the independently scrolling instance buttons.
+
+
+## Project management v1.1 — Image library
+
+- [x] Add a project-wide image library spanning every dataset in a project.
+- [x] Persist image workflow status independently of annotation geometry: unannotated, in progress, annotated, and needs review.
+- [x] Derive a safe initial status for legacy images without marking existing geometry as complete.
+- [x] Add filename search, dataset/status filters, and sorting by date, name, file size, and annotation count.
+- [x] Show per-image dimensions, file size, annotation count, and thumbnail; open an image directly in Annotation Studio.
+- [x] Download original image files without modifying the source.
+- [x] Add bulk status updates, cross-dataset moves that preserve image and annotation identities, and confirmed bulk deletion.
+- [x] Keep image deletion atomic across image metadata, original blobs, annotations, and dataset image counts.
