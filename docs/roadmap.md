@@ -11,6 +11,16 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add GitHub Actions for TypeScript validation, production build, and isolated GitHub Pages deployments: production at `/maskforge/` and development/feature preview at `/maskforge/dev/`, each with a direct `/annotate` entry point.
 - [ ] Add linting, formatting, and a contribution guide.
 
+## Global image library and reusable datasets
+
+- [x] Keep original image blobs in one global asset repository, independent of project/dataset membership.
+- [x] Allow image assets to belong to multiple dataset collections without duplicating source blobs.
+- [x] Allow datasets to be linked to multiple projects.
+- [x] Isolate annotation records by project and image so a shared dataset does not share annotation edits or class palettes between projects.
+- [x] Assign train/validation/test splits independently for each dataset membership.
+- [ ] Add a first-class global image import flow and dataset membership removal controls.
+- [ ] Add dataset-specific health/readiness checks and export manifests.
+
 ## Project management v1
 
 - [x] Add a dedicated Projects workspace with search and active/archived views.
@@ -32,7 +42,10 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Keep original image blobs separate from lightweight thumbnail/metadata records.
 - [x] Add dataset image previews, metadata, and rejected-file feedback.
 - [x] Define project, dataset, image, semantic class, and annotation record types.
-- [ ] Add duplicate detection and dataset filtering/splits.
+- [x] Separate the global Image Library from reusable dataset collections.
+- [x] Link one dataset to multiple projects without copying image blobs.
+- [x] Assign per-dataset train, validation, and test splits.
+- [ ] Add dataset-level duplicate detection, integrity checks, annotation readiness validation, and export manifests.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
