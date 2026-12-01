@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- Center the annotation studio filename on the header's horizontal midpoint at desktop and narrow responsive widths.
+
+### Fixed
 - Set the annotation class sidebar minimum width to 250px and removed flex growth from the class list so class rows no longer spread to fill unused panel space.
 
 ### Fixed

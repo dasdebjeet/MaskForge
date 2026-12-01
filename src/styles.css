@@ -904,3 +904,46 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   justify-content: center;
   white-space: nowrap;
 }
+
+
+/* Keep the filename centered on the header's true horizontal midpoint. */
+.annotation-studio > .studio-header {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+.annotation-studio .studio-header-navigation {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+.annotation-studio .studio-file {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: stretch;
+  text-align: center;
+}
+.annotation-studio .studio-header-actions {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+.annotation-studio .studio-file strong,
+.annotation-studio .studio-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .annotation-studio .studio-file {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: center;
+  }
+  .annotation-studio .studio-header-navigation {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .annotation-studio .studio-header-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
