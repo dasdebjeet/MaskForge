@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Fix Ctrl/Cmd-click vector multi-selection across browsers by accepting macOS secondary-button Ctrl-click events and preventing the browser context menu from intercepting modifier-clicks.
+
 ### Added
 - Add Ctrl/Cmd-click multi-selection for vector annotations, including group dragging, marquee multi-selection, multi-vector copy/paste across images, and group deletion. Cross-image paste preserves relative spacing while scaling the group to the destination image, remaps classes by stable ID/name, assigns fresh vector and instance IDs, and remains one undoable edit.
 

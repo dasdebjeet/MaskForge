@@ -384,7 +384,10 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   };
 
   function handlePointerDown(event: ReactPointerEvent<SVGSVGElement>) {
-    if (event.button !== 0 || !bitmapRef.current) return;
+    const additiveSelection = event.ctrlKey || event.metaKey;
+    // macOS can report Ctrl+click as a secondary-button pointer event.
+    if ((event.button !== 0 && !(additiveSelection && event.button === 2)) || !bitmapRef.current) return;
+    if (additiveSelection) event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     if(event.pointerType==="touch"){
       touchPointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
@@ -696,7 +699,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       <div className="studio-zoom-controls"><button className="studio-fullscreen-button" aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen (F / Esc)":"Fullscreen (F)"} onClick={()=>void toggleFullscreen()}>{isFullscreen?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(MIN_ZOOM,v/1.2))}><Minus size={14}/></button><span>{Math.round(zoom*100)}%</span><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(MAX_ZOOM,v*1.2))}><Plus size={14}/></button><button aria-label="Reset view" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}}><RotateCcw size={13}/></button></div>
       {loading&&<div className="studio-state">Loading original image and vector annotations…</div>}{error&&<div className="studio-state studio-error">{error}</div>}
       <canvas ref={imageCanvasRef} className={bitmapReady?"studio-canvas":"studio-canvas is-hidden"} aria-label={`Original image ${image.name}`}/>
-      {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} aria-label="Vector annotation interaction layer" viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
+      {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} aria-label="Vector annotation interaction layer" viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={event=>{if(event.ctrlKey||event.metaKey)event.preventDefault();}} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
         <g transform={`translate(${rect.x} ${rect.y}) scale(${rect.scale})`}>
         {showAnnotations&&annotations.map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,selectedIdSet.has(annotation.id),rect.scale))}
         {showAnnotations&&selected&& (selected.geometry.type==="polygon"||selected.geometry.type==="line")&&selected.geometry.points.map((p,index)=><circle key={index} cx={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.x:p.x} cy={vertexPreview?.id===selected.id&&vertexPreview.index===index?vertexPreview.point.y:p.y} r={3/rect.scale} fill={classes.find(c=>c.id===selected.classId)?.color??DEFAULT_CLASS.color} stroke={shadeColor(classes.find(c=>c.id===selected.classId)?.color??DEFAULT_CLASS.color)} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
