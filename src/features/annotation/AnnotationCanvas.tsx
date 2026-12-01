@@ -396,7 +396,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
         bundle:{annotations:item.id===image.id?annotationsRef.current:(record?.vectorObjects??[]),classes:allClasses,instances:item.id===image.id?instances:(record?.instances??[])}
       }));
       const archive=await createDatasetArchive(format,dataset,"maskforge-dataset");
-      downloadArchive(archive,"maskforge-"+format+".zip");
+      downloadArchive(archive,format==="maskforge"?"maskforge-native-dataset.zip":"maskforge-"+format+"-dataset.zip");
       setSaveMessage("DATASET EXPORTED · "+format.toUpperCase());
     }catch(reason){setError(reason instanceof Error?reason.message:"Could not export dataset archive.");}
     finally{setArchiveBusy(false);}
