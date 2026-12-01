@@ -605,3 +605,14 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .studio-viewport > .studio-canvas { z-index: 0; }
 .studio-viewport > .studio-vector-layer { user-select: none; -webkit-user-select: none; }
 .studio-vector-layer:active { cursor: crosshair; }
+
+.studio-vector-layer { pointer-events: all; }
+.studio-vector-layer.tool-pan { cursor: grab; }
+.studio-vector-layer.tool-pan:active { cursor: grabbing; }
+.studio-vector-layer.tool-polyline,
+.studio-vector-layer.tool-polygon,
+.studio-vector-layer.tool-rectangle,
+.studio-vector-layer.tool-circle,
+.studio-vector-layer.tool-ellipse,
+.studio-vector-layer.tool-point { cursor: crosshair; }
+.studio-vector-layer.tool-select { cursor: crosshair; }
