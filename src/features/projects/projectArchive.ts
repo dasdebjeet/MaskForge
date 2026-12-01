@@ -9,7 +9,7 @@ const requestValue = <T,>(request: IDBRequest<T>) => new Promise<T>((resolve, re
 });
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 4);
+    const request = indexedDB.open(DB_NAME, 5);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local project storage."));
   });
