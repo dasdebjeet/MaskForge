@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- Keep the object-instance list within its own bounded scroll area when many objects are present; prevent scroll anchoring and reserve scrollbar space so the section heading does not jump or leave a large gap.
+
+### Fixed
 - Highlight the corresponding object-instance rows for every selected vector and show editable vertex nodes/resize handles for all selected vectors; nodes on any selected vector can be dragged directly.
 - Fix Ctrl/Cmd-click vector multi-selection across browsers by accepting macOS secondary-button Ctrl-click events and preventing the browser context menu from intercepting modifier-clicks.
 
