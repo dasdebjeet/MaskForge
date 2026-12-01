@@ -691,3 +691,18 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .class-add-form { flex-direction: column; gap: 6px; }
 .class-add-form input, .class-add-form button { box-sizing: border-box; width: 100%; min-height: 32px; }
 .class-add-form button { padding: 7px 10px; }
+
+/* Destructive class deletion confirmation */
+.class-delete-backdrop { position: fixed; z-index: 1400; inset: 0; display: grid; place-items: center; padding: 18px; background: #080a0ddd; backdrop-filter: blur(5px); }
+.class-delete-modal { box-sizing: border-box; width: min(440px, 100%); padding: 22px; border: 1px solid #493b3b; border-radius: 7px; background: #202329; box-shadow: 0 24px 80px #000a; }
+.class-delete-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 15px; border: 1px solid #70413c; border-radius: 5px; color: #ff9286; background: #30201f; }
+.class-delete-modal > .section-kicker { color: #c8877e; }
+.class-delete-modal h2 { margin: 8px 0 10px; color: #ece8e3; font-size: 19px; font-weight: 550; letter-spacing: -.35px; }
+.class-delete-modal p { margin: 0; color: #a5a9b0; font-size: 11px; line-height: 1.7; }
+.class-delete-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.class-delete-actions button { min-height: 32px; padding: 7px 12px; border: 1px solid #414751; border-radius: 4px; color: #c4c8ce; background: #262b32; font-size: 10px; cursor: pointer; }
+.class-delete-actions button:hover:not(:disabled) { background: #303640; }
+.class-delete-actions .class-delete-confirm { border-color: #8b4945; color: #fff1ef; background: #713a37; }
+.class-delete-actions .class-delete-confirm:hover:not(:disabled) { border-color: #a85a54; background: #85433f; }
+.class-delete-actions button:disabled { opacity: .5; cursor: wait; }
+@media (max-width: 460px) { .class-delete-modal { padding: 18px; } .class-delete-actions { flex-direction: column-reverse; } .class-delete-actions button { width: 100%; } }
