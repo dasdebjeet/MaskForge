@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Add Ctrl/⌘+C and Ctrl/⌘+V shortcuts for copying the selected vector annotation and pasting an offset duplicate with a new object instance; paste is recorded as one undoable edit.
+- Add a tab-persistent vector clipboard for Ctrl/⌘+C and Ctrl/⌘+V, so copied vectors remain available after switching images or reopening the annotation studio in the same tab. Paste maps geometry proportionally to the target image dimensions, keeps it inside the image bounds, preserves the matching class, creates a fresh object instance, and records one undoable edit.
 
 ### Added
 - Added a direct `/annotate` entry point that opens the shared vector annotation studio without project setup. Quick annotations use a separate local workspace with direct image upload, browser persistence, and the existing export tools.
