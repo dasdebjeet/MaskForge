@@ -174,10 +174,7 @@ export async function getAnnotation(imageId: string, projectId?: string): Promis
     const request = db.transaction(storeName, "readonly").objectStore(storeName).get(key);
     request.onsuccess = () => {
       const value = request.result as StoredAnnotationRecord | undefined;
-      if (value || !projectId) { resolve(value); return; }
-      const legacy = db.transaction("annotations", "readonly").objectStore("annotations").get(imageId);
-      legacy.onsuccess = () => resolve(legacy.result as StoredAnnotationRecord | undefined);
-      legacy.onerror = () => reject(legacy.error ?? new Error("Could not load legacy annotation data."));
+      resolve(value);
     };
     request.onerror = () => reject(request.error ?? new Error("Could not load the annotation."));
   });
@@ -313,7 +310,7 @@ export async function deleteProjectClassData(projectId: string, classes: Annotat
 export async function mergeProjectClassData(projectId: string, classes: AnnotationClass[], annotations: StoredAnnotationRecord[]): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["projects", "annotations"], "readwrite");
+    const tx = db.transaction(["projects", "projectAnnotations"], "readwrite");
     const projects = tx.objectStore("projects");
     const request = projects.get(projectId);
     request.onsuccess = () => {
