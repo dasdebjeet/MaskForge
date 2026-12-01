@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Replaced the brush and eraser tools with polyline, rectangle, circle, ellipse, and point tools; retained polygon, select, and pan in the compact 50px canvas dock.
+- Replaced brush and eraser with polyline, rectangle, circle, ellipse, and point tools; retained polygon, select, and pan in the compact 50px canvas dock.
 - Added drag previews for rectangle, circle, and ellipse, click-to-place polyline vertices, and single-click point annotations.
 - Added a canvas-first annotation layout with a compact icon-only tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar with context-aware disabled states.
 - Added browser-local project, dataset, image, and annotation persistence using IndexedDB.
@@ -19,6 +19,6 @@
 
 ### Compatibility and limitations
 - Existing annotations without an instance raster load with unassigned instance IDs; legacy polygon geometry without vector points cannot regain editable vertices automatically.
-- Brush-painted regions remain semantic-only for now; per-stroke brush instance assignment is a follow-up.
+
 - Mobile touch dragging for polygon nodes and selected masks remains a known limitation.
 - COCO-style export, model-assisted suggestions, and semi-supervised experiments are planned, not yet implemented.
