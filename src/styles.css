@@ -1626,3 +1626,55 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .pm-dialog, .pm-modal { min-width: 0; }
 .pm-card-title h2, .pm-description, .pm-card-foot,
 .pil-file-name, .pil-details-dialog h2 { overflow-wrap: anywhere; }
+
+
+/* Dataset integrity / health checks */
+.dataset-health-panel {
+  margin: 22px 0 26px;
+  padding: 20px 22px;
+  border: 1px solid var(--line, rgba(255,255,255,.09));
+  border-radius: 12px;
+  background: rgba(255,255,255,.018);
+}
+.dataset-health-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; }
+.dataset-health-heading-copy .section-kicker { display:flex; align-items:center; gap:7px; }
+.dataset-health-heading h2 { margin:8px 0 5px; font-size:19px; font-weight:550; letter-spacing:-.035em; }
+.dataset-health-heading p { margin:0; max-width:620px; color:var(--muted, #92938e); font-size:12px; line-height:1.65; }
+.dataset-health-run { white-space:nowrap; }
+.dataset-health-cancel { border:1px solid var(--line, rgba(255,255,255,.12)); border-radius:7px; padding:9px 13px; background:transparent; color:var(--muted, #aaa); font:inherit; font-size:12px; cursor:pointer; }
+.dataset-health-idle { display:flex; align-items:center; gap:9px; margin-top:17px; padding-top:15px; border-top:1px solid var(--line, rgba(255,255,255,.07)); color:var(--muted, #92938e); font-size:12px; }
+.dataset-health-idle svg { color:#8eaa9b; }
+.dataset-health-progress { margin-top:18px; }
+.dataset-health-progress-copy { display:flex; align-items:center; gap:8px; margin-bottom:9px; color:var(--muted, #aaa); font-size:11px; }
+.dataset-health-progress-copy svg { animation:dataset-health-spin 1s linear infinite; }
+.dataset-health-progress-track { height:3px; overflow:hidden; border-radius:4px; background:rgba(255,255,255,.08); }
+.dataset-health-progress-track span { display:block; height:100%; border-radius:4px; background:#7caa91; transition:width .16s ease; }
+@keyframes dataset-health-spin { to { transform:rotate(360deg); } }
+.dataset-health-results { margin-top:17px; padding-top:15px; border-top:1px solid var(--line, rgba(255,255,255,.07)); }
+.dataset-health-summary { display:flex; align-items:center; flex-wrap:wrap; gap:10px 22px; }
+.dataset-health-state { display:flex; align-items:center; gap:7px; margin-right:auto; font-size:12px; font-weight:600; }
+.dataset-health-state.is-healthy { color:#91b69e; }
+.dataset-health-state.has-findings { color:#d4a477; }
+.dataset-health-stat { display:flex; align-items:baseline; gap:6px; }
+.dataset-health-stat strong { font-size:15px; font-variant-numeric:tabular-nums; }
+.dataset-health-stat span { color:var(--muted, #92938e); font-size:10px; }
+.dataset-health-findings { margin-top:17px; }
+.dataset-health-findings h3 { display:flex; align-items:center; gap:7px; margin:0 0 8px; color:#c7c7c1; font-size:11px; font-weight:600; }
+.dataset-health-finding, .dataset-health-duplicate { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:9px 0; border-top:1px solid rgba(255,255,255,.055); }
+.dataset-health-finding > div, .dataset-health-duplicate > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.dataset-health-finding strong, .dataset-health-duplicate span { overflow-wrap:anywhere; color:#d0d0ca; font-size:11px; font-weight:550; }
+.dataset-health-finding span { color:var(--muted, #92938e); font-size:10px; line-height:1.5; }
+.dataset-health-finding small, .dataset-health-duplicate small { flex:none; color:#c59d76; font-size:9px; text-align:right; }
+.dataset-health-duplicate small { color:#9eaaa2; }
+.dataset-health-note, .dataset-health-clean { margin:13px 0 0; color:var(--muted, #92938e); font-size:11px; line-height:1.6; }
+.dataset-health-clean { color:#91b69e; }
+@media (max-width: 640px) {
+  .dataset-health-panel { padding:16px; }
+  .dataset-health-heading { flex-direction:column; }
+  .dataset-health-actions, .dataset-health-run { width:100%; }
+  .dataset-health-summary { align-items:flex-start; gap:12px 16px; }
+  .dataset-health-state { width:100%; }
+  .dataset-health-stat { flex-direction:column; gap:2px; }
+  .dataset-health-finding, .dataset-health-duplicate { flex-direction:column; gap:5px; }
+  .dataset-health-finding small, .dataset-health-duplicate small { text-align:left; }
+}
