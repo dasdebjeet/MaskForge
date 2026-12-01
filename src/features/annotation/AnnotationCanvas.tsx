@@ -190,6 +190,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
         vectors = vectorizeLegacyLabels(labels, legacyInstances, source.width, nextClasses, nextInstances);
         setSaveMessage("LEGACY MASK VECTORISED · SAVE TO UPGRADE");
       } else if (record) setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleString()}`);
+      vectors = vectors.filter(validateVectorAnnotation);
       if (cancelled) { source.close(); return; }
       setClasses(nextClasses); setInstances(nextInstances);
       annotationsRef.current = vectors; setAnnotations(vectors); setRevision(v => v + 1);
