@@ -141,6 +141,7 @@ function zipStore(entries:ZipEntry[]):Blob {
 }
 export async function createDatasetArchive(format:DatasetFormat,images:DatasetImage[],datasetName:string):Promise<Blob> {
   if(!images.length)throw new Error("There are no images to export.");
+  const imageNames=images.map(i=>baseName(i.name).toLowerCase());if(new Set(imageNames).size!==imageNames.length)throw new Error("This dataset contains duplicate image filenames. Rename duplicates before exporting a portable archive.");
   const root=safe(datasetName)||"maskforge-dataset",entries:ZipEntry[]=[];
   const addText=(name:string,value:string)=>entries.push(textEntry(root+"/"+name,value));
   const addBlob=async(name:string,blob:Blob)=>entries.push({name:root+"/"+name,data:new Uint8Array(await blob.arrayBuffer())});
@@ -153,8 +154,9 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
     for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
   } else if(format==="yolo-detection"||format==="yolo-segmentation") {
     const seg=format==="yolo-segmentation";
-    addText("data.yaml",yamlDataset(allClasses,seg));
-    for(const i of images){const name=baseName(i.name);await addBlob("images/train/"+name,i.original);const lines=i.bundle.annotations.map(a=>yoloLine(a,allClasses,i.width,i.height,seg)).filter(Boolean);addText("labels/train/"+stem(name)+".txt",lines.join("\n"));}
+    const ordered=[...images].sort((a,b)=>a.name.localeCompare(b.name));const valCount=ordered.length>1?Math.max(1,Math.round(ordered.length*0.2)):0;const valIds=new Set(ordered.slice(0,valCount).map(i=>i.id));
+    addText("data.yaml",yamlDataset(allClasses,seg).replace("val: images/val","val: images/"+(valCount?"val":"train"))+(valCount===0?"# Single-image dataset: validation points to train; create a separate holdout before evaluating models.\n":""));
+    for(const i of ordered){const name=baseName(i.name),split=valIds.has(i.id)?"val":"train";await addBlob("images/"+split+"/"+name,i.original);const lines=i.bundle.annotations.map(a=>yoloLine(a,allClasses,i.width,i.height,seg)).filter(Boolean);addText("labels/"+split+"/"+stem(name)+".txt",lines.join("\n"));}
   } else if(format==="coco") {
     addText("annotations/instances_default.json",json(cocoBundle(images)));
     for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
