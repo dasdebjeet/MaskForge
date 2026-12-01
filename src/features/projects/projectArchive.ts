@@ -121,12 +121,13 @@ async function importBundle(bundle: Bundle, duplicateName?: string): Promise<Pro
   }));
   const images = bundle.images.map((image) => {
     const { original, thumbnail, ...metadata } = image;
+    const mappedDatasetIds = (image.datasetIds ?? [image.datasetId]).map(id => datasetIds.get(id)).filter((id): id is string => Boolean(id));
     return {
       preview: {
         ...metadata, id: imageIds.get(image.id)!, projectId: newProjectId,
         projectIds: [newProjectId],
-        datasetId: datasetIds.get(image.datasetId)!,
-        datasetIds: (image.datasetIds ?? [image.datasetId]).map(id => datasetIds.get(id)).filter((id): id is string => Boolean(id)),
+        datasetId: datasetIds.get(image.datasetId) ?? mappedDatasetIds[0],
+        datasetIds: mappedDatasetIds,
         thumbnail: new Blob([fromBase64(thumbnail)], { type: "image/webp" }),
       },
       original: new Blob([fromBase64(original)], { type: image.mimeType }),
