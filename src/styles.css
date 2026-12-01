@@ -706,3 +706,50 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .class-delete-actions .class-delete-confirm:hover:not(:disabled) { border-color: #a85a54; background: #85433f; }
 .class-delete-actions button:disabled { opacity: .5; cursor: wait; }
 @media (max-width: 460px) { .class-delete-modal { padding: 18px; } .class-delete-actions { flex-direction: column-reverse; } .class-delete-actions button { width: 100%; } }
+
+
+/* Annotation studio layout stability guard.
+   Interaction states are visual-only: they must never alter control or panel geometry.
+   Keep menus and dialogs out of normal flow so opening them cannot resize the editor. */
+.annotation-studio,
+.annotation-studio *,
+.annotation-studio *::before,
+.annotation-studio *::after {
+  box-sizing: border-box;
+}
+.annotation-studio {
+  min-width: 0;
+}
+.annotation-studio .studio-header,
+.annotation-studio .studio-toolbar,
+.annotation-studio .studio-commandbar,
+.annotation-studio .studio-statusbar,
+.annotation-studio .studio-editor-body,
+.annotation-studio .class-panel {
+  min-width: 0;
+}
+.annotation-studio :where(button, summary) {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+}
+.annotation-studio :where(button, summary):hover,
+.annotation-studio :where(button, summary):active,
+.annotation-studio :where(button, summary):focus,
+.annotation-studio :where(button, summary):focus-visible {
+  transform: none;
+}
+.annotation-studio .studio-format-options,
+.annotation-studio .studio-preview-backdrop,
+.annotation-studio .studio-shortcuts-backdrop,
+.annotation-studio .class-delete-backdrop {
+  position: fixed;
+}
+.annotation-studio .studio-format-options {
+  position: absolute;
+  max-width: min(280px, calc(100vw - 24px));
+}
+.annotation-studio .studio-header > *,
+.annotation-studio .studio-toolbar > *,
+.annotation-studio .studio-commandbar > *,
+.annotation-studio .studio-statusbar > * {
+  min-width: 0;
+}
