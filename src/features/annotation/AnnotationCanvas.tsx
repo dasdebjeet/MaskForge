@@ -273,6 +273,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
       }
       dragRef.current=null;
     }
+    if(draftRef.current && "start" in draftRef.current) finishDraft();
     if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
