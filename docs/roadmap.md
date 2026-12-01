@@ -32,6 +32,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Make vector objects the sole editable source of truth in the annotation canvas.
 - [x] Replace raster-based selection, movement, deletion, and history with object-level operations.
 - [x] Remove semantic/instance raster buffers from normal editor state and persistence for newly saved records.
+- [x] Add portable vector-annotation JSON export.
 - [x] Connect vector rasterization to explicit semantic-mask and instance-mask PNG export, including a class/instance mapping sidecar.
 - [x] Add legacy raster import/conversion using exact-coverage vector rectangles; document that original primitive boundaries cannot be recovered.
 
