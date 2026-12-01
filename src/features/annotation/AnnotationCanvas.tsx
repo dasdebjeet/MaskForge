@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { ArrowLeft, Eye, EyeOff, Hand, Tag, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Dot, Download } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Tag, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Dot, Download } from "lucide-react";
 import { getAnnotation, getOriginalImage, saveAnnotation } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
@@ -8,7 +8,7 @@ import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedIma
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
 type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; handle?: string; original?: VectorAnnotation; moved?: boolean };
 type Draft = { tool: "polyline" | "polygon"; points: VectorPoint[] } | { tool: "rectangle" | "circle" | "ellipse"; start: VectorPoint; end: VectorPoint } | null;
-type Props = { image: ImportedImage; onClose: () => void };
+type Props = { image: ImportedImage; images: ImportedImage[]; onNavigate: (image: ImportedImage) => void; onClose: () => void };
 const DEFAULT_CLASS: AnnotationClass = { id: "foreground", value: 1, name: "Foreground", color: "#ff7048" };
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
@@ -103,7 +103,10 @@ function vectorizeLegacyLabels(labels: Uint8Array, instances: Uint32Array, width
   return output;
 }
 
-export function AnnotationCanvas({ image, onClose }: Props) {
+export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) {
+  const imageIndex = images.findIndex((item) => item.id === image.id);
+  const hasPreviousImage = imageIndex > 0;
+  const hasNextImage = imageIndex >= 0 && imageIndex < images.length - 1;
   const viewportRef = useRef<HTMLDivElement>(null);
   const imageCanvasRef = useRef<HTMLCanvasElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -390,7 +393,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
   const rect=imageRect;
 
   return <section className="annotation-studio">
-    <header className="studio-header"><button className="studio-back" onClick={onClose}><ArrowLeft size={16}/> Back to dataset</button><div className="studio-file"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} px</span></div><div className="studio-header-actions"><span className="studio-header-tag"><span/> ORIGINAL SOURCE</span><button className="studio-save" onClick={()=>void save()} disabled={!bitmapReady||saving}><Save size={14}/>{saving?"Saving…":"Save vectors"}</button></div></header>
+    <header className="studio-header"><div className="studio-header-navigation"><button className="studio-back" onClick={onClose}><ArrowLeft size={16}/> Back to dataset</button><div className="studio-image-navigation" role="group" aria-label="Image navigation"><button className="studio-image-nav-button" onClick={() => hasPreviousImage && onNavigate(images[imageIndex - 1])} disabled={!hasPreviousImage} aria-label="Previous image" title="Previous image"><ChevronLeft size={16}/></button><button className="studio-image-nav-button" onClick={() => hasNextImage && onNavigate(images[imageIndex + 1])} disabled={!hasNextImage} aria-label="Next image" title="Next image"><ChevronRight size={16}/></button></div></div><div className="studio-file"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} px</span></div><div className="studio-header-actions"><span className="studio-header-tag"><span/> ORIGINAL SOURCE</span><button className="studio-save" onClick={()=>void save()} disabled={!bitmapReady||saving}><Save size={14}/>{saving?"Saving…":"Save vectors"}</button></div></header>
     <div className="studio-toolbar studio-commandbar"><div className="studio-command-group"><button className="studio-tool-button" onClick={undo} disabled={!undoRef.current.length}><Undo2 size={14}/> Undo</button><button className="studio-tool-button" onClick={redo} disabled={!redoRef.current.length}><Redo2 size={14}/> Redo</button><span className="studio-command-divider"/><button className="studio-tool-button" onClick={()=>setShowAnnotations(v=>!v)} disabled={!annotations.length}>{showAnnotations?<Eye size={14}/>:<EyeOff size={14}/>} {showAnnotations?"Hide vectors":"Show vectors"}</button><button className="studio-tool-button" onClick={deleteSelected} disabled={!selectedId}><Trash2 size={14}/> Delete selected</button><button className="studio-tool-button studio-clear-mask" onClick={clearAll} disabled={!annotations.length}><Trash2 size={14}/> Clear all</button><button className="studio-tool-button" onClick={exportVectors} disabled={!annotations.length}><Download size={14}/> Export vectors</button><button className="studio-tool-button" onClick={exportMasks} disabled={!annotations.length}><Download size={14}/> Export masks</button></div><span className="studio-mask-format">VECTOR OBJECTS · {annotations.length} · HISTORY {undoRef.current.length}/{redoRef.current.length}</span></div>
     <div className="studio-editor-body"><div className="studio-viewport" ref={viewportRef}>
       <nav className="studio-tool-dock" aria-label="Annotation tools">
