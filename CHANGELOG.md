@@ -11,6 +11,7 @@
 - Removed the polygon/polyline action strip from the floating tool dock; finish drafts with Enter and cancel with Escape.
 
 ### Architecture migration
+- Added annotation interchange actions for CSV, MaskForge JSON, YOLO detection labels, and COCO instance annotations, plus CSV/JSON/COCO import and an original-image vector-overlay preview.
 - Introduced the canonical vector annotation geometry contract for points/circles, ellipses, rectangles, polylines, and polygons, including validation, bounds, translation, and native path tracing.
 - Added the native SVG vector editor as the active canvas: point, polyline, polygon, rectangle, circle, and ellipse geometry are created and rendered directly over the read-only source image.
 - Replaced pixel-based selection, movement, vertex editing, deletion, clear-all, and undo/redo with vector-object operations and snapshots.

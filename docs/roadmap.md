@@ -71,7 +71,9 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 ## Milestone 5 — Export and portfolio polish
 
-- [ ] Export semantic masks and instance annotations in documented formats.
+- [x] Export semantic masks and instance annotations in documented formats.
+- [x] Export/import vector annotations as CSV and JSON, and export YOLO and COCO formats.
+- [x] Preview vector annotations over the original image before export.
 - [ ] Add COCO-style instance export with category/instance mapping and validation.
 - [ ] Add a reproducible demo dataset and guided walkthrough.
 - [ ] Add end-to-end tests and accessibility review.
