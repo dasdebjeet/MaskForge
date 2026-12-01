@@ -1176,9 +1176,9 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .pil-move-select select { max-width:145px; padding:6px 0; }
 .pil-clear { border-color:transparent !important; background:transparent !important; }
 .pil-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr)); gap:12px; }
-.pil-card { min-width:0; overflow:hidden; border:1px solid #303640; border-radius:5px; background:#1c2025; transition:border-color 140ms ease; }
+.pil-card { min-width:0; overflow:visible; border:1px solid #303640; border-radius:5px; background:#1c2025; transition:border-color 140ms ease; }
 .pil-card.selected { border-color:#a17b63; }
-.pil-thumb { position:relative; aspect-ratio:4/3; overflow:hidden; background:#12161a; }
+.pil-thumb { position:relative; aspect-ratio:4/3; overflow:hidden; border-radius:4px 4px 0 0; background:#12161a; }
 .pil-thumb>img { width:100%; height:100%; object-fit:cover; display:block; }
 .pil-check { position:absolute; top:9px; left:9px; display:grid; place-items:center; width:25px; height:25px; border:1px solid #ffffff40; border-radius:4px; background:#101419bd; }
 .pil-check input { width:14px; height:14px; margin:0; accent-color:#b88c70; cursor:pointer; }
