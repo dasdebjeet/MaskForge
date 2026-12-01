@@ -161,8 +161,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const pinchRef = useRef<PinchState | null>(null);
   const selectionDragRef = useRef<SelectionDrag | null>(null);
   const selectedMaskRef = useRef<SelectionSnapshot | null>(null);
-  const strokeChangesRef = useRef<Map<number, number> | null>(null);
-  const strokeInstanceChangesRef = useRef<Map<number, number> | null>(null);
   const undoStackRef = useRef<HistoryEntry[]>([]);
   const redoStackRef = useRef<HistoryEntry[]>([]);
   const historyBytesRef = useRef(0);
@@ -227,8 +225,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     undoStackRef.current = [];
     redoStackRef.current = [];
     historyBytesRef.current = 0;
-    strokeChangesRef.current = null;
-    strokeInstanceChangesRef.current = null;
     setShowMask(true);
     setSaveMessage("UNSAVED CHANGES");
     labelsRef.current = null;
@@ -462,19 +458,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       context.stroke();
       context.setLineDash([]);
     }
-    if (false) {
-      const bounds = canvas.getBoundingClientRect();
-      const source = sourcePointAt(bounds.left + cursor.x, bounds.top + cursor.y, canvas);
-      if (source) {
-        context.beginPath();
-        context.arc(rect.x + source.x * rect.scale, rect.y + source.y * rect.scale, 2, 0, Math.PI * 2);
-        context.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
-        context.lineWidth = 1.25;
-        context.setLineDash([3, 3]);
-        context.stroke();
-        context.setLineDash([]);
-      }
-    }
   }, [activeClassId, bitmap, classes, cursor, imageRect, maskRevision, polygonAnnotations, polygonPoints, polylinePoints, shapePreview, polygonVertexPreview, selectedPolygonId, selectionPreview, selectionRect, showMask, sourcePointAt, tool, viewport]);
 
   function createInstance(classValue: number): AnnotationInstance {
@@ -487,49 +470,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   function localPoint(clientX: number, clientY: number, canvas: HTMLCanvasElement): Point {
     const bounds = canvas.getBoundingClientRect();
     return { x: clientX - bounds.left, y: clientY - bounds.top };
-  }
-
-  function stamp(point: Point, label: number) {
-    const labels = labelsRef.current;
-    const instanceIds = instanceIdsRef.current;
-    if (!labels || !instanceIds || !bitmap) return;
-    const changes = strokeChangesRef.current;
-    const instanceChanges = strokeInstanceChangesRef.current;
-    const radius = brushSize / 2;
-    const minX = Math.max(0, Math.floor(point.x - radius));
-    const maxX = Math.min(bitmap.width - 1, Math.ceil(point.x + radius));
-    const minY = Math.max(0, Math.floor(point.y - radius));
-    const maxY = Math.min(bitmap.height - 1, Math.ceil(point.y + radius));
-    const radiusSquared = radius * radius;
-    for (let y = minY; y <= maxY; y += 1) {
-      for (let x = minX; x <= maxX; x += 1) {
-        const dx = x + 0.5 - point.x;
-        const dy = y + 0.5 - point.y;
-        const isCenterPixel = x === Math.floor(point.x) && y === Math.floor(point.y);
-        if (isCenterPixel || dx * dx + dy * dy <= radiusSquared) {
-          const index = y * bitmap.width + x;
-          if (labels[index] !== label || instanceIds[index] !== 0) {
-            if (changes && strokeChangesRef.current === changes && !changes.has(index)) {
-              if (changes.size >= MAX_STROKE_HISTORY_PIXELS) {
-                changes.clear();
-                instanceChanges?.clear();
-                strokeInstanceChangesRef.current = null;
-                strokeChangesRef.current = null;
-                undoStackRef.current = [];
-                redoStackRef.current = [];
-                historyBytesRef.current = 0;
-                setHistoryRevision((value) => value + 1);
-              } else {
-                changes.set(index, labels[index]);
-              }
-            }
-            if (instanceChanges && strokeInstanceChangesRef.current === instanceChanges && !instanceChanges.has(index)) instanceChanges.set(index, instanceIds[index]);
-            labels[index] = label;
-            instanceIds[index] = 0;
-          }
-        }
-      }
-    }
   }
 
   function commitHistory(changes: Map<number, number> | null, polygonChange?: { before: PolygonAnnotation[]; after: PolygonAnnotation[] }, instanceChanges?: Map<number, number> | null, instanceMetadataChange?: { before: AnnotationInstance[]; after: AnnotationInstance[] }) {
@@ -684,40 +624,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     undoStackRef.current.push(entry);
     applyHistory(entry, "redo");
     setHistoryRevision((value) => value + 1);
-  }
-
-  function paintSegment(from: Point, to: Point) {
-    const label = tool === "eraser" ? 0 : (classes.find((item) => item.id === activeClassId)?.value ?? 1);
-    const distance = Math.hypot(to.x - from.x, to.y - from.y);
-    const spacing = Math.max(1, brushSize / 4);
-    const steps = Math.max(1, Math.ceil(distance / spacing));
-    for (let step = 0; step <= steps; step += 1) {
-      const ratio = step / steps;
-      stamp({ x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio }, label);
-    }
-
-    // Update only the visible overlay along this stroke. The integer raster
-    // remains authoritative; this RGBA canvas is a disposable display layer.
-    const overlayContext = maskCanvasRef.current?.getContext("2d");
-    if (overlayContext) {
-      overlayContext.save();
-      overlayContext.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
-      overlayContext.strokeStyle = classes.find((item) => item.id === activeClassId)?.color ?? DEFAULT_CLASS.color;
-      overlayContext.fillStyle = overlayContext.strokeStyle;
-      overlayContext.lineWidth = brushSize;
-      overlayContext.lineCap = "round";
-      overlayContext.lineJoin = "round";
-      overlayContext.beginPath();
-      overlayContext.moveTo(from.x, from.y);
-      overlayContext.lineTo(to.x, to.y);
-      overlayContext.stroke();
-      overlayContext.beginPath();
-      overlayContext.arc(to.x, to.y, brushSize / 2, 0, Math.PI * 2);
-      overlayContext.fill();
-      overlayContext.restore();
-    }
-    setMaskRevision((value) => value + 1);
-    setSaveMessage("UNSAVED CHANGES");
   }
 
   function normalizedRect(a: Point, b: Point): SelectionRect {
@@ -1050,20 +956,8 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     activePointersRef.current.set(event.pointerId, { point: { x: event.clientX, y: event.clientY }, pointerType: event.pointerType });
     const touchPointers = [...activePointersRef.current.values()].filter((pointer) => pointer.pointerType === "touch");
     if (touchPointers.length >= 2) {
-      // A second finger means this is a gesture, not a paint stroke. Restore
-      // any first-finger brush stamps so pinch-to-zoom never leaves stray dots.
-      const pendingChanges = strokeChangesRef.current;
-      const labels = labelsRef.current;
-      if (pendingChanges && labels) {
-        for (const [index, previous] of pendingChanges) labels[index] = previous;
-        const pendingInstanceChanges = strokeInstanceChangesRef.current;
-        const instanceIds = instanceIdsRef.current;
-        if (pendingInstanceChanges && instanceIds) for (const [index, previous] of pendingInstanceChanges) instanceIds[index] = previous;
-        redrawMaskOverlay();
-      }
-      strokeRef.current = null;
-      strokeChangesRef.current = null;
-      strokeInstanceChangesRef.current = null;
+      shapeDraftRef.current = null;
+      setShapePreview(null);
       dragRef.current = null;
       selectionDragRef.current = null;
       setPolygonVertexPreview(null);
@@ -1195,10 +1089,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     setSelectionPreview(null);
     selectedMaskRef.current = null;
     setSelectionCount(0);
-    strokeChangesRef.current = new Map();
-    strokeInstanceChangesRef.current = new Map();
-    strokeRef.current = { pointerId: event.pointerId, last: sourcePoint };
-    paintSegment(sourcePoint, sourcePoint);
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -1233,13 +1123,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       }
       return;
     }
-    const shapeDraft = shapeDraftRef.current;
-    if (shapeDraft?.pointerId === event.pointerId) {
-      shapeDraftRef.current = null;
-      const points = geometryPoints(shapeDraft.tool, shapeDraft.start, shapeDraft.current);
-      setShapePreview(null);
-      if (points.length >= 3) finishPolygon(points, shapeDraft.tool.toUpperCase());
-    }
     const selectionDrag = selectionDragRef.current;
     if (selectionDrag?.pointerId === event.pointerId) {
       const source = clampedSourcePoint(event.clientX, event.clientY, canvas);
@@ -1265,24 +1148,18 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       setOffset({ x: drag.offset.x + point.x - drag.start.x, y: drag.offset.y + point.y - drag.start.y });
       return;
     }
-    const stroke = strokeRef.current;
-    if (stroke?.pointerId === event.pointerId) {
-      const sourcePoint = sourcePointAt(event.clientX, event.clientY, canvas);
-      if (!sourcePoint) {
-        strokeRef.current = null;
-        commitHistory(strokeChangesRef.current, undefined, strokeInstanceChangesRef.current);
-        strokeChangesRef.current = null;
-        strokeInstanceChangesRef.current = null;
-        return;
-      }
-      paintSegment(stroke.last, sourcePoint);
-      strokeRef.current = { ...stroke, last: sourcePoint };
-    }
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
     activePointersRef.current.delete(event.pointerId);
     if (pinchRef.current) pinchRef.current = null;
+    const shapeDraft = shapeDraftRef.current;
+    if (shapeDraft?.pointerId === event.pointerId) {
+      shapeDraftRef.current = null;
+      const points = geometryPoints(shapeDraft.tool, shapeDraft.start, shapeDraft.current);
+      setShapePreview(null);
+      if (points.length >= 3) finishPolygon(points, shapeDraft.tool.toUpperCase());
+    }
     const selectionDrag = selectionDragRef.current;
     if (selectionDrag?.pointerId === event.pointerId) {
       if (selectionDrag.mode === "vertex" && selectionDrag.polygonId && selectionDrag.vertexIndex !== undefined && selectionDrag.currentPoint) {
@@ -1308,12 +1185,6 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
       setSelectionPreview(null);
     }
     if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
-    if (strokeRef.current?.pointerId === event.pointerId) {
-      strokeRef.current = null;
-      commitHistory(strokeChangesRef.current, undefined, strokeInstanceChangesRef.current);
-      strokeChangesRef.current = null;
-      strokeInstanceChangesRef.current = null;
-    }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
