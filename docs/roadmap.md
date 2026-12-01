@@ -84,7 +84,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Export/import single-image vector annotations as CSV, MaskForge JSON, COCO, YOLO detection/segmentation, Pascal VOC, LabelMe, CVAT, and Supervisely.
 - [x] Export Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON.
 - [x] Document geometry-loss behavior and preserve native MaskForge geometry in extension metadata where available.
-- [x] Preview vector annotations over the original image before export.
+- [x] Preview vector annotations over the original image and inspect the same image's native JSON or CSV-style annotation rows before export.
 - [x] Add format-specific dataset ZIP exports with source images, labels, metadata, configuration, and expected directory structures.
 - [x] Add matching format-specific dataset archive imports for MaskForge JSON, CSV, YOLO detection/segmentation, COCO, Pascal VOC, LabelMe, CVAT, and Supervisely.
 - [x] Validate filename/dimension matching and confirm before replacing annotations; persist imported annotations as editable vectors.
