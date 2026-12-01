@@ -1418,6 +1418,11 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
             <button className={tool === "brush" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("brush"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Brush" aria-pressed={tool === "brush"} title="Brush (B)"><Brush size={16} /></button>
             <button className={tool === "eraser" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("eraser"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Eraser" aria-pressed={tool === "eraser"} title="Eraser (E)"><Eraser size={16} /></button>
             <button className={tool === "polygon" ? "studio-dock-button active" : "studio-dock-button"} onClick={() => { setTool("polygon"); setPolygonPoints([]); setSelectedPolygonId(null); setPolygonVertexPreview(null); }} aria-label="Polygon" aria-pressed={tool === "polygon"} title="Polygon (P)"><Pentagon size={16} /></button>
+            {tool === "polygon" && <div className="studio-dock-polygon-actions">
+              <span>{polygonPoints.length}/4096</span>
+              <button onClick={() => setPolygonPoints([])} disabled={polygonPoints.length === 0} title="Cancel polygon">×</button>
+              <button onClick={finishPolygon} disabled={polygonPoints.length < 3} title="Finish polygon">✓</button>
+            </div>}
             {tool !== "polygon" && <div className="studio-dock-brush" title={`Brush size: ${brushSize}px`}>
               <span>SIZE</span>
               <input type="range" min="1" max="160" value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} aria-label="Brush size" />
