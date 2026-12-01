@@ -536,6 +536,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   border-radius: 7px;
 }
 .studio-tool-dock .studio-dock-button svg { flex: 0 0 auto; width: 14px; height: 14px; }
+.studio-tool-dock .studio-dock-button[aria-label="Point (.)"] svg { width: 5px; height: 5px; }
 .studio-tool-dock .studio-dock-button:focus-visible {
   outline: 2px solid #e69a7d;
   outline-offset: 2px;
