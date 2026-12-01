@@ -1,14 +1,14 @@
-# MaskForge
+# maskforge
 
 **From Pixels to Intelligence.**
 
-MaskForge is a browser-first image annotation studio for semantic and instance segmentation. It is being built around a human-in-the-loop workflow, with semi-supervised learning and model-assisted suggestions as planned capabilities.
+maskforge is a browser-first image annotation studio for semantic and instance segmentation. It is being built around a human-in-the-loop workflow, with semi-supervised learning and model-assisted suggestions as planned capabilities.
 
 > The goal is not to hide annotation behind automation. The goal is to make high-quality annotation faster, more inspectable, and easier to experiment with.
 
 ## Product direction
 
-MaskForge is designed as a precision-focused digital atelier rather than a generic SaaS dashboard.
+maskforge is designed as a precision-focused digital atelier rather than a generic SaaS dashboard.
 
 - **Foundry visual identity:** obsidian and graphite surfaces, warm bone typography, signal-orange actions, and cobalt model cues.
 - **Vector-first workflow:** annotations are editable vector objects in source-image coordinates; raster masks are generated only for explicit export.
@@ -36,13 +36,13 @@ The development branch currently includes:
 
 ### Vector and export model
 
-Semantic class identity and object identity remain separate metadata attached to each vector object. MaskForge JSON is the lossless native interchange format. Per-image exports also include CSV, COCO, YOLO detection and segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON. Explicit mask export produces a grayscale semantic PNG, an RGB-encoded instance PNG, and a JSON sidecar mapping class values and encoded instance values back to stable IDs and names. Formats with limited geometry support use documented conversions; no raster mask is stored during normal editing or saving.
+Semantic class identity and object identity remain separate metadata attached to each vector object. maskforge JSON is the lossless native interchange format. Per-image exports also include CSV, COCO, YOLO detection and segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON. Explicit mask export produces a grayscale semantic PNG, an RGB-encoded instance PNG, and a JSON sidecar mapping class values and encoded instance values back to stable IDs and names. Formats with limited geometry support use documented conversions; no raster mask is stored during normal editing or saving.
 
 ### Known limitations
 
 - Touch pointer interaction and two-finger pinch zoom are implemented; manual QA on physical mobile devices is still required.
 - Older raster-only annotations are converted to exact-coverage vector rectangles. This preserves labelled pixels but cannot recover the original human-drawn boundary or primitive type when that geometry was never saved.
-- Per-image annotation export is available in CSV, MaskForge JSON, COCO, YOLO detection, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON, plus semantic/instance PNG masks. Dataset-wide format-specific ZIP archives include source images, labels, metadata, configuration and each format's expected directory structure. Matching archive import is available for the same formats, validates image filename/dimensions and SHA-256 content where source images are included, and restores editable vectors for images already present in the selected dataset.
+- Per-image annotation export is available in CSV, maskforge JSON, COCO, YOLO detection, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON, plus semantic/instance PNG masks. Dataset-wide format-specific ZIP archives include source images, labels, metadata, configuration and each format's expected directory structure. Matching archive import is available for the same formats, validates image filename/dimensions and SHA-256 content where source images are included, and restores editable vectors for images already present in the selected dataset.
 - Data is stored in the current browser profile. Export important work before clearing site data or browser storage.
 
 ## Tech stack

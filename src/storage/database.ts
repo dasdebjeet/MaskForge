@@ -63,7 +63,7 @@ function openDatabase(): Promise<IDBDatabase> {
       databasePromise = undefined;
       reject(request.error ?? new Error("Could not open local storage."));
     };
-    request.onblocked = () => reject(new Error("Close other MaskForge tabs to upgrade local storage."));
+    request.onblocked = () => reject(new Error("Close other maskforge tabs to upgrade local storage."));
   });
   return databasePromise;
 }

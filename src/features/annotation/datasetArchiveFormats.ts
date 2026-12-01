@@ -55,7 +55,7 @@ function cocoBundle(images:DatasetImage[]) {
     return {id:annotationId++,image_id:imageIds.get(image.id),category_id:a.classValue,segmentation:flat.length?[flat]:[],bbox,area,iscrowd:0,
       maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};
   }));
-  return {info:{description:"MaskForge vector annotation dataset"},licenses:[],images:images.map((i,n)=>({id:n+1,file_name:i.name,width:i.width,height:i.height})),categories,annotations};
+  return {info:{description:"maskforge vector annotation dataset"},licenses:[],images:images.map((i,n)=>({id:n+1,file_name:i.name,width:i.width,height:i.height})),categories,annotations};
 }
 function vocXml(image:DatasetImage) {
   const objects=image.bundle.annotations.map(a=>{
@@ -98,7 +98,7 @@ function cvatXml(images:DatasetImage[]) {
     return '<image id="'+index+'" name="'+xml(image.name)+'" width="'+image.width+'" height="'+image.height+'">'+shapes+"</image>";
   }).join("");
   const timestamp=new Date().toISOString().replace("T"," ").replace(/\.\d{3}Z$/,"+00:00");
-  return '<?xml version="1.0" encoding="UTF-8"?><annotations><version>1.1</version><meta><task><id>1</id><name>MaskForge dataset</name><size>'+images.length+'</size><mode>annotation</mode><overlap>1</overlap><bugtracker/><flipped>False</flipped><created>'+timestamp+'</created><updated>'+timestamp+'</updated><labels>'+labels+'</labels><segments/></task><dumped>'+timestamp+'</dumped></meta>'+imageXml+"</annotations>";
+  return '<?xml version="1.0" encoding="UTF-8"?><annotations><version>1.1</version><meta><task><id>1</id><name>maskforge dataset</name><size>'+images.length+'</size><mode>annotation</mode><overlap>1</overlap><bugtracker/><flipped>False</flipped><created>'+timestamp+'</created><updated>'+timestamp+'</updated><labels>'+labels+'</labels><segments/></task><dumped>'+timestamp+'</dumped></meta>'+imageXml+"</annotations>";
 }
 function superviselyMeta(images:DatasetImage[]) {
   const classes=new Map<string,AnnotationClass>();images.forEach(i=>i.bundle.classes.forEach(c=>classes.set(c.id,c)));
@@ -131,7 +131,7 @@ function maskforgeDataset(images:DatasetImage[],hashes:Map<string,string>) {
 }
 function yamlDataset(classes:AnnotationClass[],segmentation:boolean) {
   const names=classOrder(classes).map((c,i)=>"  "+i+": "+JSON.stringify(c.name)).join("\n");
-  return "# MaskForge dataset export\npath: .\ntrain: images/train\nval: images/val\nmaskforge_task: "+(segmentation?"segment":"detect")+"\nnames:\n"+names+"\n";
+  return "# maskforge dataset export\npath: .\ntrain: images/train\nval: images/val\nmaskforge_task: "+(segmentation?"segment":"detect")+"\nnames:\n"+names+"\n";
 }
 function crc32(bytes:Uint8Array) {
   let crc=0xffffffff;
@@ -229,7 +229,7 @@ const fileBySuffix=(files:Map<string,Uint8Array>,suffix:string) => [...files].fi
 function bundleFor(imageName:string,width:number,height:number,annotations:VectorAnnotation[],classes:AnnotationClass[],instances:AnnotationInstance[]=[]):ImportedDatasetItem {
   return {imageName:baseName(imageName),width,height,bundle:{annotations:annotations.filter(validateVectorAnnotation),classes,instances}};
 }
-function readMaskForgeBundle(raw:Record<string,unknown>,fallbackClasses:AnnotationClass[]=[]):ImportedDatasetItem[] {
+function readmaskforgeBundle(raw:Record<string,unknown>,fallbackClasses:AnnotationClass[]=[]):ImportedDatasetItem[] {
   const data=raw as Record<string,any>;
   if(Array.isArray(data.images)&&data.format==="maskforge-vector-dataset")return data.images.map((i:any)=>({...bundleFor(i.name,i.width,i.height,i.bundle?.annotations??[],i.bundle?.classes??fallbackClasses,i.bundle?.instances??[]),sourceHash:typeof i.sha256==="string"?i.sha256:undefined}));
   const image=data.image as Record<string,any>|undefined;
@@ -352,7 +352,7 @@ function parseSupervisely(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
 }
 export async function importDatasetArchive(file:File,format:DatasetFormat):Promise<ImportedDatasetItem[]> {
   const files=await unzip(file);let result:ImportedDatasetItem[]=[];
-  if(format==="maskforge"){const f=fileBySuffix(files,"dataset.json");if(!f)throw new Error("MaskForge archive is missing dataset.json.");result=readMaskForgeBundle(JSON.parse(decoder.decode(f[1])) as Record<string,unknown>);}
+  if(format==="maskforge"){const f=fileBySuffix(files,"dataset.json");if(!f)throw new Error("maskforge archive is missing dataset.json.");result=readmaskforgeBundle(JSON.parse(decoder.decode(f[1])) as Record<string,unknown>);}
   else if(format==="csv"){const f=fileBySuffix(files,"annotations.csv");if(!f)throw new Error("CSV dataset archive is missing annotations.csv.");result=parseCsvDataset(decoder.decode(f[1]));}
   else if(format==="yolo-detection"||format==="yolo-segmentation")result=await parseYolo(files,format);
   else if(format==="coco")result=parseCoco(files);
@@ -362,10 +362,10 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   else if(format==="supervisely")result=parseSupervisely(files);
   if(!result.length)throw new Error("No supported annotations were found in this dataset archive.");
   const sidecar=fileBySuffix(files,"maskforge-vector-metadata.json");
-  if(sidecar){const exact=readMaskForgeBundle(JSON.parse(decoder.decode(sidecar[1])) as Record<string,unknown>);if(exact.length)result=exact;}
+  if(sidecar){const exact=readmaskforgeBundle(JSON.parse(decoder.decode(sidecar[1])) as Record<string,unknown>);if(exact.length)result=exact;}
   const archiveImages=[...files].filter(([name])=>/\.(jpg|jpeg|png|webp|bmp|avif|tif|tiff)$/i.test(name));
   const verified:ImportedDatasetItem[]=[];
-  for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The MaskForge metadata checksum does not match the archived image "+entry.imageName+".");verified.push({...entry,sourceHash:digest});}else verified.push(entry);}
+  for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The maskforge metadata checksum does not match the archived image "+entry.imageName+".");verified.push({...entry,sourceHash:digest});}else verified.push(entry);}
   return verified;
 }
 
@@ -380,8 +380,8 @@ export async function importSingleImageDatasetFormat(files: File[], format: Data
   const base = name.replace(/\.[^.]+$/, "");
   if (format === "maskforge") {
     const parsed = JSON.parse(decoder.decode(source)) as Record<string, unknown>;
-    const items = readMaskForgeBundle(parsed, current.classes);
-    if (!items.length) throw new Error("The JSON file is not a MaskForge single-image annotation export.");
+    const items = readmaskforgeBundle(parsed, current.classes);
+    if (!items.length) throw new Error("The JSON file is not a maskforge single-image annotation export.");
     return items[0].bundle;
   }
   if (format === "yolo-detection" || format === "yolo-segmentation") {
