@@ -9,6 +9,7 @@ import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imag
 import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
 import { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
 import { ProjectManagement } from "./features/projects/ProjectManagement";
+import { ProjectImageLibrary } from "./features/projects/ProjectImageLibrary";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -22,6 +23,7 @@ const navItems = [
   { label: "Overview", icon: Grid2X2 },
   { label: "Projects", icon: FolderKanban },
   { label: "Datasets", icon: Database },
+  { label: "Images", icon: FileImage },
   { label: "Experiments", icon: Activity },
 ];
 
@@ -63,6 +65,7 @@ function DashboardApp() {
       id: image.id, projectId: image.projectId, datasetId: image.datasetId,
       name: image.name, mimeType: image.mimeType, size: image.size,
       width: image.width, height: image.height, createdAt: image.createdAt,
+      workflowStatus: image.workflowStatus, workflowUpdatedAt: image.workflowUpdatedAt,
       thumbnailUrl: URL.createObjectURL(image.thumbnail),
     })));
     setStorageUsage(estimate?.usage ?? 0);
@@ -161,6 +164,16 @@ function DashboardApp() {
               images={images}
               onRefresh={refreshWorkspace}
               onOpenDatasets={(projectId) => { setSelectedProjectId(projectId); setActiveNav("Datasets"); }}
+              onOpenImages={(projectId) => { setSelectedProjectId(projectId); setActiveNav("Images"); }}
+              onNotice={setNotice}
+            />
+          ) : activeNav === "Images" && selectedProject ? (
+            <ProjectImageLibrary
+              projectId={selectedProject.id}
+              images={selectedImages}
+              datasets={datasets}
+              onOpenImage={setActiveImage}
+              onRefresh={refreshWorkspace}
               onNotice={setNotice}
             />
           ) : activeNav === "Datasets" ? (
