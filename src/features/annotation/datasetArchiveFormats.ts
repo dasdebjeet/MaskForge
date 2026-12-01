@@ -3,7 +3,7 @@ import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type 
 
 export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
 export type DatasetImage = { id:string; name:string; width:number; height:number; mimeType:string; original:Blob; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
-export type ImportedDatasetItem = { imageName:string; width:number; height:number; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
+export type ImportedDatasetItem = { imageName:string; width:number; height:number; sourceHash?:string; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
 type ZipEntry = { name:string; data:Uint8Array };
 const encoder = new TextEncoder();
 const blobPart = (bytes:Uint8Array):ArrayBuffer => bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
@@ -12,6 +12,8 @@ const safe = (value:string) => value.replace(/\\/g,"/").split("/").filter(part=>
 const stem = (name:string) => name.replace(/\.[^.]+$/,"");
 const baseName = (name:string) => name.replace(/\\/g,"/").split("/").pop() || name;
 const json = (value:unknown) => JSON.stringify(value,null,2);
+async function sha256Bytes(bytes:Uint8Array):Promise<string>{const digest=await crypto.subtle.digest("SHA-256",blobPart(bytes));return Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");}
+export async function hashBlob(blob:Blob):Promise<string>{return sha256Bytes(new Uint8Array(await blob.arrayBuffer()));}
 const textEntry = (name:string,value:string):ZipEntry => ({name,data:encoder.encode(value)});
 const xml = (value:string) => value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 const bounds = (g:VectorGeometry) => getVectorBounds(g);
@@ -113,8 +115,8 @@ function csvForDataset(images:DatasetImage[]) {
   images.forEach(image=>{if(!image.bundle.annotations.length)rows.push([image.name,String(image.width),String(image.height),"","","","","",""].map(quote).join(","));image.bundle.annotations.forEach(a=>{const c=image.bundle.classes.find(x=>x.id===a.classId);rows.push([image.name,String(image.width),String(image.height),a.id,a.classId,String(a.classValue),c?.name??"",a.instanceId??"",JSON.stringify(a.geometry)].map(quote).join(","));});});
   return rows.join("\n");
 }
-function maskforgeDataset(images:DatasetImage[]) {
-  return {format:"maskforge-vector-dataset",version:1,images:images.map(i=>({id:i.id,name:i.name,width:i.width,height:i.height,mimeType:i.mimeType,bundle:i.bundle}))};
+function maskforgeDataset(images:DatasetImage[],hashes:Map<string,string>) {
+  return {format:"maskforge-vector-dataset",version:1,images:images.map(i=>({id:i.id,name:i.name,width:i.width,height:i.height,mimeType:i.mimeType,sha256:hashes.get(i.id),bundle:i.bundle}))};
 }
 function yamlDataset(classes:AnnotationClass[],segmentation:boolean) {
   const names=classOrder(classes).map((c,i)=>"  "+i+": "+JSON.stringify(c.name)).join("\n");
@@ -150,9 +152,11 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
   const addText=(name:string,value:string)=>entries.push(textEntry(root+"/"+name,value));
   const addBlob=async(name:string,blob:Blob)=>entries.push({name:root+"/"+name,data:new Uint8Array(await blob.arrayBuffer())});
   const allClasses=[...new Map(images.flatMap(i=>i.bundle.classes).map(c=>[c.id,c])).values()];
-  if(format!=="maskforge")addText("maskforge-vector-metadata.json",json(maskforgeDataset(images)));
+  const hashes=new Map<string,string>();for(const image of images)hashes.set(image.id,await hashBlob(image.original));
+  const nativeDataset=maskforgeDataset(images,hashes);
+  if(format!=="maskforge")addText("maskforge-vector-metadata.json",json(nativeDataset));
   if(format==="maskforge") {
-    addText("dataset.json",json(maskforgeDataset(images)));
+    addText("dataset.json",json(nativeDataset));
     for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
   } else if(format==="csv") {
     addText("annotations.csv",csvForDataset(images));
@@ -216,7 +220,7 @@ function bundleFor(imageName:string,width:number,height:number,annotations:Vecto
 }
 function readMaskForgeBundle(raw:Record<string,unknown>,fallbackClasses:AnnotationClass[]=[]):ImportedDatasetItem[] {
   const data=raw as Record<string,any>;
-  if(Array.isArray(data.images)&&data.format==="maskforge-vector-dataset")return data.images.map((i:any)=>bundleFor(i.name,i.width,i.height,i.bundle?.annotations??[],i.bundle?.classes??fallbackClasses,i.bundle?.instances??[]));
+  if(Array.isArray(data.images)&&data.format==="maskforge-vector-dataset")return data.images.map((i:any)=>({...bundleFor(i.name,i.width,i.height,i.bundle?.annotations??[],i.bundle?.classes??fallbackClasses,i.bundle?.instances??[]),sourceHash:typeof i.sha256==="string"?i.sha256:undefined}));
   const image=data.image as Record<string,any>|undefined;
   if(image&&Array.isArray(data.annotations))return [bundleFor(image.name,image.width,image.height,data.annotations,data.classes??fallbackClasses,data.instances??[])];
   return [];
@@ -341,5 +345,8 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   if(!result.length)throw new Error("No supported annotations were found in this dataset archive.");
   const sidecar=fileBySuffix(files,"maskforge-vector-metadata.json");
   if(sidecar){const exact=readMaskForgeBundle(JSON.parse(decoder.decode(sidecar[1])) as Record<string,unknown>);if(exact.length)result=exact;}
-  return result;
+  const archiveImages=[...files].filter(([name])=>/\\.(jpg|jpeg|png|webp|bmp|avif|tif|tiff)$/i.test(name));
+  const verified:ImportedDatasetItem[]=[];
+  for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The MaskForge metadata checksum does not match the archived image "+entry.imageName+".");verified.push({...entry,sourceHash:digest});}else verified.push(entry);}
+  return verified;
 }
