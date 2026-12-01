@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- Added a direct `/annotate` entry point that opens the existing vector annotation studio without requiring users to create a project. Quick annotations use a private local workspace, persist in the browser, and remain separate from the main dashboard; the standalone route includes direct image upload and the existing annotation export tools.
+
+
 ### Changed
 - Standardized the product name, UI copy, technical identifiers, documentation, and GitHub Pages references on lowercase `maskforge`.
 
