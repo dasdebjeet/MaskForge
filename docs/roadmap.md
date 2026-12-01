@@ -21,6 +21,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Define project, dataset, image, semantic class, and annotation record types.
 - [ ] Add duplicate detection and dataset filtering/splits.
 
+- [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
+
 ## Milestone 2 — Annotation studio
 - [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
 
