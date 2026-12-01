@@ -53,6 +53,8 @@ jobs:
         run: npm run build
         env:
           VITE_BASE_PATH: ${{ steps.pages.outputs.base }}
+      - name: Prepare direct annotation route
+        run: mkdir -p dist/annotate && cp dist/index.html dist/annotate/index.html
       - name: Publish to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:

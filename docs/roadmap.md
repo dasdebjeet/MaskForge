@@ -26,6 +26,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Navigate between dataset images with `Ctrl/⌘ + ←` and `Ctrl/⌘ + →`, saving the current annotation before switching.
 
 ## Milestone 2 — Annotation studio
+- [x] Add a standalone `/annotate` entry point with direct image upload, a project-free quick workflow, local persistence, and the shared vector annotation/export studio.
 - [x] Confirm and merge duplicate class names project-wide, preserving the existing class identity and reassigning associated annotations and instances.
 - [x] Use a 4px on-canvas point marker and a visibly smaller 5px hollow-circle Point toolbar SVG icon.
 - [x] Reduce the point annotation display size from 12px to 8px while keeping it screen-space consistent across zoom levels.
