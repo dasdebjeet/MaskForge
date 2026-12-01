@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Reduce the hollow-circle Point tool icon from 8px to 5px.
+- Render the hollow-circle Point toolbar SVG at 5px; explicitly override the dock's shared 14px SVG sizing so it is visibly smaller than Circle and Ellipse.
 
 ### Changed
 - Reduce the point annotation's on-canvas diameter from 8px to 4px, with a proportionally smaller selection ring; use a small hollow-circle icon for the Point tool.
