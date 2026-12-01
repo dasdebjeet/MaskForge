@@ -183,10 +183,10 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
       if (cancelled) { source.close(); return; }
       bitmapRef.current = source;
       const legacyClasses = [...siblingRecords, record].flatMap(item => item?.classes ?? []);
-       const mergedClasses = new Map<string, AnnotationClass>();
-       legacyClasses.forEach(item => { if (!mergedClasses.has(item.id)) mergedClasses.set(item.id, item); });
-       const nextClasses = projectRecord?.classes?.length ? projectRecord.classes : [...mergedClasses.values()];
-       if (!nextClasses.length) nextClasses.push(DEFAULT_CLASS);
+      const mergedClasses = new Map<string, AnnotationClass>();
+      legacyClasses.forEach(item => { if (!mergedClasses.has(item.id)) mergedClasses.set(item.id, item); });
+      const nextClasses = projectRecord?.classes?.length ? projectRecord.classes : [...mergedClasses.values()];
+      if (!nextClasses.length) nextClasses.push(DEFAULT_CLASS);
       const nextInstances = record?.instances ?? [];
       let vectors = record?.vectorObjects ? record.vectorObjects.filter(validateVectorAnnotation) : [];
       if (!vectors.length && record?.polygons?.length) {
