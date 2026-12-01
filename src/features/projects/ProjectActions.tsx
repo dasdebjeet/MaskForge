@@ -4,8 +4,9 @@ import type { ProjectRecord, DatasetRecord, ImportedImage, AnnotationClass } fro
 import { duplicateProject, exportProject, importProjectFile } from "./projectArchive";
 import { getAnnotation } from "../../storage/database";
 
+type DatasetInsight = { id: string; name: string; total: number; annotated: number; objects: number };
+type Overview = { annotated: number; total: number; objects: number; classes: Array<{ name: string; count: number; color: string }>; datasets: DatasetInsight[] };
 type Props = { project: ProjectRecord; datasets: DatasetRecord[]; images: ImportedImage[]; onRefresh: () => Promise<void>; onNotice: (message: string) => void; };
-type Overview = { annotated: number; total: number; classes: Array<{ name: string; count: number; color: string }> };
 
 export function ProjectActions({ project, datasets, images, onRefresh, onNotice }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -28,12 +29,27 @@ export function ProjectActions({ project, datasets, images, onRefresh, onNotice 
       const annotated = annotations.filter((annotation) => Boolean(annotation && ((annotation.vectorObjects?.length ?? 0) > 0 || (annotation.polygons?.length ?? 0) > 0 || annotation.mask || annotation.instanceMask))).length;
       const classes = project.classes ?? [];
       const counts = new Map<number, number>();
-      annotations.forEach((annotation) => {
-        const objects = annotation?.vectorObjects;
-        if (objects?.length) objects.forEach((object) => counts.set(object.classValue, (counts.get(object.classValue) ?? 0) + 1));
+      const byDataset = new Map<string, { total: number; annotated: number; objects: number }>();
+      let totalObjects = 0;
+      projectImages.forEach((image, index) => {
+        const stats = byDataset.get(image.datasetId) ?? { total: 0, annotated: 0, objects: 0 };
+        stats.total += 1;
+        const annotation = annotations[index];
+        const vectorCount = annotation?.vectorObjects?.length ?? 0;
+        const polygonCount = annotation?.polygons?.length ?? 0;
+        const objectCount = vectorCount || polygonCount;
+        if (objectCount || annotation?.mask || annotation?.instanceMask) stats.annotated += 1;
+        stats.objects += objectCount;
+        totalObjects += objectCount;
+        byDataset.set(image.datasetId, stats);
+        if (vectorCount) annotation?.vectorObjects?.forEach((object) => counts.set(object.classValue, (counts.get(object.classValue) ?? 0) + 1));
         else annotation?.polygons?.forEach((polygon) => counts.set(polygon.classValue, (counts.get(polygon.classValue) ?? 0) + 1));
       });
-      setOverview({ annotated, total: projectImages.length, classes: classes.map((item: AnnotationClass) => ({ name: item.name, color: item.color, count: counts.get(item.value) ?? 0 })) });
+      const datasetInsights = datasets.filter((item) => item.projectId === project.id).map((dataset) => {
+        const stats = byDataset.get(dataset.id) ?? { total: 0, annotated: 0, objects: 0 };
+        return { id: dataset.id, name: dataset.name, ...stats };
+      }).sort((a, b) => a.name.localeCompare(b.name));
+      setOverview({ annotated, total: projectImages.length, objects: totalObjects, datasets: datasetInsights, classes: classes.map((item: AnnotationClass) => ({ name: item.name, color: item.color, count: counts.get(item.value) ?? 0 })) });
     } catch (error) { onNotice(error instanceof Error ? error.message : "Could not calculate project statistics."); }
     finally { setBusy(false); }
   }
@@ -48,10 +64,21 @@ export function ProjectActions({ project, datasets, images, onRefresh, onNotice 
         <section className="pm-dialog pm-overview-dialog" role="dialog" aria-modal="true" aria-labelledby="pm-overview-title">
           <div className="pm-dialog-top"><span className="section-kicker">PROJECT INSIGHTS</span><button className="icon-button small" onClick={() => setOverview(null)} aria-label="Close project overview"><X size={15} /></button></div>
           <h2 id="pm-overview-title">{project.name}</h2>
-          <p className="pm-dialog-subtitle">Annotation coverage and class distribution</p>
-          <div className="pm-overview-metrics"><span><b>{datasets.filter((item) => item.projectId === project.id).length}</b> datasets</span><span><b>{overview.total}</b> images</span><span><b>{overview.annotated}</b> annotated</span></div>
+          <p className="pm-dialog-subtitle">Annotation coverage and dataset health</p>
+          <div className="pm-overview-metrics"><span><b>{overview.datasets.length}</b> datasets</span><span><b>{overview.total}</b> images</span><span><b>{overview.annotated}</b> annotated</span><span><b>{overview.objects}</b> objects</span></div>
           <div className="pm-progress"><span style={{ width: (overview.total ? overview.annotated / overview.total * 100 : 0) + "%" }} /></div>
           <small className="pm-overview-coverage">{overview.total ? Math.round(overview.annotated / overview.total * 100) : 0}% annotation coverage</small>
+          <div className="pm-dataset-insights">
+            <strong>Dataset breakdown</strong>
+            {overview.datasets.length ? overview.datasets.map((dataset) => {
+              const coverage = dataset.total ? Math.round(dataset.annotated / dataset.total * 100) : 0;
+              return <div className="pm-dataset-insight" key={dataset.id}>
+                <div className="pm-dataset-insight-heading"><span>{dataset.name}</span><b>{coverage}%</b></div>
+                <div className="pm-dataset-progress"><span style={{ width: coverage + "%" }} /></div>
+                <small>{dataset.annotated} / {dataset.total} annotated · {dataset.objects} objects</small>
+              </div>;
+            }) : <small>No datasets in this project yet.</small>}
+          </div>
           <div className="pm-class-stats"><strong>Class distribution</strong>{overview.classes.length ? overview.classes.map((item) => <div key={item.name}><i style={{ background: item.color }} /><span>{item.name}</span><b>{item.count}</b></div>) : <small>No project classes defined yet.</small>}</div>
           <div className="pm-dialog-actions"><button className="cancel-button" onClick={() => setOverview(null)}>Close</button></div>
         </section>
