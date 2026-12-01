@@ -1639,8 +1639,12 @@ html {
   overflow-x: clip;
   scroll-padding-top: 16px;
 }
-body, #root, .app-shell, .main-area {
+body, #root, .app-shell {
   width: 100%;
+  min-width: 0;
+}
+.main-area {
+  width: auto;
   min-width: 0;
 }
 body {
