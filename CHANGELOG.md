@@ -8,7 +8,8 @@
 - Replaced pixel-based selection, movement, vertex editing, deletion, clear-all, and undo/redo with vector-object operations and snapshots.
 - Newly saved annotation records contain vector geometry and metadata only; the legacy raster fields are optional and omitted on save.
 - Added automatic legacy raster conversion to exact-coverage, vertically merged vector rectangles, preserving previously saved polygon geometry where available.
-- Added explicit semantic and instance PNG export by rasterizing vector objects on demand. Export processing is bounded to each object's geometry bounds rather than reading the full image for every object.
+- Added resize handles for rectangle, circle, and ellipse vector objects.
+- Added explicit semantic and instance PNG export by rasterizing vector objects on demand, plus a JSON sidecar mapping class and instance values to stable IDs and names. Export processing is bounded to each object's geometry bounds rather than reading the full image for every object.
 
 ### Added
 - Replaced brush and eraser with polyline, rectangle, circle, ellipse, and point tools; retained polygon, select, and pan in the compact 50px canvas dock.
