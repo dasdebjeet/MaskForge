@@ -1423,20 +1423,21 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
               <button onClick={finishPolygon} disabled={polygonPoints.length < 3} title="Finish polygon">✓</button>
             </div>}
             {(tool === "brush" || tool === "eraser") && <div className="studio-dock-brush">
-              <div className="studio-dock-brush-heading">
-                <span>{tool === "eraser" ? "ERASER SIZE" : "BRUSH SIZE"}</span>
-                <output>{brushSize}<small>px</small></output>
+              <span className="studio-dock-brush-label">{tool === "eraser" ? "ERASER" : "BRUSH"}</span>
+              <output className="studio-dock-brush-value">{brushSize}<small>px</small></output>
+              <div className="studio-dock-brush-track">
+                <span>160</span>
+                <input
+                  type="range"
+                  min="1"
+                  max="160"
+                  value={brushSize}
+                  onChange={(event) => setBrushSize(Number(event.target.value))}
+                  aria-label={tool === "eraser" ? "Eraser size" : "Brush size"}
+                  aria-valuetext={`${brushSize} pixels`}
+                />
+                <span>1</span>
               </div>
-              <input
-                type="range"
-                min="1"
-                max="160"
-                value={brushSize}
-                onChange={(event) => setBrushSize(Number(event.target.value))}
-                aria-label={tool === "eraser" ? "Eraser size" : "Brush size"}
-                aria-valuetext={`${brushSize} pixels`}
-              />
-              <div className="studio-dock-brush-scale"><span>1 px</span><span>160 px</span></div>
             </div>}
 </nav>
           <div className="studio-zoom-controls" aria-label="Canvas zoom controls">
