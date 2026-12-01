@@ -1265,3 +1265,66 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .pil-status-dropdown { width:145px; }
   .pil-dropdown-menu { max-width:min(280px, calc(100vw - 42px)); }
 }
+
+
+/* Refined image-library selection and status-menu sizing. */
+.pil-check {
+  width: 30px;
+  height: 30px;
+  border: 1px solid #ffffff48;
+  border-radius: 6px;
+  background: #11161bdc;
+  box-shadow: 0 2px 8px #0005, inset 0 1px 0 #ffffff12;
+  backdrop-filter: blur(8px);
+}
+.pil-checkbox-visual {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #9da6b0;
+  border-radius: 5px;
+  background: #20262d;
+  box-shadow: inset 0 1px 2px #0005;
+}
+.pil-check:hover .pil-checkbox-visual {
+  border-color: #dfb99d;
+  background: #2a2d31;
+}
+.pil-check input:checked + .pil-checkbox-visual {
+  border-color: #d4a889;
+  color: #17191c;
+  background: linear-gradient(145deg, #e0b99b, #b98b6d);
+  box-shadow: 0 0 0 2px #d4a88924, 0 1px 4px #0006;
+}
+.pil-check input:focus-visible + .pil-checkbox-visual {
+  outline: 2px solid #e5c2a7;
+  outline-offset: 3px;
+}
+.pil-card-actions {
+  position: relative;
+  z-index: 2;
+  align-items: center;
+}
+.pil-status-dropdown {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 145px;
+  align-self: center;
+  height: 27px;
+}
+.pil-status-dropdown:focus-within {
+  z-index: 90;
+}
+.pil-status-dropdown .pil-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  bottom: auto;
+  left: auto;
+  width: max-content;
+  min-width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: 190px;
+  overflow-y: auto;
+  transform: none;
+}
