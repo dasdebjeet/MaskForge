@@ -688,6 +688,8 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 /* Class panel refinements: compact rows with a separate green Active tag. */
 .class-list .class-item { border-color: transparent; background: transparent; color: #b9b5ad; }
 .class-list .class-item:hover { background: transparent; color: #e4e7eb; }
+.class-list .class-item.active { border-color: #285b43; background: #173326; color: #e2f5e9; }
+.class-list .class-item.active:hover { background: #1b3a2c; color: #f0fff5; }
 .class-list .class-selected { display: inline-flex; align-items: center; margin-left: 2px; padding: 2px 5px; border: 1px solid #285b43; border-radius: 3px; color: #8bd5a8; background: #173326; font: 7px var(--mono); line-height: 1.2; letter-spacing: .25px; }
 .class-add-form { flex-direction: column; gap: 6px; }
 .class-add-form input, .class-add-form button { box-sizing: border-box; width: 100%; min-height: 32px; }
