@@ -69,7 +69,6 @@ function geometryElement(annotation: VectorAnnotation, color: string, selected: 
   const common = { stroke: selected ? "#fff0a8" : color, strokeWidth: selected ? 2.5 : 2, vectorEffect: "non-scaling-stroke" as const, fill: g.type === "line" ? "none" : color, fillOpacity: g.type === "line" ? 0 : selected ? 0.12 : 0.2 };
   let shape;
   switch (g.type) {
-    case "point": return null;
     case "circle": shape = <circle cx={g.center.x} cy={g.center.y} r={g.radius} {...common} />; break;
     case "ellipse": shape = <ellipse cx={g.center.x} cy={g.center.y} rx={g.radiusX} ry={g.radiusY} transform={`rotate(${(g.rotation ?? 0) * 180 / Math.PI} ${g.center.x} ${g.center.y})`} {...common} />; break;
     case "rectangle": shape = <rect x={g.x} y={g.y} width={g.width} height={g.height} {...common} />; break;
