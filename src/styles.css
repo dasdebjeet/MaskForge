@@ -679,14 +679,14 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .class-name-edit { display: flex; align-items: center; flex: 1; min-width: 0; gap: 3px; }
 .class-name-edit input { min-width: 0; width: 100%; padding: 6px 7px; border: 1px solid #4b535e; border-radius: 3px; outline: 0; color: var(--bone); background: #15181c; font-size: 10px; }
 .class-name-edit button, .class-action-button { display: grid; place-items: center; width: 23px; height: 23px; flex: 0 0 23px; border: 1px solid transparent; border-radius: 3px; color: #929ba5; background: transparent; }
-.class-name-edit button:hover, .class-action-button:hover { border-color: #424a54; color: var(--bone); background: #252a30; }
-.class-action-button.danger:hover { border-color: #70413c; color: #ff8b7d; background: #30201f; }
+.class-name-edit button:hover, .class-action-button:hover { border-color: transparent; color: var(--bone); background: transparent; }
+.class-action-button.danger:hover { border-color: transparent; color: #ff8b7d; background: transparent; }
 .class-action-button:disabled { opacity: .3; cursor: not-allowed; }
 
 
 /* Class panel refinements: compact rows with a separate green Active tag. */
 .class-list .class-item { border-color: transparent; background: transparent; color: #b9b5ad; }
-.class-list .class-item:hover { background: #252a30; color: #e4e7eb; }
+.class-list .class-item:hover { background: transparent; color: #e4e7eb; }
 .class-list .class-selected { display: inline-flex; align-items: center; margin-left: 2px; padding: 2px 5px; border: 1px solid #285b43; border-radius: 3px; color: #8bd5a8; background: #173326; font: 7px var(--mono); line-height: 1.2; letter-spacing: .25px; }
 .class-add-form { flex-direction: column; gap: 6px; }
 .class-add-form input, .class-add-form button { box-sizing: border-box; width: 100%; min-height: 32px; }
