@@ -8,6 +8,7 @@
 
 ### Added
 - Migrate existing IndexedDB records to reusable dataset memberships and project-specific annotation records, preserving legacy project/dataset ownership as migration metadata.
+- Add dataset-scoped health checks for missing/unreadable originals, size/dimension mismatches, broken previews, storage errors, and byte-identical SHA-256 duplicates; scans run sequentially with progress and cancellation.
 - Add dataset preparation controls for creating collections, linking projects, selecting global library assets, and assigning per-dataset splits.
 
 
