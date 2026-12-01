@@ -62,7 +62,7 @@ export function exportAnnotationsVggVia(bundle: AnnotationBundle, image: { name:
   const filename = image.name.split(/[\\/]/).pop() || image.name;
   const regions = bundle.annotations.map(annotation => {
     const geometry = annotation.geometry;
-    let shape_attributes: Record<string, string | number>;
+    let shape_attributes: Record<string, unknown>;
     if (geometry.type === "rectangle") {
       shape_attributes = { name: "rect", x: geometry.x, y: geometry.y, width: geometry.width, height: geometry.height };
     } else if (geometry.type === "circle") {
@@ -74,8 +74,8 @@ export function exportAnnotationsVggVia(bundle: AnnotationBundle, image: { name:
     } else {
       shape_attributes = {
         name: geometry.type === "line" ? "polyline" : "polygon",
-        all_points_x: geometry.points.map(point => point.x).join(","),
-        all_points_y: geometry.points.map(point => point.y).join(",")
+        all_points_x: geometry.points.map(point => point.x),
+        all_points_y: geometry.points.map(point => point.y)
       };
     }
     const className = bundle.classes.find(item => item.id === annotation.classId)?.name ?? annotation.classId;
