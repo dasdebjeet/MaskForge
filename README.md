@@ -10,34 +10,48 @@ MaskForge is a browser-first image annotation studio for semantic and instance s
 
 MaskForge is designed as a precision-focused digital atelier rather than a generic SaaS dashboard.
 
-- **Foundry visual identity:** Obsidian and graphite surfaces, warm bone typography, signal-orange actions, and cobalt model cues.
-- **Canvas-first workflow:** image pixels remain untouched; masks and annotations are independent layers.
-- **Human-in-the-loop:** generated suggestions remain candidates until a person reviews and accepts or edits them.
-- **Browser-first:** local project persistence and browser inference are the initial architectural direction.
+- **Foundry visual identity:** obsidian and graphite surfaces, warm bone typography, signal-orange actions, and cobalt model cues.
+- **Canvas-first workflow:** original image pixels remain untouched; masks and annotations are independent data layers.
+- **Human-in-the-loop:** generated suggestions will remain candidates until a person reviews and accepts or edits them.
+- **Browser-first:** local project persistence and browser-side annotation are the initial architectural direction.
 
-## Current status
+## Current implementation
 
-The current development milestone includes:
+The development branch currently includes:
 
-- Persistent project and dataset metadata using IndexedDB.
+- Persistent projects, datasets, image metadata, thumbnails, originals, and annotations using IndexedDB.
 - Multi-image local import with format validation and a 25 MB per-image limit.
-- Browser-side image decoding, dimension extraction, and WebP thumbnail generation.
-- Original image blobs and thumbnails persisted separately in IndexedDB.
-- Dataset manager with image previews, file metadata, and rejected-file feedback.
-- On-demand original-image loading in a dedicated annotation viewport; only the active source image is decoded into transient browser memory.
-- Canvas fit-to-viewport rendering, cursor-anchored zoom, pointer-drag panning, and source-pixel coordinate readout.
-- Responsive Foundry workspace, design tokens, and GitHub Actions build workflow.
+- Browser-side image decoding, dimension extraction, and WebP thumbnail generation (320 px maximum longest edge).
+- Separate IndexedDB stores for lightweight image previews and original image blobs; gallery views load thumbnails, while the annotation workspace fetches the active original on demand.
+- Annotation viewport with fit-to-view, zoom, pan, and source-pixel coordinate mapping.
+- Semantic annotation with a class palette, brush, eraser, polygon drawing, and mask visibility controls.
+- Integer semantic label raster: `Uint8` values, where `0` is background and `1–255` identify classes.
+- Selection and editing: connected-region and marquee selection, polygon body movement, polygon vertex editing, deletion, and keyboard nudging.
+- Undo/redo for supported mask and polygon operations.
+- Persisted polygon geometry and a separate `Uint32` instance-ID raster, with stable instance records for polygon-created objects.
+- Instance identity carried through polygon selection, movement, deletion, vertex edits, save/reopen, and supported undo/redo operations.
+- GitHub Actions workflows for TypeScript validation, production builds, and development preview deployment.
 
-Brush and polygon tools, mask layers, annotation history and persistence, dataset export, and model-assisted semi-supervised workflows remain upcoming milestones. Data remains in the current browser profile; clearing site data removes locally stored projects and images.
+### Current instance-segmentation scope
+
+Semantic class identity and object identity are separate data concepts. The current increment assigns explicit instance identities to polygon-created objects, allowing separate polygons to share a semantic class. Brush-painted regions are currently semantic-only and do not yet receive per-object instance IDs. Existing annotations without instance data remain compatible and load with unassigned instance IDs.
+
+### Known limitations
+
+- Mobile touch dragging for polygon nodes and selected masks still needs a dedicated interaction pass; desktop mouse and keyboard are the primary workflow for now.
+- Older raster-only polygon annotations cannot recover their original vector vertices automatically.
+- Dataset export, COCO-format export, model-assisted suggestions, and semi-supervised experiment workflows are not implemented yet.
+- Data is stored in the current browser profile. Export important work before clearing site data or browser storage.
 
 ## Tech stack
 
 - React + TypeScript
 - Vite
 - Native IndexedDB
-- Canvas image decoding and WebP thumbnails
+- Canvas rendering and image decoding
+- WebP thumbnails
 - Lucide icons
-- Planned: Web Workers and ONNX Runtime Web
+- Planned: Web Workers, ONNX Runtime Web, model suggestion/review workflows
 
 ## Run locally
 
@@ -66,10 +80,11 @@ npm run preview
 - `main` is the stable branch.
 - `development` is the integration branch.
 - Create focused feature branches from `development`.
-- Open pull requests into `development` for review and integration.
+- Open pull requests into `development` for code review and integration.
 - Promote `development` to `main` only after checks pass.
+- Documentation-only updates do not need a CI run; code and configuration changes use the relevant validation workflows.
 
-GitHub Actions runs TypeScript checks and a production build on pushes and pull requests targeting `main` or `development`.
+GitHub Actions workflow names are intentionally descriptive: **TypeScript Validation & Production Build** and **Development Preview Deployment**.
 
 ## Documentation
 
