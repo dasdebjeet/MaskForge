@@ -42,35 +42,30 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 
 The canonical annotation representation is a collection of vector objects in source-image coordinates. Each object has a stable ID, semantic class reference, optional instance reference, geometry, and timestamps. Supported geometry is native point/circle, ellipse, rectangle, polyline, and polygon geometry. A point is a circle with an explicit radius, never a brush dab. Geometry is rendered directly at the current viewport transform, so zoom does not reduce annotation fidelity. Selection, hit testing, transforms, and undo/redo operate on object IDs and geometry snapshots.
 
-`src/features/annotation/vectorGeometry.ts` defines the typed geometry contract, validation, bounds, translation, and native Canvas path tracing. `src/features/annotation/vectorOperations.ts` adds geometry hit-testing, reverse-order topmost-object lookup, vertex updates, and an explicit rasterization function that creates semantic and instance masks on demand. `AnnotationRecord.vectorObjects` is the persistence entry point. These are migration primitives only: the current canvas interaction layer still edits legacy raster buffers, does not yet load/save `vectorObjects`, and must be migrated before vector-only editing is complete. The export rasterizer is not yet exposed in the UI. Do not treat the compatibility fields below as the target architecture.
+`src/features/annotation/vectorGeometry.ts` defines typed, validated source-coordinate geometry, bounds, translation, and path tracing. `src/features/annotation/vectorOperations.ts` provides hit-testing, topmost-object lookup, vertex updates, and explicit export rasterization. `AnnotationCanvas.tsx` uses native SVG elements for all annotation rendering and keeps the editable collection in `vectorObjects`. Save/load stores geometry, class metadata, and instance metadata only. The image bitmap is a separate read-only layer. Semantic and instance masks are generated transiently only when the user invokes PNG export.
 
 ### Legacy compatibility model (being retired)
 
-Existing records may still contain the following fields while migration is in progress:
+Older IndexedDB records may still contain these legacy fields. They are read only during migration and are not written by the current vector editor:
 
-- **Semantic label raster (`mask`):** an `ArrayBuffer` interpreted as `Uint8Array`. Value `0` is background; values `1–255` identify semantic classes.
-- **Instance label raster (`instanceMask`):** an optional `ArrayBuffer` interpreted as `Uint32Array`. Value `0` means no assigned instance; non-zero values identify object instances independently of the semantic class.
-- **Classes:** records map stable class IDs and raster values to class names and display colors.
-- **Instances:** records map stable instance IDs and raster values to a semantic class and a user-facing object name.
-- **Polygon geometry:** vector vertices are stored separately from the raster and linked to an instance record where available. This supports polygon node editing without treating the original image as editable content.
-
-This separation allows multiple objects to share one semantic class while retaining distinct object identity. The current user-facing instance workflow creates explicit instance records for polygon-created objects. Brush strokes currently write semantic labels and do not yet assign a distinct instance ID per painted object.
-
-Older annotation records may not contain `instanceMask` or instance metadata. These load as unassigned instance pixels so existing semantic work remains usable. Older raster-only polygons cannot recover vector vertices that were never persisted.
+- **Semantic label raster (`mask`):** legacy `Uint8Array` data, decoded only during import/migration.
+- **Instance label raster (`instanceMask`):** legacy `Uint32Array` data, decoded only during import/migration.
+- **Classes and instances:** metadata is retained and associated with migrated vector objects.
+- **Legacy conversion:** raster-only regions are represented as exact-coverage, vertically merged vector rectangles. Where polygon vertices were saved, those vectors are retained instead. The old primitive type or intended contour cannot be inferred from pixel data alone.
 
 ## Annotation editing and history
 
 - `src/features/annotation/AnnotationCanvas.tsx` owns the active image viewport and editing interactions.
-- The annotation workspace keeps an icon-only dock, maximum 50px wide, vertically centered at the canvas left. It exposes tool names on hover/focus and provides select, pan, polyline, polygon, rectangle, circle, ellipse, and point tools. Zoom controls sit at the canvas bottom-right; undo/redo and mask actions share one context-aware command bar.
-- Selection supports connected same-class regions and marquee selection. Polygon geometry provides direct object selection and editable vertex handles.
-- The active canvas still rasterizes geometric tools into semantic and instance layers and uses pixel-based selection/history. This is legacy behavior slated for replacement; the vector geometry and operation helpers are not yet connected to this component. The intended editor must render native geometry and keep vector objects as the only editable state.
-- The semantic and instance rasters must remain aligned: every pixel edit, move, delete, clear, and history replay must update both representations where applicable.
+- The annotation workspace keeps an icon-only dock, maximum 50px wide, vertically centered at the canvas left. SVG geometry is layered over a read-only Canvas-rendered source image.
+- Select mode uses vector hit testing and topmost-object lookup. Polygon and polyline vertices are directly editable; object movement and marquee selection operate on geometry bounds.
+- Undo/redo stores vector-object snapshots. Deletion and clear-all remove objects rather than painting background pixels.
+- Export rasterization is an isolated operation; no pixel mask is retained in editor state or newly saved records.
 - Original image pixels remain on a separate, read-only rendering layer.
 - Desktop mouse and keyboard interactions are the primary target. Mobile touch dragging for polygon nodes and selected masks remains a known interaction gap.
 
 ## Export and future learning workflow
 
-The annotation schema is designed to support later conversion into portable semantic and instance formats, including COCO-style output. Export is not implemented yet. Future model suggestions will be stored separately from accepted annotations and require explicit human review. Semi-supervised experiments will build on labelled/unlabelled dataset splits, pseudo-label confidence thresholds, and tracked evaluation metrics.
+Explicit semantic and instance PNG export is implemented by rasterizing vector objects at source-image resolution. COCO-style dataset export is not implemented yet. Future model suggestions will be stored separately from accepted annotations and require explicit human review. Semi-supervised experiments will build on labelled/unlabelled dataset splits, pseudo-label confidence thresholds, and tracked evaluation metrics.
 
 ## Non-goals for the first milestone
 
