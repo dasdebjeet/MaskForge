@@ -34,7 +34,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Replace freehand brush/eraser controls with compact geometric annotation tools.
 - [x] Persist annotations locally and reload them when reopening an image.
 - [x] Add a separate instance-ID raster and stable instance metadata for polygon-created objects.
-- [ ] Assign instance IDs to brush-painted objects and define richer instance-level selection workflows.
+- [ ] Define richer instance-level selection workflows for geometric annotations.
 - [ ] Complete mobile touch interaction for dragging selected masks and polygon nodes.
 - [ ] Add automated browser-level tests for annotation interactions.
 
