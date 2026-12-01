@@ -19,7 +19,9 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
   const [datasetId, setDatasetId] = useState("all");
   const [sort, setSort] = useState<SortKey>("recent");
   const [selected, setSelected] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);\n  const [confirmDelete, setConfirmDelete] = useState(false);\n  const [targetDatasetId, setTargetDatasetId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [targetDatasetId, setTargetDatasetId] = useState("");
   const projectImages = useMemo(() => images.filter(image => image.projectId === projectId), [images, projectId]);
 
   useEffect(() => {
@@ -79,7 +81,14 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
     catch (error) { onNotice(error instanceof Error ? error.message : "Could not delete selected images."); }
     finally { setBusy(false); }
   }
-  async function moveSelected() {\n    if (!selected.length || !targetDatasetId || busy) return;\n    setBusy(true);\n    try { await moveImagesToDataset(selected, targetDatasetId); setSelected([]); await onRefresh(); onNotice("Moved selected images to the chosen dataset. Annotation references were preserved."); }\n    catch (error) { onNotice(error instanceof Error ? error.message : "Could not move selected images."); }\n    finally { setBusy(false); }\n  }\n  async function downloadOriginal(image: ImportedImage) {
+  async function moveSelected() {
+    if (!selected.length || !targetDatasetId || busy) return;
+    setBusy(true);
+    try { await moveImagesToDataset(selected, targetDatasetId); setSelected([]); await onRefresh(); onNotice("Moved selected images to the chosen dataset. Annotation references were preserved."); }
+    catch (error) { onNotice(error instanceof Error ? error.message : "Could not move selected images."); }
+    finally { setBusy(false); }
+  }
+  async function downloadOriginal(image: ImportedImage) {
     try {
       const blob = await getOriginalImage(image.id);
       if (!blob) throw new Error("The original image file is missing.");
