@@ -46,8 +46,9 @@ function cocoBundle(images:DatasetImage[]) {
   const annotations=images.flatMap(image=>image.bundle.annotations.map(a=>{
     const b=bounds(a.geometry),pts=a.geometry.type==="line"?[]:clampPolygon(a.geometry,image.width,image.height);
     const flat=pts.flat();
-    const area=pts.length>=3?Math.abs(pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2:0;
-    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:a.classValue,segmentation:flat.length?[flat]:[],bbox:[Math.max(0,b.x),Math.max(0,b.y),Math.max(0,Math.min(image.width,b.x+b.width)-Math.max(0,b.x)),Math.max(0,Math.min(image.height,b.y+b.height)-Math.max(0,b.y))],area,iscrowd:0,
+    const bbox=[Math.max(0,b.x),Math.max(0,b.y),Math.max(0,Math.min(image.width,b.x+b.width)-Math.max(0,b.x)),Math.max(0,Math.min(image.height,b.y+b.height)-Math.max(0,b.y))];
+    const area=pts.length>=3?Math.abs(pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2:bbox[2]*bbox[3];
+    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:a.classValue,segmentation:flat.length?[flat]:[],bbox,area,iscrowd:0,
       maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};
   }));
   return {info:{description:"MaskForge vector annotation dataset"},licenses:[],images:images.map((i,n)=>({id:n+1,file_name:i.name,width:i.width,height:i.height})),categories,annotations};
@@ -70,7 +71,7 @@ function labelMeJson(image:DatasetImage) {
     else if(g.type==="line"){shapeType=g.points.length===2?"line":"linestrip";pts=g.points;}
     else if(g.type==="circle"){shapeType="circle";pts=[g.center,{x:g.center.x+g.radius,y:g.center.y}];}
     else pts=polygon(g);
-    return {label:cls?.name??a.classId,points:pts.map(p=>[p.x,p.y]),group_id:a.instanceId??null,description:"",shape_type:shapeType,flags:{},mask:null,
+    return {label:cls?.name??a.classId,points:pts.map(p=>[p.x,p.y]),group_id:image.bundle.instances.find(instance=>instance.id===a.instanceId)?.value??null,description:"",shape_type:shapeType,flags:{},mask:null,
       maskforge:{id:a.id,classId:a.classId,classValue:a.classValue,instanceId:a.instanceId??null,geometry:a.geometry}};
   });
   return {version:"5.0.1",flags:{},shapes,imagePath:"../images/"+image.name,imageData:null,imageHeight:image.height,imageWidth:image.width,
@@ -169,8 +170,9 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
   } else if(format==="labelme") {
     for(const i of images){const name=baseName(i.name);await addBlob("images/"+name,i.original);addText("annotations/"+name+".json",json(labelMeJson(i)));}
   } else if(format==="cvat") {
-    for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
-    addText("annotations.xml",cvatXml(images));
+    const ordered=[...images].sort((a,b)=>a.name.localeCompare(b.name));
+    for(const i of ordered)await addBlob("images/"+baseName(i.name),i.original);
+    addText("annotations.xml",cvatXml(ordered));
   } else if(format==="supervisely") {
     addText("meta.json",json(superviselyMeta(images)));
     for(const i of images){const name=baseName(i.name);await addBlob("dataset-1/img/"+name,i.original);addText("dataset-1/ann/"+name+".json",json(superviselyAnnotation(i)));}
