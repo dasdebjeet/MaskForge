@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Check, Database, FolderPlus, ImagePlus, Link2, Plus, Search } from "lucide-react";
+import { ArrowUpRight, Database, FolderPlus, ImagePlus, Link2, Plus, Search } from "lucide-react";
 import { addImagesToDataset, linkDatasetToProject, saveDataset, updateDatasetImageSplit } from "../../storage/database";
 import type { DatasetRecord, DatasetSplit, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
 import { DatasetHealthPanel } from "./DatasetHealthPanel";
