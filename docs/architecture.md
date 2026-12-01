@@ -24,7 +24,7 @@ MaskForge is a browser-first annotation environment for semantic and instance se
 | Instance annotations | Stable object identity distinct from semantic classes | Polygon instance foundation implemented |
 | Suggestion queue | Candidate masks, confidence, acceptance, and correction | Planned |
 | Experiments | Compare manual labels and model suggestions | Planned |
-| Export | COCO-style and image-mask dataset output | Planned |
+| Export | Per-image interchange formats and image-mask output | Implemented; dataset bundles planned |
 
 ## Storage architecture
 
@@ -65,7 +65,18 @@ Older IndexedDB records may still contain these legacy fields. They are read onl
 
 ## Export and future learning workflow
 
-Vector JSON export is implemented for portable, editable annotations. Explicit semantic and instance PNG export is implemented by rasterizing vector objects at source-image resolution, with a JSON sidecar mapping class and instance values to stable metadata. COCO-style dataset export is not implemented yet. Future model suggestions will be stored separately from accepted annotations and require explicit human review. Semi-supervised experiments will build on labelled/unlabelled dataset splits, pseudo-label confidence thresholds, and tracked evaluation metrics.
+Vector JSON and CSV exports are implemented alongside COCO instance JSON, YOLO detection labels, YOLO segmentation polygons, Pascal VOC XML, LabelMe JSON, CVAT for images 1.1 XML, and Supervisely image annotation JSON. Semantic and instance PNG exports rasterize vector objects at source-image resolution and include a JSON sidecar mapping class and instance values to stable metadata. Export conversion is explicit and does not alter vector persistence. Dataset-wide ZIP bundles, split manifests, and automated external-tool round-trip validation remain planned.
+
+### Interoperability notes
+
+- MaskForge JSON is the lossless native interchange format and preserves IDs, class/instance metadata, timestamps, and exact geometry.
+- COCO uses absolute pixel coordinates and polygon segmentation; circles/ellipses are sampled as polygons. The `maskforge` extension preserves exact geometry and stable IDs for MaskForge-aware consumers.
+- YOLO detection exports normalized axis-aligned boxes; YOLO segmentation exports normalized polygon vertices. Both use zero-based class indices and a companion `classes.txt`. Curves and point marks are polygonized for segmentation.
+- Pascal VOC is detection-only and exports axis-aligned enclosing boxes; shape detail and instance IDs are not represented.
+- LabelMe exports its supported point, line-strip, rectangle, circle, and polygon primitives. Ellipses and unsupported primitives are polygonized; a MaskForge extension retains exact source geometry.
+- CVAT for images exports supported boxes, ellipses, points, polylines, and polygons. Rotated ellipses and unsupported primitives are represented by their axis-aligned or polygon approximation.
+- Supervisely exports image annotation JSON with polygonized geometry and a MaskForge extension for exact geometry. Compatibility should be validated against the target Supervisely version before production dataset exchange.
+- Semantic and instance PNGs are raster derivatives generated only on explicit export; they are not persisted as the editor's source of truth. Future model suggestions will be stored separately from accepted annotations and require explicit human review. Semi-supervised experiments will build on labelled/unlabelled dataset splits, pseudo-label confidence thresholds, and tracked evaluation metrics.
 
 ## Non-goals for the first milestone
 
