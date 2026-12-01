@@ -96,7 +96,7 @@ export function rasterizeVectorAnnotations(
   annotations: VectorAnnotation[],
   width: number,
   height: number,
-): { semanticMask: Uint8Array; instanceMask: Uint32Array } {
+): { semanticMask: Uint8Array; instanceMask: Uint32Array; instanceValues: Map<string, number> } {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw new Error("Export dimensions must be positive integers.");
   }
