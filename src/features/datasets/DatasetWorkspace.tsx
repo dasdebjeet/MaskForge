@@ -130,9 +130,9 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
 
   return <section className="dataset-workspace dataset-v2 dataset-page">
     <header className="dataset-page-header">
-      <div className="dataset-page-eyebrow"><span className="dataset-page-eyebrow-mark" /> WORKSPACE <span>/</span> DATASETS</div>
+      <div className="date-line"><span className="date-rule" /> WORKSPACE / DATASETS <span className="date-dot">•</span> COLLECTION LIBRARY</div>
       <div className="dataset-page-title-row">
-        <div><h1>Dataset <em>studio.</em></h1><p>Shape clean, reusable image collections for your computer-vision workflows.</p></div>
+        <div><h1>Datasets,<br /><em>in good order.</em></h1><p>Build reusable image collections for computer-vision work. Keep assets organised, splits balanced, and project access clear.</p></div>
         <div className="dataset-total-pill"><Database size={14}/><strong>{datasets.length.toString().padStart(2, "0")}</strong><span>COLLECTIONS</span></div>
       </div>
       <div className="dataset-page-summary">
