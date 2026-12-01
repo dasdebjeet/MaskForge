@@ -62,6 +62,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 - [x] Keep pointer-based Pan dragging responsive by applying captured movement deltas to the image offset.
 
+- [x] Keep the shortcut guide trigger to one question-mark hint and use compact vector edit nodes with white outlines.
+
 ## Milestone 3 — Assisted annotation
 
 - [ ] Add a model adapter interface and evaluate ONNX Runtime Web.
