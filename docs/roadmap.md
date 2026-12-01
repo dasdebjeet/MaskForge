@@ -23,6 +23,18 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 ## Milestone 2 — Annotation studio
 
+### Vector-first architecture migration
+
+- [x] Define canonical typed vector geometry for points, lines, polygons, rectangles, circles, and ellipses.
+- [x] Add geometry validation, bounds calculation, translation, and native path tracing primitives.
+- [x] Add a vector-object persistence field while preserving legacy records during staged migration.
+- [ ] Make vector objects the sole editable source of truth in the annotation canvas.
+- [ ] Replace raster-based selection, movement, deletion, and history with object-level operations.
+- [ ] Remove semantic/instance raster buffers from normal editor state and persistence.
+- [ ] Add explicit semantic-mask and instance-mask raster export from vector objects.
+- [ ] Add legacy raster import/conversion with clear handling for shapes whose original geometry cannot be recovered.
+
+
 - [x] Build a zoomable and pannable image viewport with source-pixel coordinate mapping.
 - [x] Add polyline, polygon, rectangle, circle, ellipse, and point annotation tools.
 - [x] Add polygon drawing with persisted vector vertices.
