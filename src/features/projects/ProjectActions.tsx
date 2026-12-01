@@ -24,8 +24,9 @@ export function ProjectActions({ project, datasets, images, onRefresh, onNotice 
     if (overview || busy) return;
     setBusy(true);
     try {
-      const projectImages = images.filter((image) => image.projectId === project.id);
-      const annotations = await Promise.all(projectImages.map((image) => getAnnotation(image.id)));
+      const projectDatasetIds = new Set(datasets.filter(dataset => (dataset.projectIds ?? (dataset.projectId ? [dataset.projectId] : [])).includes(project.id)).map(dataset => dataset.id));
+      const projectImages = images.filter(image => (image.datasetIds ?? [image.datasetId]).some(id => projectDatasetIds.has(id)));
+      const annotations = await Promise.all(projectImages.map((image) => getAnnotation(image.id, project.id)));
       const annotated = annotations.filter((annotation) => Boolean(annotation && ((annotation.vectorObjects?.length ?? 0) > 0 || (annotation.polygons?.length ?? 0) > 0 || annotation.mask || annotation.instanceMask))).length;
       const classes = project.classes ?? [];
       const counts = new Map<number, number>();
@@ -45,7 +46,7 @@ export function ProjectActions({ project, datasets, images, onRefresh, onNotice 
         if (vectorCount) annotation?.vectorObjects?.forEach((object) => counts.set(object.classValue, (counts.get(object.classValue) ?? 0) + 1));
         else annotation?.polygons?.forEach((polygon) => counts.set(polygon.classValue, (counts.get(polygon.classValue) ?? 0) + 1));
       });
-      const datasetInsights = datasets.filter((item) => item.projectId === project.id).map((dataset) => {
+      const datasetInsights = datasets.filter((item) => (item.projectIds ?? (item.projectId ? [item.projectId] : [])).includes(project.id)).map((dataset) => {
         const stats = byDataset.get(dataset.id) ?? { total: 0, annotated: 0, objects: 0 };
         return { id: dataset.id, name: dataset.name, ...stats };
       }).sort((a, b) => a.name.localeCompare(b.name));
