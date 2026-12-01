@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Changed
+- Added visible Prev/Next labels to the annotation studio image-navigation buttons.
+- Highlighted the active object instance in the object-instance list whenever its vector annotation is selected.
 - Added previous/next image controls beside Back to dataset in the annotation studio header; navigation stays within the currently selected project dataset.
 - Removed the polygon/polyline action strip from the floating tool dock; finish drafts with Enter and cancel with Escape.
 
