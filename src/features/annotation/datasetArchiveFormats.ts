@@ -314,11 +314,14 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   if(!item)throw new Error("COCO archive has no JSON file with images, annotations, and categories.");
   const raw=JSON.parse(decoder.decode(item[1])) as any;
   const categoryMap=new Map<number,AnnotationClass>();
+  const usedClassValues=new Set<number>();
   const classes:AnnotationClass[]=(raw.categories||[]).map((category:any,index:number)=>{
     const sourceId=Number(category.id);
     const sourceValue=Number(category.maskforge_value??sourceId);
-    const value=Number.isInteger(sourceValue)&&sourceValue>0&&sourceValue<=255&&!classesValueUsed(categoryMap,sourceValue)
-      ?sourceValue:index+1;
+    let value=Number.isInteger(sourceValue)&&sourceValue>0&&sourceValue<=255&&!usedClassValues.has(sourceValue)?sourceValue:1;
+    while(usedClassValues.has(value)&&value<=255)value++;
+    if(value>255)throw new Error("COCO contains more than 255 distinct categories, which maskforge cannot represent.");
+    usedClassValues.add(value);
     const cls:AnnotationClass={id:String(category.maskforge_id??"coco-"+category.id),value,name:String(category.name||"Class "+(index+1)),color:"#ff7048"};
     categoryMap.set(sourceId,cls);
     return cls;
@@ -369,9 +372,6 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
     });
     return bundleFor(image.file_name,image.width,image.height,annotations,classes,instances);
   });
-}
-function classesValueUsed(categoryMap:Map<number,AnnotationClass>,value:number):boolean {
-  return [...categoryMap.values()].some(category=>category.value===value);
 }
 function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   const item=fileBySuffix(files,"annotations.xml");if(!item)throw new Error("CVAT archive is missing annotations.xml.");
