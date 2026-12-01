@@ -2,7 +2,7 @@ import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type 
 import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
 
 export type AnnotationBundle = { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] };
-const cleanName = (name: string) => name.replace(/\\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_") || "annotations";
+const cleanName = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_") || "annotations";
 export function downloadText(content: string, filename: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a"); link.href = url; link.download = filename; link.click();
@@ -15,7 +15,7 @@ const geometryPolygon = (g: VectorGeometry, steps = 48): VectorPoint[] => {
   if (g.type === "ellipse") { const a=g.rotation??0; return Array.from({length:steps},(_,i)=>{const t=i*2*Math.PI/steps,x=Math.cos(t)*g.radiusX,y=Math.sin(t)*g.radiusY;return{x:g.center.x+x*Math.cos(a)-y*Math.sin(a),y:g.center.y+x*Math.sin(a)+y*Math.cos(a)};}); }
   const b=getVectorBounds(g); return [{x:b.x,y:b.y},{x:b.x+b.width,y:b.y},{x:b.x+b.width,y:b.y+b.height},{x:b.x,y:b.y+b.height}];
 };
-const csvCell=(value:unknown)=>{const text=typeof value==="string"?value:JSON.stringify(value);return /[",\\n\\r]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};
+const csvCell=(value:unknown)=>{const text=typeof value==="string"?value:JSON.stringify(value);return /[",\n\r]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};
 export function exportAnnotationsCsv(bundle: AnnotationBundle, imageName: string) {
   const rows=[["id","class_id","class_value","class_name","instance_id","geometry"]];
   const classNames=new Map(bundle.classes.map(c=>[c.id,c.name]));
@@ -39,7 +39,7 @@ export function exportAnnotationsCoco(bundle: AnnotationBundle, image: {id:strin
 }
 function parseCsv(text:string):Record<string,string>[] {
   const rows:string[][]=[];let row:string[]=[],cell="",quoted=false;
-  for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===","){row.push(cell);cell="";}else if(ch==="\\n"||ch==="\\r"){if(ch==="\\r"&&text[i+1]==="\\n")i++;row.push(cell);if(row.some(v=>v.length))rows.push(row);row=[];cell="";}else cell+=ch;}
+  for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===","){row.push(cell);cell="";}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cell);if(row.some(v=>v.length))rows.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell);if(row.some(v=>v.length))rows.push(row);const headers=rows.shift()?.map(v=>v.trim())??[];return rows.map(values=>Object.fromEntries(headers.map((h,i)=>[h,values[i]??""])));
 }
 function normalizeBundle(input:unknown, current:AnnotationBundle):AnnotationBundle {
