@@ -334,7 +334,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
     setCursor(point);
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
-      if(drag.kind==="pan"){setOffset(v=>({x:v.x+event.clientX-drag.last.x,y:v.y+event.clientY-drag.last.y}));drag.last={x:event.clientX,y:event.clientY};return;}
+      if(drag.kind==="pan"){const deltaX=event.clientX-drag.last.x,deltaY=event.clientY-drag.last.y;drag.last={x:event.clientX,y:event.clientY};setOffset(v=>({x:v.x+deltaX,y:v.y+deltaY}));return;}
       if(drag.kind==="resize" && drag.original && drag.annotationId && drag.handle){const next=resizeVectorObject(drag.original,drag.handle,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);drag.moved=true;return;}
       if(drag.kind==="move" && drag.original && drag.annotationId){const next=translateVectorAnnotation(drag.original,{x:point.x-drag.start.x,y:point.y-drag.start.y});annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);drag.moved=true;return;}
       if(drag.kind==="vertex" && drag.original && drag.annotationId && drag.vertexIndex!==undefined){const next=moveVectorVertex(drag.original,drag.vertexIndex,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);setVertexPreview({id:drag.annotationId,index:drag.vertexIndex,point});drag.moved=true;return;}
