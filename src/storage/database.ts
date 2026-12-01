@@ -287,7 +287,7 @@ export async function saveProjectClasses(projectId: string, classes: AnnotationC
 export async function deleteProjectClassData(projectId: string, classes: AnnotationClass[], annotations: StoredAnnotationRecord[]): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["projects", "annotations"], "readwrite");
+    const tx = db.transaction(["projects", "projectAnnotations"], "readwrite");
     const projects = tx.objectStore("projects");
     const request = projects.get(projectId);
     request.onsuccess = () => {
@@ -335,30 +335,41 @@ export async function mergeProjectClassData(projectId: string, classes: Annotati
 }
 
 
-/** Permanently removes a project and all dependent local records atomically. */
+/** Remove project-specific work and links without deleting shared datasets or global images. */
 export async function deleteProjectData(projectId: string): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["projects", "datasets", "images", "imageOriginals", "annotations"], "readwrite");
+    const tx = db.transaction(["projects", "projectDatasetLinks", "projectAnnotations", "datasets"], "readwrite");
     tx.objectStore("projects").delete(projectId);
-    const datasetCursor = tx.objectStore("datasets").index("projectId").openCursor(IDBKeyRange.only(projectId));
-    datasetCursor.onsuccess = () => {
-      const cursor = datasetCursor.result;
-      if (cursor) { cursor.delete(); cursor.continue(); }
-    };
-    const imageCursor = tx.objectStore("images").index("projectId").openCursor(IDBKeyRange.only(projectId));
-    imageCursor.onsuccess = () => {
-      const cursor = imageCursor.result;
-      if (cursor) {
-        const image = cursor.value as ImagePreviewRecord;
-        tx.objectStore("imageOriginals").delete(image.id);
-        tx.objectStore("annotations").delete(image.id);
-        cursor.delete();
-        cursor.continue();
+    const links = tx.objectStore("projectDatasetLinks");
+    const linkCursor = links.openCursor();
+    linkCursor.onsuccess = () => {
+      const cursor = linkCursor.result;
+      if (!cursor) return;
+      const link = cursor.value as ProjectDatasetLink;
+      if (link.projectId === projectId) {
+        links.delete(link.id);
+        const datasetRequest = tx.objectStore("datasets").get(link.datasetId);
+        datasetRequest.onsuccess = () => {
+          const dataset = datasetRequest.result as DatasetRecord | undefined;
+          if (dataset) tx.objectStore("datasets").put({
+            ...dataset,
+            projectIds: (dataset.projectIds ?? (dataset.projectId ? [dataset.projectId] : [])).filter(id => id !== projectId),
+          });
+        };
       }
+      cursor.continue();
+    };
+    const annotations = tx.objectStore("projectAnnotations");
+    const annotationCursor = annotations.openCursor();
+    annotationCursor.onsuccess = () => {
+      const cursor = annotationCursor.result;
+      if (!cursor) return;
+      if ((cursor.value as AnnotationRecord).projectId === projectId) cursor.delete();
+      cursor.continue();
     };
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error("Could not delete the project and its local data."));
+    tx.onerror = () => reject(tx.error ?? new Error("Could not delete the project workspace."));
     tx.onabort = () => reject(tx.error ?? new Error("Project deletion was cancelled."));
   });
 }
@@ -383,35 +394,43 @@ export async function updateImageWorkflow(imageId: string, workflowStatus: impor
   });
 }
 
-/** Delete image metadata, original blobs and annotation records in one transaction. */
+/** Delete global image assets, all dataset memberships and all project annotation variants. */
 export async function deleteImageData(imageIds: string[]): Promise<void> {
   if (!imageIds.length) return;
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["images", "imageOriginals", "annotations", "datasets"], "readwrite");
-    const images = tx.objectStore("images"), originals = tx.objectStore("imageOriginals"), annotations = tx.objectStore("annotations");
-    const datasets = tx.objectStore("datasets");
-    const datasetCounts = new Map<string, number>();
-    const request = images.getAll();
-    request.onsuccess = () => {
-      const records = request.result as ImagePreviewRecord[];
-      const selected = new Set(imageIds);
+    const tx = db.transaction(["images", "imageOriginals", "projectAnnotations", "annotations", "datasets"], "readwrite");
+    const images = tx.objectStore("images"), originals = tx.objectStore("imageOriginals");
+    const selected = new Set(imageIds);
+    const imageRequest = images.getAll();
+    imageRequest.onsuccess = () => {
+      const records = imageRequest.result as ImagePreviewRecord[];
+      const removedByDataset = new Map<string, number>();
       records.forEach(image => {
         if (!selected.has(image.id)) return;
-        images.delete(image.id); originals.delete(image.id); annotations.delete(image.id);
-        datasetCounts.set(image.datasetId, (datasetCounts.get(image.datasetId) ?? 0) + 1);
+        images.delete(image.id);
+        originals.delete(image.id);
+        (image.datasetIds ?? [image.datasetId]).forEach(datasetId => removedByDataset.set(datasetId, (removedByDataset.get(datasetId) ?? 0) + 1));
+        tx.objectStore("annotations").delete(image.id);
       });
-      datasetCounts.forEach((removed, datasetId) => {
-        const datasetRequest = datasets.get(datasetId);
-        datasetRequest.onsuccess = () => {
-          const dataset = datasetRequest.result as DatasetRecord | undefined;
-          if (dataset) datasets.put({ ...dataset, imageCount: Math.max(0, dataset.imageCount - removed) });
+      removedByDataset.forEach((removed, datasetId) => {
+        const request = tx.objectStore("datasets").get(datasetId);
+        request.onsuccess = () => {
+          const dataset = request.result as DatasetRecord | undefined;
+          if (dataset) tx.objectStore("datasets").put({ ...dataset, imageCount: Math.max(0, dataset.imageCount - removed) });
         };
       });
     };
-    request.onerror = () => reject(request.error ?? new Error("Could not read images for deletion."));
+    imageRequest.onerror = () => reject(imageRequest.error ?? new Error("Could not read images for deletion."));
+    const annotationCursor = tx.objectStore("projectAnnotations").openCursor();
+    annotationCursor.onsuccess = () => {
+      const cursor = annotationCursor.result;
+      if (!cursor) return;
+      if (selected.has((cursor.value as AnnotationRecord).imageId)) cursor.delete();
+      cursor.continue();
+    };
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error("Could not delete image data."));
+    tx.onerror = () => reject(tx.error ?? new Error("Could not delete image assets."));
     tx.onabort = () => reject(tx.error ?? new Error("Image deletion was aborted."));
   });
 }
