@@ -26,7 +26,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Navigate between dataset images with `Ctrl/⌘ + ←` and `Ctrl/⌘ + →`, saving the current annotation before switching.
 
 ## Milestone 2 — Annotation studio
-- [x] Use a 4px on-canvas point marker and a small hollow-circle Point tool icon.
+- [x] Use a 4px on-canvas point marker and an 8px hollow-circle Point tool icon.
 - [x] Reduce the point annotation display size from 12px to 8px while keeping it screen-space consistent across zoom levels.
 - [x] Clear selected-vector state and editing handles whenever switching from Select to another tool, including keyboard tool changes.
 - [x] Prevent annotation-studio controls and panels from changing geometry on hover, focus, or press; keep menus and dialogs outside normal layout flow.

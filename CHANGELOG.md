@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Changed
+- Reduce the hollow-circle Point tool icon from 10px to 8px.
+
+### Changed
 - Reduce the point annotation's on-canvas diameter from 8px to 4px, with a proportionally smaller selection ring; use a small hollow-circle icon for the Point tool.
 
 ### Changed
