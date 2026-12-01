@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Removed the duplicate question-mark icon from the annotation shortcut control, leaving one clear `?` shortcut hint. Reduced polygon/polyline vertex nodes and geometric resize handles by 2px in diameter and changed their outlines to white for stronger contrast.
+
 ### Changed
 - Reworked the per-image annotation preview into a format-aware inspector with a visual vector overlay, native MaskForge JSON view, and structured CSV-style table. Added compact responsive tabs, readable code styling, sticky table headers, and horizontally scrollable narrow-screen table layout.
 
