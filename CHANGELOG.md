@@ -3,12 +3,14 @@
 ## Unreleased
 
 ### Added
+- Replaced brush and eraser with polyline, rectangle, circle, ellipse, and point tools; retained polygon, select, and pan in the compact 50px canvas dock.
+- Added drag previews for rectangle, circle, and ellipse, click-to-place polyline vertices, and single-click point annotations.
 - Added a canvas-first annotation layout with a compact icon-only tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar with context-aware disabled states.
 - Added browser-local project, dataset, image, and annotation persistence using IndexedDB.
 - Added multi-image import, MIME/size validation, image dimension extraction, and WebP thumbnail generation.
 - Added separate storage for image previews and original blobs so gallery reads do not load full-resolution originals.
 - Added an annotation viewport with on-demand original-image decoding, fit-to-view rendering, zoom, pan, and source-pixel coordinate mapping.
-- Added semantic brush and eraser tools, class management, mask visibility, and an integer label raster.
+- Added geometric annotation tools with semantic class coloring, editable polygon-backed geometry, and an integer label raster.
 - Added polygon annotation geometry, closed polygon previews, vertex editing, mask selection, movement, deletion, and keyboard nudging.
 - Added undo/redo coverage for supported mask and polygon edits.
 - Added a separate `Uint32` instance-ID raster and stable instance metadata for polygon-created objects.
@@ -17,6 +19,6 @@
 
 ### Compatibility and limitations
 - Existing annotations without an instance raster load with unassigned instance IDs; legacy polygon geometry without vector points cannot regain editable vertices automatically.
-- Brush-painted regions remain semantic-only for now; per-stroke brush instance assignment is a follow-up.
+
 - Mobile touch dragging for polygon nodes and selected masks remains a known limitation.
 - COCO-style export, model-assisted suggestions, and semi-supervised experiments are planned, not yet implemented.
