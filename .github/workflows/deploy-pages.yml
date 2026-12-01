@@ -40,11 +40,11 @@ jobs:
           BRANCH="${GITHUB_REF_NAME}"
           if [[ "$BRANCH" == "main" ]]; then
             DEST="."
-            BASE="/MaskForge/"
+            BASE="/maskforge/"
           else
             # development and every feature branch share one preview URL.
             DEST="dev"
-            BASE="/MaskForge/dev/"
+            BASE="/maskforge/dev/"
           fi
           echo "destination=$DEST" >> "$GITHUB_OUTPUT"
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
