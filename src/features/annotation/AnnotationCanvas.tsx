@@ -44,8 +44,8 @@ function ellipsePoints(start: Point, end: Point, circle = false): Point[] {
   const center = { x: left + width / 2, y: top + height / 2 };
   const radiusX = circle ? Math.min(width, height) / 2 : width / 2;
   const radiusY = circle ? radiusX : height / 2;
-  return Array.from({ length: 16 }, (_, index) => {
-    const angle = (index / 16) * Math.PI * 2;
+  return Array.from({ length: 10 }, (_, index) => {
+    const angle = (index / 10) * Math.PI * 2;
     return { x: center.x + Math.cos(angle) * radiusX, y: center.y + Math.sin(angle) * radiusY };
   });
 }
@@ -542,7 +542,7 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
     const instance = createInstance(label);
     const changes = new Map<number, number>();
     const instanceChanges = new Map<number, number>();
-    const radius = 1.5;
+    const radius = 2;
     const minX = Math.max(0, Math.floor(point.x - radius));
     const maxX = Math.min(bitmap.width - 1, Math.ceil(point.x + radius));
     const minY = Math.max(0, Math.floor(point.y - radius));
