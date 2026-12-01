@@ -66,9 +66,9 @@ function shadeColor(hex: string, factor = 0.55) {
 function geometryElement(annotation: VectorAnnotation, color: string, selected: boolean, displayScale = 1) {
   const g = annotation.geometry;
   if (g.type === "point") {
-    const radius = 6 / Math.max(displayScale, 0.0001);
+    const radius = 4 / Math.max(displayScale, 0.0001);
     return <g key={annotation.id}>
-      {selected && <circle cx={g.center.x} cy={g.center.y} r={8 / Math.max(displayScale, 0.0001)} fill="none" stroke="#fff0a8" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
+      {selected && <circle cx={g.center.x} cy={g.center.y} r={6 / Math.max(displayScale, 0.0001)} fill="none" stroke="#fff0a8" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
       <circle cx={g.center.x} cy={g.center.y} r={radius} fill={color} stroke={shadeColor(color)} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
     </g>;
   }

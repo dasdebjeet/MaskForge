@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Reduce the point annotation's on-canvas diameter from 12px to 8px, with a proportionally smaller selection ring.
+
 ### Fixed
 - Clear the active vector selection, edit handles, and selection mesh whenever the user switches from Select to another annotation tool, including keyboard shortcuts.
 
