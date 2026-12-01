@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Fixed
-- Keep the object-instance list within its own bounded scroll area when many objects are present; prevent scroll anchoring and reserve scrollbar space so the section heading does not jump or leave a large gap.
+- Separate the object-instance heading and the scrollable instance-button list into sibling containers; only the button container scrolls, keeping the heading fixed and preventing it from being pushed away as instances accumulate.
 
 ### Fixed
 - Highlight the corresponding object-instance rows for every selected vector and show editable vertex nodes/resize handles for all selected vectors; nodes on any selected vector can be dragged directly.
