@@ -66,7 +66,8 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
   async function toggleArchive(project: ProjectRecord) {
     const archived = Boolean(project.archivedAt);
     try {
-      const { archivedAt: _archivedAt, ...activeProject } = project;
+      const activeProject = { ...project };
+      delete activeProject.archivedAt;
       await saveProject({ ...activeProject, ...(archived ? {} : { archivedAt: Date.now() }), updatedAt: Date.now() });
       await onRefresh();
       onNotice(archived ? "Project “" + project.name + "” restored." : "Project “" + project.name + "” archived. Its data remains stored locally.");
