@@ -26,7 +26,14 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Navigate between dataset images with `Ctrl/⌘ + ←` and `Ctrl/⌘ + →`, saving the current annotation before switching.
 
 ## Milestone 2 — Annotation studio
-- [ ] Add a standalone `/annotate` entry point with direct image upload, a project-free quick workflow, local persistence, and the shared vector annotation/export studio.
+- [x] Add a standalone `/annotate` entry point with direct image upload, a project-free quick workflow, local persistence, and the shared vector annotation/export studio.
+- [x] Use a 4px on-canvas point marker and a visibly smaller 5px hollow-circle Point toolbar SVG icon.
+- [x] Reduce the point annotation display size from 12px to 8px while keeping it screen-space consistent across zoom levels.
+- [x] Clear selected-vector state and editing handles whenever switching from Select to another tool, including keyboard tool changes.
+- [x] Prevent annotation-studio controls and panels from changing geometry on hover, focus, or press; keep menus and dialogs outside normal layout flow.
+- [x] Keep the Show/Hide vectors control at a constant width across both states so the command bar does not shift when toggled.
+- [x] Keep the annotation class sidebar at a 250px minimum width and prevent the class list from stretching its rows to fill available space.
+- [x] Keep the current filename and image dimensions centered on the annotation studio header's horizontal midpoint across responsive layouts.
 - [x] Share one editable class palette across every image in a project, including persistent per-class colors.
 - [x] Rename project classes and delete a class only after confirmation, permanently removing its annotations and instances across the project.
 - [x] Fullscreen annotation studio with a zoom-adjacent control and `F` keyboard shortcut.
@@ -93,8 +100,12 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add matching format-specific dataset archive imports for maskforge JSON, CSV, YOLO detection/segmentation, COCO, Pascal VOC, LabelMe, CVAT, and Supervisely.
 - [x] Validate filename/dimension matching and confirm before replacing annotations; persist imported annotations as editable vectors.
 - [ ] Add automated external-tool round-trip tests and strict schema validation against current target application releases.
+- [x] Improve COCO interoperability with standard metadata, stable category references, and reconstructed object-instance records on import; manual VGG Annotator round-trip QA remains outstanding.
 - [ ] Add a reproducible demo dataset and guided walkthrough.
 - [ ] Add end-to-end tests and accessibility review.
 - [ ] Publish architecture notes and a technical case study.
 - [x] Use class-derived darker outlines for point dots and vector edit nodes; remove the redundant class-panel heading.
 - [x] Add a subtle selected-vector mesh fill without changing annotation edge colors.
+
+
+- [x] Bound annotation-studio top-bar groups and class/instance lists so content volume and responsive widths cannot unexpectedly expand the editor or sidebar.

@@ -33,16 +33,25 @@ export function exportAnnotationsYolo(bundle: AnnotationBundle, image: {name:str
   downloadText(classes.map((c,i)=>`${i} ${c.name}`).join("\n"),"classes.txt");
 }
 export function exportAnnotationsCoco(bundle: AnnotationBundle, image: { id:string; name:string; width:number; height:number }) {
-  const categories=bundle.classes.map(c=>({id:c.value,name:c.name,supercategory:"",maskforge_id:c.id}));
-  const annotations=bundle.annotations.map((a,index)=>{
-    const bounds=imageBounds(a.geometry,image.width,image.height);
-    const points=a.geometry.type==="line"?[]:polygonForExport(a.geometry,image.width,image.height);
-    const segmentation=points.length>=3?[points.flatMap(p=>[p.x,p.y])]:[];
-    const area=points.length>=3?Math.abs(points.reduce((sum,p,i)=>{const next=points[(i+1)%points.length];return sum+p.x*next.y-next.x*p.y;},0))/2:0;
-    return {id:index+1,image_id:1,category_id:a.classValue,segmentation,bbox:[bounds.x,bounds.y,bounds.width,bounds.height],area,iscrowd:0,
-      maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};
+  const orderedClasses=[...bundle.classes].sort((left,right)=>left.value-right.value);
+  const categoryIds=new Map(orderedClasses.map((item,index)=>[item.id,index+1]));
+  const categories=orderedClasses.map((item,index)=>({id:index+1,name:item.name,supercategory:"object",maskforge_id:item.id,maskforge_value:item.value}));
+  const annotations=bundle.annotations.map((annotation,index)=>{
+    const bounds=imageBounds(annotation.geometry,image.width,image.height);
+    // COCO polygon segmentation cannot represent open lines. Export their enclosing
+    // rectangle as interoperable geometry while retaining the exact line in metadata.
+    const points=polygonForExport(annotation.geometry,image.width,image.height);
+    const validPoints=points.length>=3?points:[];
+    const segmentation=validPoints.length?[validPoints.flatMap(point=>[point.x,point.y])]:[];
+    const area=validPoints.length?Math.abs(validPoints.reduce((sum,point,i)=>{const next=validPoints[(i+1)%validPoints.length];return sum+point.x*next.y-next.x*point.y;},0))/2:0;
+    return {id:index+1,image_id:1,category_id:categoryIds.get(annotation.classId)??1,segmentation,bbox:[bounds.x,bounds.y,bounds.width,bounds.height],area,iscrowd:0,
+      maskforge:{id:annotation.id,classId:annotation.classId,classValue:annotation.classValue,instanceId:annotation.instanceId??null,geometry:annotation.geometry}};
   });
-  downloadText(JSON.stringify({info:{description:"maskforge vector annotation export"},images:[{id:1,file_name:image.name,width:image.width,height:image.height}],categories,annotations},null,2),cleanName(image.name)+"-coco.json","application/json");
+  const document={info:{year:new Date().getFullYear(),version:"1.0",description:"maskforge vector annotation export",contributor:"maskforge",url:"https://github.com/dasdebjeet/maskforge",date_created:new Date().toISOString()},
+    licenses:[{id:0,name:"Unknown License",url:""}],
+    images:[{id:1,file_name:image.name,width:image.width,height:image.height,license:0,date_captured:""}],
+    categories,annotations};
+  downloadText(JSON.stringify(document,null,2),cleanName(image.name)+"-coco.json","application/json");
 }
 
 function parseCsv(text:string):Record<string,string>[] {

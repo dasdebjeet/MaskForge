@@ -5,6 +5,31 @@
 ### Added
 - Added a direct `/annotate` entry point that opens the existing vector annotation studio without requiring users to create a project. Quick annotations use a private local workspace, persist in the browser, and remain separate from the main dashboard; the standalone route includes direct image upload and the existing annotation export tools.
 
+### Fixed
+- Improved COCO interoperability: export standard license/image metadata and sequential category references, retain maskforge IDs and native geometry as optional extensions, and import category mappings, polygon parts, bbox-only/RLE-fallback annotations, and object instances consistently across single-image and dataset workflows.
+
+
+### Changed
+- Render the hollow-circle Point toolbar SVG at 5px; explicitly override the dock's shared 14px SVG sizing so it is visibly smaller than Circle and Ellipse.
+
+### Changed
+- Reduce the point annotation's on-canvas diameter from 8px to 4px, with a proportionally smaller selection ring; use a small hollow-circle icon for the Point tool.
+
+### Changed
+- Reduce the point annotation's on-canvas diameter from 12px to 8px, with a proportionally smaller selection ring.
+
+### Fixed
+- Clear the active vector selection, edit handles, and selection mesh whenever the user switches from Select to another annotation tool, including keyboard shortcuts.
+
+### Fixed
+- Center the annotation studio filename on the header's horizontal midpoint at desktop and narrow responsive widths.
+
+### Fixed
+- Set the annotation class sidebar minimum width to 250px and removed flex growth from the class list so class rows no longer spread to fill unused panel space.
+
+### Fixed
+- Reserve a fixed width for the Show/Hide vectors toggle so changing its label cannot resize or reflow the annotation toolbar.
+- Stabilized annotation-studio layout: interaction states are visual-only, editor flex regions can shrink safely, and menus/dialogs stay out of document flow so hover, focus, click, and menu opening do not cause unexpected panel growth.
 
 ### Changed
 - Standardized the product name, UI copy, technical identifiers, documentation, and GitHub Pages references on lowercase `maskforge`.
@@ -89,3 +114,6 @@
 - Dataset-wide archive export, model-assisted suggestions, and semi-supervised experiments remain planned. Per-image annotation exports are implemented for the documented formats.
 - Match point-dot and edit-node outlines to a darker shade of each annotation class color; remove the duplicate Classes heading from the class panel.
 - Show a subtle clipped mesh fill only while a vector annotation is selected, preserving its class-colored outline.
+
+
+- Tightened annotation-studio header sizing and class-sidebar bounds: filenames truncate safely, toolbar groups cannot force horizontal overflow, and long class/instance lists scroll inside a bounded panel instead of stretching the editor.

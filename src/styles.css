@@ -536,6 +536,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   border-radius: 7px;
 }
 .studio-tool-dock .studio-dock-button svg { flex: 0 0 auto; width: 14px; height: 14px; }
+.studio-tool-dock .studio-dock-button[aria-label="Point (.)"] svg { width: 5px; height: 5px; }
 .studio-tool-dock .studio-dock-button:focus-visible {
   outline: 2px solid #e69a7d;
   outline-offset: 2px;
@@ -707,6 +708,246 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .class-delete-actions button:disabled { opacity: .5; cursor: wait; }
 @media (max-width: 460px) { .class-delete-modal { padding: 18px; } .class-delete-actions { flex-direction: column-reverse; } .class-delete-actions button { width: 100%; } }
 
+
+/* Annotation studio layout stability guard.
+   Interaction states are visual-only: they must never alter control or panel geometry.
+   Keep menus and dialogs out of normal flow so opening them cannot resize the editor. */
+.annotation-studio,
+.annotation-studio *,
+.annotation-studio *::before,
+.annotation-studio *::after {
+  box-sizing: border-box;
+}
+.annotation-studio {
+  min-width: 0;
+}
+.annotation-studio .studio-header,
+.annotation-studio .studio-toolbar,
+.annotation-studio .studio-commandbar,
+.annotation-studio .studio-statusbar,
+.annotation-studio .studio-editor-body,
+.annotation-studio .class-panel {
+  min-width: 0;
+}
+.annotation-studio :where(button, summary) {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+}
+.annotation-studio :where(button, summary):hover,
+.annotation-studio :where(button, summary):active,
+.annotation-studio :where(button, summary):focus,
+.annotation-studio :where(button, summary):focus-visible {
+  transform: none;
+}
+.annotation-studio .studio-format-options,
+.annotation-studio .studio-preview-backdrop,
+.annotation-studio .studio-shortcuts-backdrop,
+.annotation-studio .class-delete-backdrop {
+  position: fixed;
+}
+.annotation-studio .studio-format-options {
+  position: absolute;
+  max-width: min(280px, calc(100vw - 24px));
+}
+.annotation-studio .studio-header > *,
+.annotation-studio .studio-toolbar > *,
+.annotation-studio .studio-commandbar > *,
+.annotation-studio .studio-statusbar > * {
+  min-width: 0;
+}
+
+
+/* Hard bounds for the annotation studio header and class sidebar.
+   These layout constraints are independent of hover/focus/pressed state. */
+.annotation-studio > .studio-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 62px;
+  gap: 12px;
+}
+.annotation-studio .studio-header-navigation,
+.annotation-studio .studio-file,
+.annotation-studio .studio-header-actions {
+  min-width: 0;
+}
+.annotation-studio .studio-header-navigation {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.annotation-studio .studio-back,
+.annotation-studio .studio-image-nav-button,
+.annotation-studio .studio-save {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.annotation-studio .studio-file {
+  overflow: hidden;
+}
+.annotation-studio .studio-file strong {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.annotation-studio .studio-header-actions {
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.annotation-studio > .studio-commandbar {
+  align-items: center;
+  min-width: 0;
+}
+.annotation-studio .studio-command-group {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.annotation-studio .studio-commandbar > .studio-mask-format {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.annotation-studio .class-panel {
+  box-sizing: border-box;
+  width: 250px;
+  min-width: 250px;
+  min-height: 0;
+  flex: 0 0 250px;
+  overflow: hidden;
+}
+.annotation-studio .class-list {
+  min-width: 0;
+  min-height: 0;
+  max-height: min(34vh, 260px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #555b65 #202329;
+}
+.annotation-studio .class-item-row,
+.annotation-studio .class-item-row > * {
+  min-width: 0;
+}
+.annotation-studio .class-item-row .class-item {
+  overflow: hidden;
+}
+.annotation-studio .class-item-row .class-item > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.annotation-studio .class-panel-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.annotation-studio .class-add-form,
+.annotation-studio .class-panel-footer {
+  flex: 0 0 auto;
+}
+@media (max-width: 760px) {
+  .annotation-studio .studio-editor-body {
+    min-height: 0;
+  }
+  .annotation-studio .class-panel {
+    width: 100%;
+    min-width: 250px;
+    max-width: 100%;
+    max-height: 360px;
+    flex: 0 0 auto;
+    overflow: hidden;
+  }
+  .annotation-studio .class-list {
+    max-height: 112px;
+  }
+  .annotation-studio .instance-list {
+    max-height: 112px;
+    flex: 0 1 auto;
+  }
+}
+@media (max-width: 560px) {
+  .annotation-studio > .studio-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+    min-height: 0;
+  }
+  .annotation-studio .studio-header-navigation {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 5px;
+  }
+  .annotation-studio .studio-file {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .annotation-studio .studio-header-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .annotation-studio .studio-file strong {
+    max-width: 100%;
+  }
+  .annotation-studio .studio-commandbar {
+    align-items: flex-start;
+  }
+}
+
+
+/* The visibility label changes with state; reserve one width so the toolbar never reflows. */
+.annotation-studio .studio-vector-visibility {
+  box-sizing: border-box;
+  width: 116px;
+  min-width: 116px;
+  flex: 0 0 116px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+
+/* Keep the filename centered on the header's true horizontal midpoint. */
+.annotation-studio > .studio-header {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+.annotation-studio .studio-header-navigation {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+.annotation-studio .studio-file {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: stretch;
+  text-align: center;
+}
+.annotation-studio .studio-header-actions {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+.annotation-studio .studio-file strong,
+.annotation-studio .studio-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .annotation-studio .studio-file {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: center;
+  }
+  .annotation-studio .studio-header-navigation {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .annotation-studio .studio-header-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
 
 /* Standalone /annotate entry point: keep the editor full-viewport and jargon-free. */
 .standalone-annotate-page {
