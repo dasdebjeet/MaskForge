@@ -1,0 +1,312 @@
+import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
+import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
+
+export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
+export type DatasetImage = { id:string; name:string; width:number; height:number; mimeType:string; original:Blob; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
+export type ImportedDatasetItem = { imageName:string; width:number; height:number; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
+type ZipEntry = { name:string; data:Uint8Array };
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const safe = (value:string) => value.replace(/\\/g,"/").split("/").filter(part=>part && part!=="." && part!=="..").join("/");
+const stem = (name:string) => name.replace(/\.[^.]+$/,"");
+const baseName = (name:string) => name.replace(/\\/g,"/").split("/").pop() || name;
+const json = (value:unknown) => JSON.stringify(value,null,2);
+const textEntry = (name:string,value:string):ZipEntry => ({name,data:encoder.encode(value)});
+const xml = (value:string) => value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+const bounds = (g:VectorGeometry) => getVectorBounds(g);
+const polygon = (g:VectorGeometry,steps=64):VectorPoint[] => {
+  if(g.type==="polygon") return g.points;
+  if(g.type==="rectangle") return [{x:g.x,y:g.y},{x:g.x+g.width,y:g.y},{x:g.x+g.width,y:g.y+g.height},{x:g.x,y:g.y+g.height}];
+  if(g.type==="circle"||g.type==="point") return Array.from({length:steps},(_,i)=>({x:g.center.x+Math.cos(i*2*Math.PI/steps)*g.radius,y:g.center.y+Math.sin(i*2*Math.PI/steps)*g.radius}));
+  if(g.type==="ellipse") {const a=g.rotation||0;return Array.from({length:steps},(_,i)=>{const t=i*2*Math.PI/steps,x=Math.cos(t)*g.radiusX,y=Math.sin(t)*g.radiusY;return{x:g.center.x+x*Math.cos(a)-y*Math.sin(a),y:g.center.y+x*Math.sin(a)+y*Math.cos(a)};});}
+  const b=bounds(g),pad=g.strokeWidth/2;
+  return [{x:b.x,y:b.y},{x:b.x+b.width,y:b.y},{x:b.x+b.width,y:b.y+b.height},{x:b.x,y:b.y+b.height}].map(p=>p);
+};
+const clampPolygon=(g:VectorGeometry,w:number,h:number) => polygon(g).map(p=>[Math.max(0,Math.min(w,p.x)),Math.max(0,Math.min(h,p.y))] as [number,number]);
+const classOrder=(classes:AnnotationClass[])=>[...classes].sort((a,b)=>a.value-b.value);
+const yoloClassMap=(classes:AnnotationClass[])=>new Map(classOrder(classes).map((c,i)=>[c.id,i]));
+function yoloLine(a:VectorAnnotation,classes:AnnotationClass[],w:number,h:number,segmentation:boolean) {
+  const ci=yoloClassMap(classes).get(a.classId)??0;
+  if(segmentation) {
+    const pts=clampPolygon(a.geometry,w,h);
+    if(pts.length<3)return "";
+    return [ci,...pts.flatMap(p=>[(p[0]/w).toFixed(6),(p[1]/h).toFixed(6)])].join(" ");
+  }
+  const b=bounds(a.geometry),x0=Math.max(0,Math.min(w,b.x)),y0=Math.max(0,Math.min(h,b.y)),x1=Math.max(0,Math.min(w,b.x+b.width)),y1=Math.max(0,Math.min(h,b.y+b.height));
+  if(x1<=x0||y1<=y0)return "";
+  return [ci,((x0+x1)/2/w).toFixed(6),((y0+y1)/2/h).toFixed(6),((x1-x0)/w).toFixed(6),((y1-y0)/h).toFixed(6)].join(" ");
+}
+function cocoBundle(images:DatasetImage[]) {
+  const allClasses=new Map<string,AnnotationClass>();
+  images.forEach(i=>i.bundle.classes.forEach(c=>allClasses.set(c.id,c)));
+  const categories=classOrder([...allClasses.values()]).map(c=>({id:c.value,name:c.name,supercategory:""}));
+  const imageIds=new Map(images.map((i,n)=>[i.id,n+1]));
+  let annotationId=1;
+  const annotations=images.flatMap(image=>image.bundle.annotations.map(a=>{
+    const b=bounds(a.geometry),pts=a.geometry.type==="line"?[]:clampPolygon(a.geometry,image.width,image.height);
+    const flat=pts.flat();
+    const area=pts.length>=3?Math.abs(pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2:0;
+    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:a.classValue,segmentation:flat.length?[flat]:[],bbox:[Math.max(0,b.x),Math.max(0,b.y),Math.max(0,Math.min(image.width,b.x+b.width)-Math.max(0,b.x)),Math.max(0,Math.min(image.height,b.y+b.height)-Math.max(0,b.y))],area,iscrowd:0,
+      maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};
+  }));
+  return {info:{description:"MaskForge vector annotation dataset"},licenses:[],images:images.map((i,n)=>({id:n+1,file_name:i.name,width:i.width,height:i.height})),categories,annotations};
+}
+function vocXml(image:DatasetImage) {
+  const objects=image.bundle.annotations.map(a=>{
+    const b=bounds(a.geometry),x0=Math.max(0,Math.min(image.width,b.x)),y0=Math.max(0,Math.min(image.height,b.y)),x1=Math.max(0,Math.min(image.width,b.x+b.width)),y1=Math.max(0,Math.min(image.height,b.y+b.height));
+    if(x1<=x0||y1<=y0)return "";
+    const cls=image.bundle.classes.find(c=>c.id===a.classId);
+    return "<object><name>"+xml(cls?.name??a.classId)+"</name><pose>Unspecified</pose><truncated>0</truncated><difficult>0</difficult><bndbox><xmin>"+(Math.floor(x0)+1)+"</xmin><ymin>"+(Math.floor(y0)+1)+"</ymin><xmax>"+Math.ceil(x1)+"</xmax><ymax>"+Math.ceil(y1)+"</ymax></bndbox></object>";
+  }).join("\n");
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<annotation><folder>JPEGImages</folder><filename>'+xml(image.name)+'</filename><path>JPEGImages/'+xml(image.name)+'</path><source><database>Unknown</database></source><size><width>'+image.width+'</width><height>'+image.height+'</height><depth>3</depth></size><segmented>0</segmented>'+objects+'</annotation>';
+}
+function labelMeJson(image:DatasetImage) {
+  const shapes=image.bundle.annotations.map(a=>{
+    const g=a.geometry,cls=image.bundle.classes.find(c=>c.id===a.classId);
+    let shapeType="polygon",pts:VectorPoint[];
+    if(g.type==="rectangle"){shapeType="rectangle";pts=[{x:g.x,y:g.y},{x:g.x+g.width,y:g.y+g.height}];}
+    else if(g.type==="point"){shapeType="point";pts=[g.center];}
+    else if(g.type==="line"){shapeType=g.points.length===2?"line":"linestrip";pts=g.points;}
+    else if(g.type==="circle"){shapeType="circle";pts=[g.center,{x:g.center.x+g.radius,y:g.center.y}];}
+    else pts=polygon(g);
+    return {label:cls?.name??a.classId,points:pts.map(p=>[p.x,p.y]),group_id:a.instanceId??null,description:"",shape_type:shapeType,flags:{},mask:null,
+      maskforge:{id:a.id,classId:a.classId,classValue:a.classValue,instanceId:a.instanceId??null,geometry:a.geometry}};
+  });
+  return {version:"5.0.1",flags:{},shapes,imagePath:"../images/"+image.name,imageData:null,imageHeight:image.height,imageWidth:image.width,
+    maskforge:{format:"maskforge-vector-annotations",version:1,classes:image.bundle.classes,instances:image.bundle.instances}};
+}
+function cvatXml(images:DatasetImage[]) {
+  const classes=new Map<string,AnnotationClass>();images.forEach(i=>i.bundle.classes.forEach(c=>classes.set(c.id,c)));
+  const labels=classOrder([...classes.values()]).map(c=>"<label><name>"+xml(c.name)+"</name><attributes/></label>").join("");
+  const imageXml=images.map((image,index)=>{
+    const shapes=image.bundle.annotations.map(a=>{
+      const g=a.geometry,cls=image.bundle.classes.find(c=>c.id===a.classId),label=xml(cls?.name??a.classId),group=image.bundle.instances.find(i=>i.id===a.instanceId)?.value??0;
+      const common='label="'+label+'" source="manual" occluded="0" z_order="0" group_id="'+group+'"';
+      if(g.type==="rectangle")return "<box "+common+' xtl="'+g.x+'" ytl="'+g.y+'" xbr="'+(g.x+g.width)+'" ybr="'+(g.y+g.height)+'"/>';
+      if(g.type==="circle")return "<ellipse "+common+' xtl="'+(g.center.x-g.radius)+'" ytl="'+(g.center.y-g.radius)+'" xbr="'+(g.center.x+g.radius)+'" ybr="'+(g.center.y+g.radius)+'"/>';
+      if(g.type==="ellipse"){const b=bounds(g);return "<ellipse "+common+' xtl="'+b.x+'" ytl="'+b.y+'" xbr="'+(b.x+b.width)+'" ybr="'+(b.y+b.height)+'"/>';}
+      if(g.type==="point")return "<points "+common+' points="'+g.center.x+","+g.center.y+'"/>';
+      if(g.type==="line")return "<polyline "+common+' points="'+g.points.map(p=>p.x+","+p.y).join(";")+'"/>';
+      return "<polygon "+common+' points="'+polygon(g).map(p=>p.x+","+p.y).join(";")+'"/>';
+    }).join("");
+    return '<image id="'+index+'" name="'+xml(image.name)+'" width="'+image.width+'" height="'+image.height+'">'+shapes+"</image>";
+  }).join("");
+  const timestamp=new Date().toISOString().replace("T"," ").replace(/\.\d{3}Z$/,"+00:00");
+  return '<?xml version="1.0" encoding="UTF-8"?><annotations><version>1.1</version><meta><task><id>1</id><name>MaskForge dataset</name><size>'+images.length+'</size><mode>annotation</mode><overlap>1</overlap><bugtracker/><created>'+timestamp+'</created><updated>'+timestamp+'</updated><labels>'+labels+'</labels></task><dumped>'+timestamp+'</dumped></meta>'+imageXml+"</annotations>";
+}
+function superviselyMeta(images:DatasetImage[]) {
+  const classes=new Map<string,AnnotationClass>();images.forEach(i=>i.bundle.classes.forEach(c=>classes.set(c.id,c)));
+  return {classes:classOrder([...classes.values()]).map((c,index)=>({title:c.name,shape:"polygon",color:c.color,geometry_config:{},id:index+1,hotkey:""})),tags:[],projectType:"images",projectSettings:{}};
+}
+function superviselyAnnotation(image:DatasetImage) {
+  return {description:"",name:image.name,size:{height:image.height,width:image.width},tags:[],objects:image.bundle.annotations.map(a=>{
+    const cls=image.bundle.classes.find(c=>c.id===a.classId);
+    return {description:"",geometryType:"polygon",tags:[],classTitle:cls?.name??a.classId,points:{exterior:polygon(a).map(p=>[p.x,p.y]),interior:[]},
+      maskforge:{id:a.id,classId:a.classId,classValue:a.classValue,instanceId:a.instanceId??null,geometry:a.geometry}};
+  })};
+}
+function csvForDataset(images:DatasetImage[]) {
+  const quote=(s:string)=>/[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+  const rows=[["image_name","image_width","image_height","annotation_id","class_id","class_value","class_name","instance_id","geometry"].join(",")];
+  images.forEach(image=>image.bundle.annotations.forEach(a=>{const c=image.bundle.classes.find(x=>x.id===a.classId);rows.push([image.name,String(image.width),String(image.height),a.id,a.classId,String(a.classValue),c?.name??"",a.instanceId??"",JSON.stringify(a.geometry)].map(quote).join(","));}));
+  return rows.join("\n");
+}
+function maskforgeDataset(images:DatasetImage[]) {
+  return {format:"maskforge-vector-dataset",version:1,images:images.map(i=>({id:i.id,name:i.name,width:i.width,height:i.height,mimeType:i.mimeType,bundle:i.bundle}))};
+}
+function yamlDataset(classes:AnnotationClass[],segmentation:boolean) {
+  const names=classOrder(classes).map((c,i)=>"  "+i+": "+JSON.stringify(c.name)).join("\n");
+  return "# MaskForge dataset export\npath: .\ntrain: images/train\nval: images/val\nnames:\n"+names+"\n";
+}
+function crc32(bytes:Uint8Array) {
+  let crc=0xffffffff;
+  for(const byte of bytes){crc^=byte;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+  return (crc^0xffffffff)>>>0;
+}
+function u16(view:DataView,offset:number,value:number){view.setUint16(offset,value,true);}
+function u32(view:DataView,offset:number,value:number){view.setUint32(offset,value>>>0,true);}
+function zipStore(entries:ZipEntry[]):Blob {
+  const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0;
+  for(const entry of entries){
+    const name=encoder.encode(safe(entry.name));const data=entry.data;const crc=crc32(data);
+    const header=new Uint8Array(30+name.length),v=new DataView(header.buffer);
+    u32(v,0,0x04034b50);u16(v,4,20);u16(v,6,0x0800);u16(v,8,0);u16(v,10,0);u16(v,12,0);u32(v,14,crc);u32(v,18,data.length);u32(v,22,data.length);u16(v,26,name.length);u16(v,28,0);header.set(name,30);
+    local.push(header,data);
+    const ch=new Uint8Array(46+name.length),cv=new DataView(ch.buffer);
+    u32(cv,0,0x02014b50);u16(cv,4,20);u16(cv,6,20);u16(cv,8,0x0800);u16(cv,10,0);u16(cv,12,0);u16(cv,14,0);u32(cv,16,crc);u32(cv,20,data.length);u32(cv,24,data.length);u16(cv,28,name.length);u16(cv,30,0);u16(cv,32,0);u16(cv,34,0);u16(cv,36,0);u32(cv,38,0);u32(cv,42,offset);ch.set(name,46);central.push(ch);offset+=header.length+data.length;
+  }
+  const centralSize=central.reduce((sum,b)=>sum+b.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);
+  u32(ev,0,0x06054b50);u16(ev,4,0);u16(ev,6,0);u16(ev,8,entries.length);u16(ev,10,entries.length);u32(ev,12,centralSize);u32(ev,16,offset);u16(ev,20,0);
+  return new Blob([...local,...central,end],{type:"application/zip"});
+}
+export async function createDatasetArchive(format:DatasetFormat,images:DatasetImage[],datasetName:string):Promise<Blob> {
+  if(!images.length)throw new Error("There are no images to export.");
+  const root=safe(datasetName)||"maskforge-dataset",entries:ZipEntry[]=[];
+  const addText=(name:string,value:string)=>entries.push(textEntry(root+"/"+name,value));
+  const addBlob=async(name:string,blob:Blob)=>entries.push({name:root+"/"+name,data:new Uint8Array(await blob.arrayBuffer())});
+  const allClasses=[...new Map(images.flatMap(i=>i.bundle.classes).map(c=>[c.id,c])).values()];
+  if(format==="maskforge") {
+    addText("dataset.json",json(maskforgeDataset(images)));
+    for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
+  } else if(format==="csv") {
+    addText("annotations.csv",csvForDataset(images));
+    for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
+  } else if(format==="yolo-detection"||format==="yolo-segmentation") {
+    const seg=format==="yolo-segmentation";
+    addText("data.yaml",yamlDataset(allClasses,seg));
+    for(const i of images){const name=baseName(i.name);await addBlob("images/train/"+name,i.original);const lines=i.bundle.annotations.map(a=>yoloLine(a,allClasses,i.width,i.height,seg)).filter(Boolean);addText("labels/train/"+stem(name)+".txt",lines.join("\n"));}
+  } else if(format==="coco") {
+    addText("annotations/instances_default.json",json(cocoBundle(images)));
+    for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
+  } else if(format==="pascal-voc") {
+    const ids:string[]=[];
+    for(const i of images){const name=baseName(i.name);ids.push(stem(name));await addBlob("JPEGImages/"+name,i.original);addText("Annotations/"+stem(name)+".xml",vocXml(i));}
+    addText("ImageSets/Main/train.txt",ids.join("\n")+"\n");
+    addText("classes.txt",classOrder(allClasses).map(c=>c.name).join("\n"));
+  } else if(format==="labelme") {
+    for(const i of images){const name=baseName(i.name);await addBlob("images/"+name,i.original);addText("annotations/"+name+".json",json(labelMeJson(i)));}
+  } else if(format==="cvat") {
+    for(const i of images)await addBlob("images/"+baseName(i.name),i.original);
+    addText("annotations.xml",cvatXml(images));
+  } else if(format==="supervisely") {
+    addText("meta.json",json(superviselyMeta(images)));
+    for(const i of images){const name=baseName(i.name);await addBlob("dataset-1/img/"+name,i.original);addText("dataset-1/ann/"+name+".json",json(superviselyAnnotation(i)));}
+  }
+  return zipStore(entries);
+}
+export function downloadArchive(blob:Blob,filename:string) {
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+async function unzip(file:File):Promise<Map<string,Uint8Array>> {
+  const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+  if(eocd<0)throw new Error("The ZIP archive directory is missing or invalid.");
+  const count=view.getUint16(eocd+10,true);let cursor=view.getUint32(eocd+16,true);const files=new Map<string,Uint8Array>();
+  for(let i=0;i<count;i++){
+    if(view.getUint32(cursor,true)!==0x02014b50)throw new Error("The ZIP central directory is malformed.");
+    const method=view.getUint16(cursor+10,true),compressed=view.getUint32(cursor+20,true),nameLen=view.getUint16(cursor+28,true),extraLen=view.getUint16(cursor+30,true),commentLen=view.getUint16(cursor+32,true),localOffset=view.getUint32(cursor+42,true);
+    const name=decoder.decode(bytes.subarray(cursor+46,cursor+46+nameLen));cursor+=46+nameLen+extraLen+commentLen;
+    if(!name||name.endsWith("/")||name.split("/").some(p=>p===".."))continue;
+    if(view.getUint32(localOffset,true)!==0x04034b50)continue;
+    const localName=view.getUint16(localOffset+26,true),localExtra=view.getUint16(localOffset+28,true),start=localOffset+30+localName+localExtra,compressedData=bytes.slice(start,start+compressed);
+    let data:Uint8Array;
+    if(method===0)data=compressedData;
+    else if(method===8){if(typeof DecompressionStream==="undefined")throw new Error("This browser cannot decompress standard ZIP archives.");const stream=new Blob([compressedData]).stream().pipeThrough(new DecompressionStream("deflate-raw" as CompressionFormat));data=new Uint8Array(await new Response(stream).arrayBuffer());}
+    else throw new Error("Unsupported ZIP compression method "+method+".");
+    files.set(safe(name),data);
+  }
+  return files;
+}
+const parseJson=(files:Map<string,Uint8Array>,name:string) => JSON.parse(decoder.decode(files.get(name)!)) as Record<string,unknown>;
+const fileBySuffix=(files:Map<string,Uint8Array>,suffix:string) => [...files].find(([name])=>name.toLowerCase().endsWith(suffix.toLowerCase()));
+function bundleFor(imageName:string,width:number,height:number,annotations:VectorAnnotation[],classes:AnnotationClass[],instances:AnnotationInstance[]=[]):ImportedDatasetItem {
+  return {imageName:baseName(imageName),width,height,bundle:{annotations:annotations.filter(validateVectorAnnotation),classes,instances}};
+}
+function readMaskForgeBundle(raw:Record<string,unknown>,fallbackClasses:AnnotationClass[]=[]):ImportedDatasetItem[] {
+  const data=raw as Record<string,any>;
+  if(Array.isArray(data.images)&&data.format==="maskforge-vector-dataset")return data.images.map((i:any)=>bundleFor(i.name,i.width,i.height,i.bundle?.annotations??[],i.bundle?.classes??fallbackClasses,i.bundle?.instances??[]));
+  const image=data.image as Record<string,any>|undefined;
+  if(image&&Array.isArray(data.annotations))return [bundleFor(image.name,image.width,image.height,data.annotations,data.classes??fallbackClasses,data.instances??[])];
+  return [];
+}
+function parseCsvRows(input:string):string[][] {
+  const rows:string[][]=[];let row:string[]=[],cell="",quoted=false;
+  for(let i=0;i<input.length;i++){const c=input[i];if(quoted){if(c==='"'&&input[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"')quoted=true;else if(c===","){row.push(cell);cell="";}else if(c==="\n"||c==="\r"){if(c==="\r"&&input[i+1]==="\n")i++;row.push(cell);if(row.some(v=>v))rows.push(row);row=[];cell="";}else cell+=c;}
+  row.push(cell);if(row.some(v=>v))rows.push(row);return rows;
+}
+function parseCsvDataset(input:string):ImportedDatasetItem[] {
+  const rows=parseCsvRows(input);const headers=rows.shift()??[],index=new Map(headers.map((h,i)=>[h,i]));
+  const grouped=new Map<string,{width:number;height:number;annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]}>();
+  for(const row of rows){const get=(key:string)=>row[index.get(key)??-1]??"";const name=get("image_name")||get("image")||"image";const width=Number(get("image_width")||get("width")),height=Number(get("image_height")||get("height"));if(!grouped.has(name))grouped.set(name,{width,height,annotations:[],classes:[],instances:[]});const group=grouped.get(name)!;
+    try{const geometry=JSON.parse(get("geometry")) as VectorGeometry;const classId=get("class_id")||get("class_name"),classValue=Number(get("class_value")||1),className=get("class_name")||classId;let cls=group.classes.find(c=>c.id===classId);if(!cls){cls={id:classId,value:classValue,name:className,color:"#ff7048"};group.classes.push(cls);}const instanceId=get("instance_id")||undefined;const id=get("annotation_id")||crypto.randomUUID();const annotation:VectorAnnotation={id,classId:cls.id,classValue:cls.value,instanceId,geometry,createdAt:Date.now(),updatedAt:Date.now()};if(validateVectorAnnotation(annotation))group.annotations.push(annotation);if(instanceId&&!group.instances.some(v=>v.id===instanceId))group.instances.push({id:instanceId,value:group.instances.length+1,classValue:cls.value,name:"Object "+(group.instances.length+1)});}catch{}
+  }
+  return [...grouped].map(([name,g])=>bundleFor(name,g.width,g.height,g.annotations,g.classes,g.instances));
+}
+function parseYolo(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
+  const yaml=fileBySuffix(files,"data.yaml")||fileBySuffix(files,"data.yml");if(!yaml)throw new Error("YOLO archive is missing data.yaml.");
+  const y=decoder.decode(yaml[1]),names=new Map<number,string>();const namesBlock=y.match(/names:\s*([\s\S]*)/);
+  if(namesBlock)for(const m of namesBlock[1].matchAll(/^\s*(\d+)\s*:\s*["']?([^"'\r\n]+)["']?\s*$/gm))names.set(Number(m[1]),m[2].trim());
+  const labelFiles=[...files].filter(([name])=>name.toLowerCase().includes("/labels/")&&name.toLowerCase().endsWith(".txt"));
+  const imageFiles=[...files].filter(([name])=>/\/images\//i.test(name)&&/\.(jpg|jpeg|png|webp|bmp|avif)$/i.test(name));
+  return imageFiles.map(([imagePath])=>{
+    const name=baseName(imagePath),label=labelFiles.find(([path])=>stem(baseName(path)).toLowerCase()===stem(name).toLowerCase());
+    const imageDims={width:0,height:0};const annotations:VectorAnnotation[]=[],classes:AnnotationClass[]=[];
+    const getClass=(index:number)=>{let c=classes.find(v=>v.value===index+1);if(!c){c={id:"yolo-class-"+index,value:index+1,name:names.get(index)||("class"+index),color:"#ff7048"};classes.push(c);}return c;};
+    if(label)for(const line of decoder.decode(label[1]).split(/\r?\n/)){const values=line.trim().split(/\s+/).map(Number);if(values.length<5||values.some(v=>!Number.isFinite(v)))continue;const c=getClass(values[0]);let geometry:VectorGeometry;
+      if(values.length===5){const [_,cx,cy,w,h]=values;geometry={type:"rectangle",x:(cx-w/2)*imageDims.width,y:(cy-h/2)*imageDims.height,width:w*imageDims.width,height:h*imageDims.height};}
+      else {const pts:VectorPoint[]=[];for(let i=1;i+1<values.length;i+=2)pts.push({x:values[i]*imageDims.width,y:values[i+1]*imageDims.height});if(pts.length<3)continue;geometry={type:"polygon",points:pts};}
+      annotations.push({id:crypto.randomUUID(),classId:c.id,classValue:c.value,geometry,createdAt:Date.now(),updatedAt:Date.now()});
+    }
+    return bundleFor(name,imageDims.width,imageDims.height,annotations,classes);
+  });
+}
+function parseXml(source:string):Document {const doc=new DOMParser().parseFromString(source,"application/xml");if(doc.querySelector("parsererror"))throw new Error("The XML annotation file is malformed.");return doc;}
+function parseVoc(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
+  const xmlFiles=[...files].filter(([n])=>/\/annotations\/.*\.xml$/i.test(n));return xmlFiles.map(([path,data])=>{
+    const doc=parseXml(decoder.decode(data)),filename=doc.querySelector("filename")?.textContent||stem(baseName(path))+".jpg",width=Number(doc.querySelector("size > width")?.textContent||0),height=Number(doc.querySelector("size > height")?.textContent||0);
+    const classes:AnnotationClass[]=[],annotations:VectorAnnotation[]=[];
+    doc.querySelectorAll("object").forEach((obj,index)=>{const name=obj.querySelector("name")?.textContent||"Class";let c=classes.find(v=>v.name===name);if(!c){c={id:"voc-"+name,value:classes.length+1,name,color:"#ff7048"};classes.push(c);}const b=obj.querySelector("bndbox");if(!b)return;const xmin=Number(b.querySelector("xmin")?.textContent||1)-1,ymin=Number(b.querySelector("ymin")?.textContent||1)-1,xmax=Number(b.querySelector("xmax")?.textContent||0),ymax=Number(b.querySelector("ymax")?.textContent||0);if(xmax<=xmin||ymax<=ymin)return;annotations.push({id:crypto.randomUUID(),classId:c.id,classValue:c.value,geometry:{type:"rectangle",x:xmin,y:ymin,width:xmax-xmin,height:ymax-ymin},createdAt:Date.now(),updatedAt:Date.now()});});
+    return bundleFor(filename,width,height,annotations,classes);
+  });
+}
+function parseLabelMe(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
+  return [...files].filter(([n])=>/\.json$/i.test(n)&&!/meta\.json$/i.test(n)).flatMap(([path,data])=>{
+    const raw=JSON.parse(decoder.decode(data)) as any;if(!Array.isArray(raw.shapes)||!raw.imagePath)return [];
+    const imageName=baseName(raw.imagePath),classes:AnnotationClass[]=raw.maskforge?.classes??[],instances:AnnotationInstance[]=raw.maskforge?.instances??[],annotations:VectorAnnotation[]=[];
+    raw.shapes.forEach((shape:any,index:number)=>{const mf=shape.maskforge;let cls=classes.find(c=>c.id===mf?.classId)||classes.find(c=>c.name===shape.label);if(!cls){cls={id:"labelme-"+shape.label,value:classes.length+1,name:shape.label||"Class",color:"#ff7048"};classes.push(cls);}let geometry:VectorGeometry|undefined=mf?.geometry;
+      const pts=(shape.points||[]).map((p:number[])=>({x:Number(p[0]),y:Number(p[1])}));
+      if(!geometry&&shape.shape_type==="rectangle"&&pts.length>=2)geometry={type:"rectangle",x:Math.min(pts[0].x,pts[1].x),y:Math.min(pts[0].y,pts[1].y),width:Math.abs(pts[1].x-pts[0].x),height:Math.abs(pts[1].y-pts[0].y)};
+      if(!geometry&&shape.shape_type==="circle"&&pts.length>=2)geometry={type:"circle",center:pts[0],radius:Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y)};
+      if(!geometry&&shape.shape_type==="point"&&pts.length)geometry={type:"point",center:pts[0],radius:3};
+      if(!geometry&&["line","linestrip"].includes(shape.shape_type)&&pts.length>=2)geometry={type:"line",points:pts,strokeWidth:2};
+      if(!geometry&&pts.length>=3)geometry={type:"polygon",points:pts};
+      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
+    });
+    return [bundleFor(imageName,Number(raw.imageWidth||0),Number(raw.imageHeight||0),annotations,classes,instances)];
+  });
+}
+function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
+  const item=fileBySuffix(files,".json");if(!item)throw new Error("COCO archive has no JSON annotation file.");
+  const raw=JSON.parse(decoder.decode(item[1])) as any,classes:AnnotationClass[]=(raw.categories||[]).map((c:any)=>({id:String(c.maskforge_id??"coco-"+c.id),value:Number(c.id)+1,name:String(c.name),color:"#ff7048"}));
+  return (raw.images||[]).map((image:any)=>{const annotations:VectorAnnotation[]=[];(raw.annotations||[]).filter((a:any)=>a.image_id===image.id).forEach((a:any)=>{const mf=a.maskforge,cls=classes.find(c=>c.value===Number(a.category_id)+1)||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;
+      const seg=Array.isArray(a.segmentation)?a.segmentation[0]:null;if(!geometry&&Array.isArray(seg)&&seg.length>=6){const pts:VectorPoint[]=[];for(let i=0;i<seg.length;i+=2)pts.push({x:Number(seg[i]),y:Number(seg[i+1])});geometry={type:"polygon",points:pts};}
+      if(!geometry&&Array.isArray(a.bbox)&&a.bbox.length>=4){const [x,y,w,h]=a.bbox.map(Number);geometry={type:"rectangle",x,y,width:w,height:h};}
+      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:cls.value,instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
+    });return bundleFor(image.file_name,image.width,image.height,annotations,classes);});
+}
+function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
+  const item=fileBySuffix(files,"annotations.xml");if(!item)throw new Error("CVAT archive is missing annotations.xml.");
+  const doc=parseXml(decoder.decode(item[1])),labels=[...doc.querySelectorAll("meta label name")].map(n=>n.textContent||"Class"),images=[...doc.querySelectorAll("image")];
+  return images.map(image=>{const name=image.getAttribute("name")||"image",width=Number(image.getAttribute("width")||0),height=Number(image.getAttribute("height")||0),classes:AnnotationClass[]=labels.map((label,i)=>({id:"cvat-"+label,value:i+1,name:label,color:"#ff7048"})),annotations:VectorAnnotation[]=[];
+    image.querySelectorAll(":scope > box, :scope > ellipse, :scope > points, :scope > polyline, :scope > polygon").forEach((node,index)=>{const label=node.getAttribute("label")||labels[0]||"Class";let cls=classes.find(c=>c.name===label);if(!cls){cls={id:"cvat-"+label,value:classes.length+1,name:label,color:"#ff7048"};classes.push(cls);}const num=(key:string)=>Number(node.getAttribute(key)||0);let geometry:VectorGeometry|undefined;
+      if(node.tagName==="box")geometry={type:"rectangle",x:num("xtl"),y:num("ytl"),width:num("xbr")-num("xtl"),height:num("ybr")-num("ytl")};
+      else if(node.tagName==="ellipse"){const x=(num("xtl")+num("xbr"))/2,y=(num("ytl")+num("ybr"))/2;geometry={type:"ellipse",center:{x,y},radiusX:(num("xbr")-num("xtl"))/2,radiusY:(num("ybr")-num("ytl"))/2};}
+      else {const pts=(node.getAttribute("points")||"").split(";").filter(Boolean).map(p=>{const [x,y]=p.split(",").map(Number);return{x,y};});if(node.tagName==="points"&&pts.length)geometry={type:"point",center:pts[0],radius:3};else if(node.tagName==="polyline"&&pts.length>=2)geometry={type:"line",points:pts,strokeWidth:2};else if(pts.length>=3)geometry={type:"polygon",points:pts};}
+      if(geometry)annotations.push({id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId:node.getAttribute("group_id")||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
+    });return bundleFor(name,width,height,annotations,classes);});
+}
+function parseSupervisely(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
+  const meta=fileBySuffix(files,"meta.json");if(!meta)throw new Error("Supervisely project is missing meta.json.");
+  const metadata=JSON.parse(decoder.decode(meta[1])) as any,classes:AnnotationClass[]=(metadata.classes||[]).map((c:any,i:number)=>({id:"supervisely-"+c.id,value:i+1,name:c.title,color:c.color||"#ff7048"}));
+  return [...files].filter(([n])=>/\/ann\/.*\.json$/i.test(n)).map(([path,data])=>{const raw=JSON.parse(decoder.decode(data)) as any,name=raw.name||baseName(path).replace(/\.json$/i,""),annotations:VectorAnnotation[]=[];
+    (raw.objects||[]).forEach((o:any)=>{const mf=o.maskforge,cls=classes.find(c=>c.name===o.classTitle)||classes[Number(o.classId)-1]||classes[0];if(!cls)return;let geometry:VectorGeometry|undefined=mf?.geometry;const pts=(o.points?.exterior||[]).map((p:number[])=>({x:Number(p[0]),y:Number(p[1])}));
+      if(!geometry&&o.geometryType==="rectangle"&&pts.length>=2)geometry={type:"rectangle",x:pts[0].x,y:pts[0].y,width:pts[1].x-pts[0].x,height:pts[1].y-pts[0].y};
+      if(!geometry&&o.geometryType==="point"&&pts.length)geometry={type:"point",center:pts[0],radius:3};
+      if(!geometry&&o.geometryType==="line"&&pts.length>=2)geometry={type:"line",points:pts,strokeWidth:2};
+      if(!geometry&&pts.length>=3)geometry={type:"polygon",points:pts};
+      if(geometry)annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:cls.value,instanceId:mf?.instanceId||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});
+    });return bundleFor(name,Number(raw.size?.width||0),Number(raw.size?.height||0),annotations,classes);});
+}
+export async function importDatasetArchive(file:File,format:DatasetFormat):Promise<ImportedDatasetItem[]> {
+  const files=await unzip(file);let result:ImportedDatasetItem[]=[];
+  if(format==="maskforge"){const f=fileBySuffix(files,"dataset.json");if(!f)throw new Error("MaskForge archive is missing dataset.json.");result=readMaskForgeBundle(JSON.parse(decoder.decode(f[1])) as Record<string,unknown>);}
+  else if(format==="csv"){const f=fileBySuffix(files,"annotations.csv");if(!f)throw new Error("CSV dataset archive is missing annotations.csv.");result=parseCsvDataset(decoder.decode(f[1]));}
+  else if(format==="yolo-detection"||format==="yolo-segmentation")result=parseYolo(files);
+  else if(format==="coco"){const f=[...files].find(([n])=>/\.json$/i.test(n)&&!n.endsWith("meta.json"));if(!f)throw new Error("COCO archive is missing its instances JSON.");const temp=new Map(files);temp.set("instances.json",f[1]);result=parseCoco(temp);}
+  else if(format==="pascal-voc")result=parseVoc(files);
+  else if(format==="labelme")result=parseLabelMe(files);
+  else if(format==="cvat")result=parseCvat(files);
+  else if(format==="supervisely")result=parseSupervisely(files);
+  if(!result.length)throw new Error("No supported annotations were found in this dataset archive.");
+  return result;
+}
