@@ -11,11 +11,13 @@ MaskForge is a browser-first image annotation studio for semantic and instance s
 MaskForge is designed as a precision-focused digital atelier rather than a generic SaaS dashboard.
 
 - **Foundry visual identity:** obsidian and graphite surfaces, warm bone typography, signal-orange actions, and cobalt model cues.
-- **Canvas-first workflow:** original image pixels remain untouched; masks and annotations are independent data layers.
+- **Vector-first workflow:** annotations are intended to remain editable vector objects in source-image coordinates; raster masks are generated only for explicit export. The editor is undergoing a staged migration from its initial raster-backed implementation.
 - **Human-in-the-loop:** generated suggestions will remain candidates until a person reviews and accepts or edits them.
 - **Browser-first:** local project persistence and browser-side annotation are the initial architectural direction.
 
 ## Current implementation
+
+> **Architecture migration in progress:** the vector geometry contract is now defined and wired into the annotation record type. The existing canvas still contains legacy raster-backed editing paths; those are being replaced in follow-up migration steps. Until that work is complete, this branch should not be described as fully vector-only.
 
 The development branch currently includes:
 
@@ -26,7 +28,7 @@ The development branch currently includes:
 - Annotation viewport with fit-to-view, zoom, pan, and source-pixel coordinate mapping.
 - Canvas-first editing layout with a vertically centered, icon-only 50px tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar.
 - Geometric annotation tools: polyline, polygon, rectangle, circle, ellipse, and point, with a shared active-class color, compact vertex handles, and 10-vertex circle/ellipse geometry. Point marks are compact circular raster dots without control nodes. The object-instance list scrolls independently to keep the editor layout stable.
-- Integer semantic label raster: `Uint8` values, where `0` is background and `1–255` identify classes.
+- Legacy compatibility: existing annotations still load through the current `Uint8` semantic and `Uint32` instance raster paths while the canvas migration is underway. These are not the intended editable representation.
 - Selection and editing: connected-region and marquee selection, polygon body movement, polygon vertex editing, deletion, and keyboard nudging.
 - Undo/redo for supported mask and polygon operations.
 - Persisted polygon geometry and a separate `Uint32` instance-ID raster, with stable instance records for polygon-created objects.
