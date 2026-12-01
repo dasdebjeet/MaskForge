@@ -11,6 +11,8 @@
 - Add dataset-scoped health checks for missing/unreadable originals, size/dimension mismatches, broken previews, storage errors, and byte-identical SHA-256 duplicates; scans run sequentially with progress and cancellation.
 - Add dataset preparation controls for creating collections, linking projects, selecting global library assets, and assigning per-dataset splits.
 - Correct dashboard project image totals to derive from dataset links, so images in reusable shared datasets are counted for every linked project rather than only their original import owner.
+- Add safe dataset lifecycle actions: unlink a project without deleting shared assets, or remove an image from one dataset while retaining its global original and any other dataset memberships.
+- Fix image moves between datasets to update membership arrays, split metadata, and dataset counts consistently; no-op moves no longer reset split assignments.
 
 
 ### Changed
