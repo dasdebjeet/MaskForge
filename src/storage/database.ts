@@ -429,3 +429,103 @@ export async function moveImagesToDataset(imageIds: string[], targetDatasetId: s
     tx.onabort = () => reject(tx.error ?? new Error("Image move was aborted."));
   });
 }
+
+
+/** Dataset/project links are many-to-many; assets remain stored once in the global library. */
+export async function getProjectDatasetLinks(): Promise<ProjectDatasetLink[]> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("projectDatasetLinks", "readonly").objectStore("projectDatasetLinks").getAll();
+    request.onsuccess = () => resolve(request.result as ProjectDatasetLink[]);
+    request.onerror = () => reject(request.error ?? new Error("Could not load project dataset links."));
+  });
+}
+
+export async function linkDatasetToProject(datasetId: string, projectId: string): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["datasets", "projectDatasetLinks"], "readwrite");
+    const request = tx.objectStore("datasets").get(datasetId);
+    request.onsuccess = () => {
+      const dataset = request.result as DatasetRecord | undefined;
+      if (!dataset) { tx.abort(); reject(new Error("The dataset could not be found.")); return; }
+      const projectIds = [...new Set([...(dataset.projectIds ?? (dataset.projectId ? [dataset.projectId] : [])), projectId])];
+      tx.objectStore("datasets").put({ ...dataset, projectIds, updatedAt: Date.now() });
+      tx.objectStore("projectDatasetLinks").put({ id: projectId + ":" + datasetId, projectId, datasetId, createdAt: Date.now() } as ProjectDatasetLink);
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load the dataset."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not link the dataset to this project."));
+    tx.onabort = () => reject(tx.error ?? new Error("Dataset linking was cancelled."));
+  });
+}
+
+export async function addImagesToDataset(imageIds: string[], datasetId: string): Promise<void> {
+  if (!imageIds.length) return;
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["images", "datasets"], "readwrite");
+    const datasets = tx.objectStore("datasets");
+    const datasetRequest = datasets.get(datasetId);
+    datasetRequest.onsuccess = () => {
+      const dataset = datasetRequest.result as DatasetRecord | undefined;
+      if (!dataset) { tx.abort(); reject(new Error("The dataset could not be found.")); return; }
+      const images = tx.objectStore("images");
+      const request = images.getAll();
+      request.onsuccess = () => {
+        const selected = new Set(imageIds);
+        let added = 0;
+        (request.result as ImagePreviewRecord[]).forEach(image => {
+          if (!selected.has(image.id)) return;
+          const datasetIds = [...new Set([...(image.datasetIds ?? [image.datasetId]), datasetId])];
+          if (!(image.datasetIds ?? [image.datasetId]).includes(datasetId)) added += 1;
+          images.put({ ...image, datasetIds, splitByDataset: { ...(image.splitByDataset ?? {}), [datasetId]: "unassigned" } });
+        });
+        if (added) datasets.put({ ...dataset, imageCount: dataset.imageCount + added, updatedAt: Date.now() });
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not load images from the library."));
+    };
+    datasetRequest.onerror = () => reject(datasetRequest.error ?? new Error("Could not load the dataset."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not add images to the dataset."));
+    tx.onabort = () => reject(tx.error ?? new Error("Dataset membership update was cancelled."));
+  });
+}
+
+export async function updateDatasetImageSplit(datasetId: string, imageId: string, split: DatasetSplit): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("images", "readwrite");
+    const store = tx.objectStore("images");
+    const request = store.get(imageId);
+    request.onsuccess = () => {
+      const image = request.result as ImagePreviewRecord | undefined;
+      if (!image || !(image.datasetIds ?? [image.datasetId]).includes(datasetId)) {
+        tx.abort(); reject(new Error("The image is not part of this dataset.")); return;
+      }
+      store.put({ ...image, splitByDataset: { ...(image.splitByDataset ?? {}), [datasetId]: split } });
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load the image."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not update the dataset split."));
+    tx.onabort = () => reject(tx.error ?? new Error("Dataset split update was cancelled."));
+  });
+}
+
+export async function getImagesForProject(projectId: string): Promise<ImagePreviewRecord[]> {
+  const [images, links] = await Promise.all([getImages(), getProjectDatasetLinks()]);
+  const datasetIds = links.filter(link => link.projectId === projectId).map(link => link.datasetId);
+  const allowed = new Set(datasetIds);
+  return images.flatMap(image => {
+    const memberships = image.datasetIds ?? [image.datasetId];
+    const matching = memberships.filter(id => allowed.has(id));
+    if (!matching.length) return [];
+    return [{ ...image, projectId, datasetId: matching[0] }];
+  });
+}
+
+export async function getDatasetsForProject(projectId: string): Promise<DatasetRecord[]> {
+  const [datasets, links] = await Promise.all([getDatasets(), getProjectDatasetLinks()]);
+  const ids = new Set(links.filter(link => link.projectId === projectId).map(link => link.datasetId));
+  return datasets.filter(dataset => ids.has(dataset.id));
+}
