@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- Separate the object-instance heading and the scrollable instance-button list into sibling containers; only the button container scrolls, keeping the heading fixed and preventing it from being pushed away as instances accumulate.
+
+### Fixed
 - Highlight the corresponding object-instance rows for every selected vector and show editable vertex nodes/resize handles for all selected vectors; nodes on any selected vector can be dragged directly.
 - Fix Ctrl/Cmd-click vector multi-selection across browsers by accepting macOS secondary-button Ctrl-click events and preventing the browser context menu from intercepting modifier-clicks.
 

@@ -112,4 +112,4 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add a subtle selected-vector mesh fill without changing annotation edge colors.
 
 
-- [x] Bound annotation-studio top-bar groups and class/instance lists so content volume and responsive widths cannot unexpectedly expand the editor or sidebar.
+- [x] Bound annotation-studio top-bar groups and class/instance lists so content volume and responsive widths cannot unexpectedly expand the editor or sidebar; keep the object-instance heading in its own container above the independently scrolling instance buttons.
