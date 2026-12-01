@@ -32,7 +32,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Make vector objects the sole editable source of truth in the annotation canvas.
 - [x] Replace raster-based selection, movement, deletion, and history with object-level operations.
 - [x] Remove semantic/instance raster buffers from normal editor state and persistence for newly saved records.
-- [x] Connect vector rasterization to explicit semantic-mask and instance-mask PNG export.
+- [x] Connect vector rasterization to explicit semantic-mask and instance-mask PNG export, including a class/instance mapping sidecar.
 - [x] Add legacy raster import/conversion using exact-coverage vector rectangles; document that original primitive boundaries cannot be recovered.
 
 
@@ -42,6 +42,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Render vector objects directly over the read-only source image at every zoom level.
 - [x] Add vector visibility, hit-tested selection, movement, deletion, and polygon/polyline vertex editing.
 - [x] Add vector-object undo/redo and keyboard shortcuts.
+- [x] Add resize handles for rectangles, circles, and ellipses.
 - [x] Add explicit semantic and instance PNG export from vector geometry.
 - [x] Consolidate the annotation UI into a canvas-first tool dock, in-canvas zoom controls, and a contextual command bar.
 - [x] Center the floating tool dock vertically and constrain it to a 50px maximum width.
