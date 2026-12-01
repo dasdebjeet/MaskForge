@@ -8,6 +8,7 @@ import { getDatasets, getImages, getProjects, getStorageEstimate, saveDataset, s
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "./features/datasets/imageIngestion";
 import type { DatasetRecord, ImportedImage, ProjectRecord, RejectedFile } from "./features/datasets/types";
 import { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
+import { ProjectManagement } from "./features/projects/ProjectManagement";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -153,6 +154,15 @@ function DashboardApp() {
         <div className="content-wrap">
           {activeImage ? (
             <AnnotationCanvas image={activeImage} images={selectedImages} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} />
+          ) : activeNav === "Projects" ? (
+            <ProjectManagement
+              projects={projects}
+              datasets={datasets}
+              images={images}
+              onRefresh={refreshWorkspace}
+              onOpenDatasets={(projectId) => { setSelectedProjectId(projectId); setActiveNav("Datasets"); }}
+              onNotice={setNotice}
+            />
           ) : activeNav === "Datasets" ? (
             <section className="dataset-workspace">
               <div className="date-line"><span className="date-rule" /> DATASET MANAGER <span className="date-dot">•</span> LOCAL LIBRARY</div>

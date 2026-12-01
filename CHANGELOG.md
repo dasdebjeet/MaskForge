@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+- Add a dedicated local-first Projects workspace with project search, active/archived views, create/edit flows, task-type configuration, dataset/image summaries, archive/restore, and confirmed cascading deletion of project-owned local data.
+
+### Changed
+- Extend project metadata with optional computer-vision task type and archive timestamp fields while remaining compatible with existing IndexedDB project records.
+
+
 ### Fixed
 - Isolate GitHub Pages publishing by environment: production updates the root while preserving `/dev`, and development/feature previews update only `/dev`; both environments include a direct `/annotate` entry point.
 

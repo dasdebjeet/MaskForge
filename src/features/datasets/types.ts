@@ -1,4 +1,5 @@
-export type ProjectRecord = { id: string; name: string; description: string; classes?: AnnotationClass[]; createdAt: number; updatedAt: number };
+export type ProjectTaskType = "object-detection" | "instance-segmentation" | "semantic-segmentation" | "classification";
+export type ProjectRecord = { id: string; name: string; description: string; taskType?: ProjectTaskType; archivedAt?: number; classes?: AnnotationClass[]; createdAt: number; updatedAt: number };
 export type DatasetRecord = { id: string; projectId: string; name: string; imageCount: number; createdAt: number };
 export type ImagePreviewRecord = { id: string; projectId: string; datasetId: string; name: string; mimeType: string; size: number; width: number; height: number; createdAt: number; thumbnail: Blob };
 export type ImageRecord = ImagePreviewRecord & { original: Blob };

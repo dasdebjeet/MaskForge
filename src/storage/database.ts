@@ -241,3 +241,32 @@ export async function mergeProjectClassData(projectId: string, classes: Annotati
     tx.onabort = () => reject(tx.error ?? new Error("Class merge was aborted."));
   });
 }
+
+
+/** Permanently removes a project and all dependent local records atomically. */
+export async function deleteProjectData(projectId: string): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["projects", "datasets", "images", "imageOriginals", "annotations"], "readwrite");
+    tx.objectStore("projects").delete(projectId);
+    const datasetCursor = tx.objectStore("datasets").index("projectId").openCursor(IDBKeyRange.only(projectId));
+    datasetCursor.onsuccess = () => {
+      const cursor = datasetCursor.result;
+      if (cursor) { cursor.delete(); cursor.continue(); }
+    };
+    const imageCursor = tx.objectStore("images").index("projectId").openCursor(IDBKeyRange.only(projectId));
+    imageCursor.onsuccess = () => {
+      const cursor = imageCursor.result;
+      if (cursor) {
+        const image = cursor.value as ImagePreviewRecord;
+        tx.objectStore("imageOriginals").delete(image.id);
+        tx.objectStore("annotations").delete(image.id);
+        cursor.delete();
+        cursor.continue();
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not delete the project and its local data."));
+    tx.onabort = () => reject(tx.error ?? new Error("Project deletion was cancelled."));
+  });
+}

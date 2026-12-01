@@ -11,6 +11,16 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add GitHub Actions for TypeScript validation, production build, and isolated GitHub Pages deployments: production at `/maskforge/` and development/feature preview at `/maskforge/dev/`, each with a direct `/annotate` entry point.
 - [ ] Add linting, formatting, and a contribution guide.
 
+## Project management v1
+
+- [x] Add a dedicated Projects workspace with search and active/archived views.
+- [x] Create and edit project names, descriptions, and computer-vision task types.
+- [x] Show per-project dataset and image counts with a direct dataset-manager entry.
+- [x] Archive and restore projects without deleting their data.
+- [x] Permanently delete a project and its datasets, image previews, original blobs, and image-keyed annotations in one IndexedDB transaction after explicit confirmation.
+- [ ] Add project duplication and complete project archive import/export.
+- [ ] Add a dedicated project overview with annotation progress and class statistics.
+
 ## Milestone 1 — Dataset foundation
 
 - [x] Create and persist projects and datasets in IndexedDB.
