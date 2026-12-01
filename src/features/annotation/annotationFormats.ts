@@ -28,13 +28,13 @@ export function exportAnnotationsJson(bundle: AnnotationBundle, image: {id:strin
 export function exportAnnotationsYolo(bundle: AnnotationBundle, image: {name:string;width:number;height:number}) {
   const classes=[...bundle.classes].sort((a,b)=>a.value-b.value);
   const classIndex=new Map(classes.map((c,i)=>[c.id,i]));
-  const lines=bundle.annotations.map(a=>{const b=getVectorBounds(a.geometry),cx=(b.x+b.width/2)/image.width,cy=(b.y+b.height/2)/image.height,w=b.width/image.width,h=b.height/image.height;return [classIndex.get(a.classId)??0,cx,cy,w,h].map((v,i)=>i===0?String(v):Math.max(0,Math.min(1,v)).toFixed(6)).join(" ");});
+  const lines=bundle.annotations.map(a=>{const b=getVectorBounds(a.geometry),x0=Math.max(0,Math.min(image.width,b.x)),y0=Math.max(0,Math.min(image.height,b.y)),x1=Math.max(0,Math.min(image.width,b.x+b.width)),y1=Math.max(0,Math.min(image.height,b.y+b.height)),cx=(x0+x1)/(2*image.width),cy=(y0+y1)/(2*image.height),w=(x1-x0)/image.width,h=(y1-y0)/image.height;return [classIndex.get(a.classId)??0,cx,cy,w,h].map((v,i)=>i===0?String(v):Math.max(0,Math.min(1,v)).toFixed(6)).join(" ");});
   downloadText(lines.join("\n"),cleanName(image.name)+".txt");
   downloadText(classes.map((c,i)=>`${i} ${c.name}`).join("\n"),"classes.txt");
 }
 export function exportAnnotationsCoco(bundle: AnnotationBundle, image: {id:string;name:string;width:number;height:number}) {
-  const categories=bundle.classes.map(c=>({id:c.value,name:c.name,supercategory:""}));
-  const annotations=bundle.annotations.map((a,index)=>{const points=geometryPolygon(a.geometry);const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;const segmentation=a.geometry.type==="line"?[]:[points.flatMap(p=>[p.x,p.y])];return{id:index+1,image_id:1,category_id:a.classValue,segmentation,bbox:[x,y,w,h],area:w*h,iscrowd:0,maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};});
+  const categories=bundle.classes.map(c=>({id:c.value,name:c.name,supercategory:"",maskforge_id:c.id}));
+  const annotations=bundle.annotations.map((a,index)=>{const points=geometryPolygon(a.geometry);const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;const segmentation=[points.flatMap(p=>[p.x,p.y])];let twiceArea=0;for(let i=0;i<points.length;i++){const next=points[(i+1)%points.length];twiceArea+=points[i].x*next.y-next.x*points[i].y;}return{id:index+1,image_id:1,category_id:a.classValue,segmentation,bbox:[x,y,w,h],area:Math.abs(twiceArea)/2,iscrowd:0,maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};});
   downloadText(JSON.stringify({info:{description:"MaskForge vector annotation export"},images:[{id:1,file_name:image.name,width:image.width,height:image.height}],categories,annotations},null,2),cleanName(image.name)+"-coco.json","application/json");
 }
 function parseCsv(text:string):Record<string,string>[] {
@@ -45,7 +45,7 @@ function parseCsv(text:string):Record<string,string>[] {
 function normalizeBundle(input:unknown, current:AnnotationBundle):AnnotationBundle {
   const root=input as Record<string,unknown>;
   const rawAnnotations=Array.isArray(input)?input:Array.isArray(root.annotations)?root.annotations:[];
-  const rawClasses=Array.isArray(root.classes)?root.classes:Array.isArray(root.categories)?(root.categories as Record<string,unknown>[]).map(category=>({id:String(category.id),value:Number(category.id),name:String(category.name??"Class"),color:"#ff7048"})):current.classes;
+  const rawClasses=Array.isArray(root.classes)?root.classes:Array.isArray(root.categories)?(root.categories as Record<string,unknown>[]).map(category=>({id:String(category.maskforge_id??category.id),value:Number(category.id),name:String(category.name??"Class"),color:"#ff7048"})):current.classes;
   const classes:AnnotationClass[]=rawClasses.map((item,index)=>{const c=item as Record<string,unknown>;return{id:String(c.id??c.name??`class-${index+1}`),value:Number(c.value??c.id??index+1),name:String(c.name??`Class ${index+1}`),color:String(c.color??"#ff7048")};}).filter(c=>Number.isInteger(c.value)&&c.value>0&&c.value<=255);
   const classByName=new Map(classes.map(c=>[c.name.toLowerCase(),c]));
   const instancesFromFile:AnnotationInstance[]=Array.isArray(root.instances)?(root.instances as Record<string,unknown>[]).map((i,index)=>({id:String(i.id??`instance-${index+1}`),value:Number(i.value??index+1),classValue:Number(i.classValue??1),name:String(i.name??`Object ${index+1}`)})):[];
