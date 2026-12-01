@@ -116,3 +116,10 @@ Portable backups use the versioned `.maskforge-project.json` format. They are lo
 ## Project action UI
 
 Every project action icon is grouped inside the card's `pm-secondary-actions` container. Hover and keyboard-focus feedback changes icon colour only; it does not change background, border, transform, or element geometry. Project deletion uses an accessible, branded in-app confirmation dialog rather than a native browser confirm box. Project overview opens a dedicated modal dialog with annotation coverage and class statistics.
+
+
+## Project image library
+
+Each project exposes an image library spanning all of its datasets. Image metadata remains in the existing `images` store and may carry an optional workflow status (`unannotated`, `in-progress`, `annotated`, or `needs-review`) and status timestamp. These optional fields require no IndexedDB schema migration. Existing images without a status are presented as unannotated or in progress based on whether annotation content exists; geometry presence is never treated as completion. Saving edited annotations moves the image back to in progress, while completion and review remain explicit user decisions.
+
+The library supports filename search, dataset and workflow filters, sorting, per-image annotation counts, original-file download, bulk status updates, moving images between datasets, and bulk deletion. Moving preserves image IDs and annotation references. Deletion removes image metadata, original blobs, and image-keyed annotations in one IndexedDB transaction and adjusts affected dataset image counts. The project-level view is a navigation and workflow layer over the same source records, not a second copy of image data.
