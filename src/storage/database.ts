@@ -207,15 +207,22 @@ export async function saveAnnotation(annotation: AnnotationRecord): Promise<void
   const storeName = projectId ? "projectAnnotations" : "annotations";
   const stored = projectId ? { ...annotation, id: projectId + ":" + annotation.imageId } : annotation;
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction([storeName, "images"], "readwrite");
+    const tx = db.transaction(projectId ? [storeName, "images", "projectImageWorkflow"] : [storeName, "images"], "readwrite");
     tx.objectStore(storeName).put(stored);
-    const images = tx.objectStore("images");
-    const request = images.get(annotation.imageId);
-    request.onsuccess = () => {
-      const image = request.result as ImagePreviewRecord | undefined;
-      if (image) images.put({ ...image, workflowStatus: "in-progress", workflowUpdatedAt: Date.now() });
-    };
-    request.onerror = () => reject(request.error ?? new Error("Could not update image workflow metadata."));
+    if (projectId) {
+      tx.objectStore("projectImageWorkflow").put({
+        id: projectId + ":" + annotation.imageId, projectId, imageId: annotation.imageId,
+        status: "in-progress", updatedAt: Date.now(),
+      });
+    } else {
+      const images = tx.objectStore("images");
+      const request = images.get(annotation.imageId);
+      request.onsuccess = () => {
+        const image = request.result as ImagePreviewRecord | undefined;
+        if (image) images.put({ ...image, workflowStatus: "in-progress", workflowUpdatedAt: Date.now() });
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not update image workflow metadata."));
+    }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Could not save the annotation."));
     tx.onabort = () => reject(tx.error ?? new Error("Annotation save was aborted."));
