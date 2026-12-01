@@ -3,7 +3,10 @@
 ## Unreleased
 
 ### Added
-- Added a direct `/annotate` entry point that opens the existing vector annotation studio without requiring users to create a project. Quick annotations use a private local workspace, persist in the browser, and remain separate from the main dashboard; the standalone route includes direct image upload and the existing annotation export tools.
+- Added a direct `/annotate` entry point that opens the shared vector annotation studio without project setup. Quick annotations use a separate local workspace with direct image upload, browser persistence, and the existing export tools.
+
+### Fixed
+- Added confirmed duplicate-class merging; annotations, instances, and legacy mask labels are reassigned to the existing class across the project and persisted atomically.
 
 ### Fixed
 - Improved COCO interoperability: export standard license/image metadata and sequential category references, retain maskforge IDs and native geometry as optional extensions, and import category mappings, polygon parts, bbox-only/RLE-fallback annotations, and object instances consistently across single-image and dataset workflows.

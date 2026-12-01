@@ -215,3 +215,29 @@ export async function deleteProjectClassData(projectId: string, classes: Annotat
     tx.onabort = () => reject(tx.error ?? new Error("Class deletion was cancelled."));
   });
 }
+
+
+/** Atomically merges one project class into another and persists every affected image annotation. */
+export async function mergeProjectClassData(projectId: string, classes: AnnotationClass[], annotations: StoredAnnotationRecord[]): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["projects", "annotations"], "readwrite");
+    const projects = tx.objectStore("projects");
+    const request = projects.get(projectId);
+    request.onsuccess = () => {
+      const project = request.result as ProjectRecord | undefined;
+      if (!project) {
+        tx.abort();
+        reject(new Error("The project could not be found while merging classes."));
+        return;
+      }
+      projects.put({ ...project, classes, updatedAt: Date.now() });
+      const store = tx.objectStore("annotations");
+      annotations.forEach((annotation) => store.put(annotation));
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load the project before merging classes."));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not merge project classes."));
+    tx.onabort = () => reject(tx.error ?? new Error("Class merge was aborted."));
+  });
+}
