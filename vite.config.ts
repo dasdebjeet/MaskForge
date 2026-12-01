@@ -9,7 +9,7 @@ const environment = (
 
 export default defineConfig({
   plugins: [react()],
-  // GitHub Pages serves production at /MaskForge/ and previews below /dev/.
+  // GitHub Pages serves production at /maskforge/ and previews below /dev/.
   // Local development keeps the root base.
   base: environment?.VITE_BASE_PATH ?? "/",
 });
