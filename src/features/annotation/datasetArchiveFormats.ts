@@ -245,7 +245,7 @@ async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detec
   const names=new Map<number,string>(),yamlLines=y.split(/\r?\n/);let readingNames=false,listIndex=0;
   const cleanYamlName=(raw:string)=>{let value=raw.trim();if(value.charCodeAt(0)===34){try{value=JSON.parse(value);}catch{}}else if(value.charCodeAt(0)===39&&value.charCodeAt(value.length-1)===39)value=value.slice(1,-1).replaceAll("''","'");return value;};
   for(const line of yamlLines){
-    if(/^names:\s*/.test(line)){readingNames=true;const inline=line.slice(line.indexOf(":")+1).trim();if(inline.startsWith("[")&&inline.endsWith("]")){inline.slice(1,-1).split(",").map(cleanYamlName).filter(Boolean).forEach(name=>names.set(listIndex++,name));readingNames=false;}continue;}
+    if(/^names:\s*/.test(line)){readingNames=true;const inline=line.slice(line.indexOf(":")+1).trim();if(inline.startsWith("[")&&inline.endsWith("]")){inline.slice(1,-1).split(",").map(cleanYamlName).filter(Boolean).forEach(name=>names.set(listIndex++,name));readingNames=false;}else if(inline.startsWith("{")&&inline.endsWith("}")){inline.slice(1,-1).split(",").forEach(pair=>{const match=pair.match(/\s*(\d+)\s*:\s*(.*?)\s*$/);if(match)names.set(Number(match[1]),cleanYamlName(match[2]));});readingNames=false;}continue;}
     if(!readingNames)continue;if(/^#/.test(line)||!line.trim())continue;if(/^\S/.test(line))break;
     const mapping=line.match(/^\s*(?:(\d+)\s*:|-\s*)\s*(.*?)\s*$/);if(!mapping||!mapping[2])continue;
     const index=mapping[1]===undefined?listIndex++:Number(mapping[1]);names.set(index,cleanYamlName(mapping[2]));
