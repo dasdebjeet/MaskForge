@@ -49,7 +49,7 @@ function cocoBundle(images:DatasetImage[]) {
   const annotations=images.flatMap(image=>image.bundle.annotations.map(a=>{
     const b=bounds(a.geometry),pts=a.geometry.type==="line"?[]:clampPolygon(a.geometry,image.width,image.height);
     const flat=pts.flat();
-    const bbox=[Math.max(0,b.x),Math.max(0,b.y),Math.max(0,Math.min(image.width,b.x+b.width)-Math.max(0,b.x)),Math.max(0,Math.min(image.height,b.y+b.height)-Math.max(0,b.y))];
+    const x0=Math.max(0,Math.min(image.width,b.x)),y0=Math.max(0,Math.min(image.height,b.y)),x1=Math.max(0,Math.min(image.width,b.x+b.width)),y1=Math.max(0,Math.min(image.height,b.y+b.height));const bbox=[x0,y0,Math.max(0,x1-x0),Math.max(0,y1-y0)];
     const area=pts.length>=3?Math.abs(pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2:bbox[2]*bbox[3];
     return {id:annotationId++,image_id:imageIds.get(image.id),category_id:a.classValue,segmentation:flat.length?[flat]:[],bbox,area,iscrowd:0,
       maskforge:{id:a.id,classId:a.classId,instanceId:a.instanceId,geometry:a.geometry}};
