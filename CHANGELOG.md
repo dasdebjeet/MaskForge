@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Refined the floating tool dock to sit at the canvas center-left and replaced the rotated brush-size slider with a compact, labelled horizontal control shown only for Brush and Eraser.
 - Added a canvas-first annotation layout with a compact icon-only tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar with context-aware disabled states.
 - Added browser-local project, dataset, image, and annotation persistence using IndexedDB.
 - Added multi-image import, MIME/size validation, image dimension extraction, and WebP thumbnail generation.
