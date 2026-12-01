@@ -128,9 +128,10 @@ function crc32(bytes:Uint8Array) {
 function u16(view:DataView,offset:number,value:number){view.setUint16(offset,value,true);}
 function u32(view:DataView,offset:number,value:number){view.setUint32(offset,value>>>0,true);}
 function zipStore(entries:ZipEntry[]):Blob {
+  if(entries.length>65535)throw new Error("The dataset contains too many files for a ZIP32 archive.");
   const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0;
   for(const entry of entries){
-    const name=encoder.encode(safe(entry.name));const data=entry.data;const crc=crc32(data);
+    const name=encoder.encode(safe(entry.name));const data=entry.data;if(data.length>0xffffffff||offset>0xffffffff)throw new Error("The dataset exceeds the ZIP32 archive size limit; export a smaller dataset.");const crc=crc32(data);
     const header=new Uint8Array(30+name.length),v=new DataView(header.buffer);
     u32(v,0,0x04034b50);u16(v,4,20);u16(v,6,0x0800);u16(v,8,0);u16(v,10,0);u16(v,12,0);u32(v,14,crc);u32(v,18,data.length);u32(v,22,data.length);u16(v,26,name.length);u16(v,28,0);header.set(name,30);
     local.push(header,data);
@@ -238,10 +239,10 @@ async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detec
   const labelFiles=[...files].filter(([name])=>name.toLowerCase().includes("/labels/")&&name.toLowerCase().endsWith(".txt"));
   const imageFiles=[...files].filter(([name])=>/\/images\//i.test(name)&&/\.(jpg|jpeg|png|webp|bmp|avif)$/i.test(name));
   return Promise.all(imageFiles.map(async ([imagePath,imageBytes])=>{
-    const name=baseName(imagePath),label=labelFiles.find(([path])=>stem(baseName(path)).toLowerCase()===stem(name).toLowerCase());
+    const name=baseName(imagePath),expectedLabelPath=safe(imagePath.replace(/\\images\\/i,"\\labels\\").replace(/\\.[^.]+$/,".txt")),label=files.has(expectedLabelPath)?[expectedLabelPath,files.get(expectedLabelPath)!] as [string,Uint8Array]:labelFiles.find(([path])=>stem(baseName(path)).toLowerCase()===stem(name).toLowerCase());
     let imageDims={width:0,height:0};try{const bitmap=await createImageBitmap(new Blob([blobPart(imageBytes)]));imageDims={width:bitmap.width,height:bitmap.height};bitmap.close();}catch{throw new Error("Could not read image dimensions for "+name+".");}const annotations:VectorAnnotation[]=[],classes:AnnotationClass[]=[...names].map(([index,name])=>({id:"yolo-class-"+index,value:index+1,name,color:"#ff7048"}));
     const getClass=(index:number)=>{let c=classes.find(v=>v.value===index+1);if(!c){c={id:"yolo-class-"+index,value:index+1,name:names.get(index)||("class"+index),color:"#ff7048"};classes.push(c);}return c;};
-    if(label)for(const line of decoder.decode(label[1]).split(/\r?\n/)){const values=line.trim().split(/\s+/).map(Number);if(values.length<5||values.some(v=>!Number.isFinite(v)))continue;const c=getClass(values[0]);let geometry:VectorGeometry;
+    if(label)for(const line of decoder.decode(label[1]).split(/\r?\n/)){const values=line.trim().split(/\s+/).map(Number);if(values.length<5||values.some(v=>!Number.isFinite(v))||!Number.isInteger(values[0])||values[0]<0)continue;const segmentation=expectedFormat==="yolo-segmentation";if((segmentation&&values.length<7)||(!segmentation&&values.length!==5))throw new Error("The selected YOLO import type does not match label rows in "+name+".");const c=getClass(values[0]);let geometry:VectorGeometry;
       if(values.length===5){const [_,cx,cy,w,h]=values;geometry={type:"rectangle",x:(cx-w/2)*imageDims.width,y:(cy-h/2)*imageDims.height,width:w*imageDims.width,height:h*imageDims.height};}
       else {const pts:VectorPoint[]=[];for(let i=1;i+1<values.length;i+=2)pts.push({x:values[i]*imageDims.width,y:values[i+1]*imageDims.height});if(pts.length<3)continue;geometry={type:"polygon",points:pts};}
       annotations.push({id:crypto.randomUUID(),classId:c.id,classValue:c.value,geometry,createdAt:Date.now(),updatedAt:Date.now()});
