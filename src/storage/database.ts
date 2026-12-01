@@ -138,7 +138,20 @@ function writeOne<T extends { id: string }>(storeName: "projects" | "datasets", 
 }
 
 export const saveProject = (value: ProjectRecord) => writeOne("projects", value);
-export const saveDataset = (value: DatasetRecord) => writeOne("datasets", value);
+export async function saveDataset(value: DatasetRecord): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["datasets", "projectDatasetLinks"], "readwrite");
+    const projectIds = [...new Set([...(value.projectIds ?? []), ...(value.projectId ? [value.projectId] : [])])];
+    tx.objectStore("datasets").put({ ...value, projectIds });
+    projectIds.forEach(projectId => tx.objectStore("projectDatasetLinks").put({
+      id: projectId + ":" + value.id, projectId, datasetId: value.id, createdAt: value.createdAt,
+    } as ProjectDatasetLink));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not save the dataset."));
+    tx.onabort = () => reject(tx.error ?? new Error("Dataset save was aborted."));
+  });
+}
 export const getProjects = () => readAll<ProjectRecord>("projects");
 export const getDatasets = () => readAll<DatasetRecord>("datasets");
 export const getImages = () => readAll<ImagePreviewRecord>("images");
@@ -199,7 +212,13 @@ export async function saveImages(images: ImageRecord[]): Promise<void> {
     const previews = tx.objectStore("images");
     const originals = tx.objectStore("imageOriginals");
     images.forEach(({ original, ...preview }) => {
-      previews.put(preview);
+      const normalized = {
+        ...preview,
+        projectIds: [...new Set([...(preview.projectIds ?? []), preview.projectId])],
+        datasetIds: [...new Set([...(preview.datasetIds ?? []), preview.datasetId])],
+        splitByDataset: preview.splitByDataset ?? { [preview.datasetId]: "unassigned" as DatasetSplit },
+      };
+      previews.put(normalized);
       originals.put({ id: preview.id, blob: original });
     });
     tx.oncomplete = () => resolve();
@@ -279,7 +298,7 @@ export async function deleteProjectClassData(projectId: string, classes: Annotat
         return;
       }
       projects.put({ ...project, classes, updatedAt: Date.now() });
-      const store = tx.objectStore("annotations");
+      const store = tx.objectStore("projectAnnotations");
       annotations.forEach((annotation) => store.put(annotation));
     };
     request.onerror = () => reject(request.error ?? new Error("Could not load the project before deleting its class."));
@@ -305,7 +324,7 @@ export async function mergeProjectClassData(projectId: string, classes: Annotati
         return;
       }
       projects.put({ ...project, classes, updatedAt: Date.now() });
-      const store = tx.objectStore("annotations");
+      const store = tx.objectStore("projectAnnotations");
       annotations.forEach((annotation) => store.put(annotation));
     };
     request.onerror = () => reject(request.error ?? new Error("Could not load the project before merging classes."));
