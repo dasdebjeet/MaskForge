@@ -250,7 +250,7 @@ async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detec
     const mapping=line.match(/^\s*(?:(\d+)\s*:|-\s*)\s*(.*?)\s*$/);if(!mapping||!mapping[2])continue;
     const index=mapping[1]===undefined?listIndex++:Number(mapping[1]);names.set(index,cleanYamlName(mapping[2]));
   }
-  const labelFiles=[...files].filter(([name])=>name.toLowerCase().includes("/labels/")&&name.toLowerCase().endsWith(".txt"));
+  const labelFiles=[...files].filter(([name])=>/(^|\\/)labels\\//i.test(name)&&name.toLowerCase().endsWith(".txt"));
   const imageFiles=[...files].filter(([name])=>/\/images\//i.test(name)&&/\.(jpg|jpeg|png|webp|bmp|avif)$/i.test(name));
   return Promise.all(imageFiles.map(async ([imagePath,imageBytes])=>{
     const name=baseName(imagePath),expectedLabelPath=safe(imagePath.replace(/\/images\//i,"/labels/").replace(/\.[^.]+$/,".txt")),label=files.has(expectedLabelPath)?[expectedLabelPath,files.get(expectedLabelPath)!] as [string,Uint8Array]:labelFiles.find(([path])=>stem(baseName(path)).toLowerCase()===stem(name).toLowerCase());
