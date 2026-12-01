@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Add Ctrl/Cmd-click multi-selection for vector annotations, including group dragging, marquee multi-selection, multi-vector copy/paste across images, and group deletion. Cross-image paste preserves relative spacing while scaling the group to the destination image, remaps classes by stable ID/name, assigns fresh vector and instance IDs, and remains one undoable edit.
+
+### Added
 - Add a tab-persistent vector clipboard for Ctrl/⌘+C and Ctrl/⌘+V, so copied vectors remain available after switching images or reopening the annotation studio in the same tab. Paste maps geometry proportionally to the target image dimensions, keeps it inside the image bounds, preserves the matching class, creates a fresh object instance, and records one undoable edit.
 
 ### Added
