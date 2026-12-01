@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Info, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowDownToLine, Check, Clock3, Eye, FileImage, Filter, Flag, Info, Search, Trash2, Upload, X } from "lucide-react";
 import { deleteImageData, getAnnotation, getImageWorkflow, getOriginalImage, updateImageWorkflow } from "../../storage/database";
 import type { DatasetRecord, ImportedImage, ProjectDatasetLink, StoredAnnotationRecord } from "../datasets/types";
 import { CustomDropdown } from "../../components/CustomDropdown";
