@@ -672,4 +672,13 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .class-item-row .class-item { flex: 1; min-width: 0; }
 .class-color-picker { position: relative; display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 22px; cursor: pointer; }
 .class-color-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.class-swatch { box-sizing: border-box; width: 12px; height: 12px; flex: 0 0 auto; border: 1px solid #fff; border-radius: 50px; box-shadow: none; }
+.class-swatch { box-sizing: border-box; width: 12px; height: 12px; flex: 0 0 auto; border-radius: 50px; box-shadow: none; }
+
+
+/* Inline class rename and management controls. */
+.class-name-edit { display: flex; align-items: center; flex: 1; min-width: 0; gap: 3px; }
+.class-name-edit input { min-width: 0; width: 100%; padding: 6px 7px; border: 1px solid #4b535e; border-radius: 3px; outline: 0; color: var(--bone); background: #15181c; font-size: 10px; }
+.class-name-edit button, .class-action-button { display: grid; place-items: center; width: 23px; height: 23px; flex: 0 0 23px; border: 1px solid transparent; border-radius: 3px; color: #929ba5; background: transparent; }
+.class-name-edit button:hover, .class-action-button:hover { border-color: #424a54; color: var(--bone); background: #252a30; }
+.class-action-button.danger:hover { border-color: #70413c; color: #ff8b7d; background: #30201f; }
+.class-action-button:disabled { opacity: .3; cursor: not-allowed; }
