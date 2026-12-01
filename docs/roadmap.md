@@ -30,6 +30,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add mask visibility, selection, movement, deletion, and polygon vertex editing.
 - [x] Add undo/redo and keyboard shortcuts for supported annotation operations.
 - [x] Consolidate the annotation UI into a canvas-first tool dock, in-canvas zoom controls, and a contextual command bar.
+- [x] Center the floating tool dock vertically and refine the contextual brush/eraser size control.
 - [x] Persist annotations locally and reload them when reopening an image.
 - [x] Add a separate instance-ID raster and stable instance metadata for polygon-created objects.
 - [ ] Assign instance IDs to brush-painted objects and define richer instance-level selection workflows.
