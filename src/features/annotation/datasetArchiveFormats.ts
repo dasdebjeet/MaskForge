@@ -1,4 +1,5 @@
 import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
+import { importAnnotationFile } from "./annotationFormats";
 import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 
 export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
@@ -366,4 +367,54 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   const verified:ImportedDatasetItem[]=[];
   for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The MaskForge metadata checksum does not match the archived image "+entry.imageName+".");verified.push({...entry,sourceHash:digest});}else verified.push(entry);}
   return verified;
+}
+
+export async function importSingleImageDatasetFormat(files: File[], format: DatasetFormat, current: { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }, image: { name: string; width: number; height: number; original: Blob }): Promise<{ annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }> {
+  const primary = files.find(file => file.name.toLowerCase() !== "classes.txt") || files[0];
+  if (!primary) throw new Error("Choose an annotation file to import.");
+  if (format === "csv") return importAnnotationFile(primary, current);
+  const bytes = async (file: File) => new Uint8Array(await file.arrayBuffer());
+  const map = new Map<string, Uint8Array>();
+  const source = await bytes(primary);
+  const name = image.name.split("/").pop() || image.name;
+  const base = name.replace(/\.[^.]+$/, "");
+  if (format === "maskforge") {
+    const parsed = JSON.parse(decoder.decode(source)) as Record<string, unknown>;
+    const items = readMaskForgeBundle(parsed, current.classes);
+    if (!items.length) throw new Error("The JSON file is not a MaskForge single-image annotation export.");
+    return items[0].bundle;
+  }
+  if (format === "yolo-detection" || format === "yolo-segmentation") {
+    const classFile = files.find(file => file.name.toLowerCase() === "classes.txt");
+    const names = classFile ? (await classFile.text()).split(/\r?\n/).map(line => { const match = line.match(/^\s*\d+\s+(.+?)\s*$/); return match ? match[1] : ""; }).filter(Boolean) : current.classes.slice().sort((a,b) => a.value-b.value).map(item => item.name);
+    const yamlNames = names.map((value,index) => String(index) + ": " + JSON.stringify(value)).join(", ");
+    map.set("data.yaml", encoder.encode("path: .\ntrain: images\nnames: {" + yamlNames + "}\nmaskforge_task: " + (format === "yolo-segmentation" ? "segment" : "detect") + "\n"));
+    map.set("images/" + name, new Uint8Array(await image.original.arrayBuffer()));
+    map.set("labels/" + base + ".txt", source);
+    const items = await parseYolo(map, format);
+    if (!items.length) throw new Error("No YOLO annotations were found for this image.");
+    return items[0].bundle;
+  }
+  if (format === "coco") map.set(base + "-coco.json", source);
+  else if (format === "pascal-voc") map.set("annotations/" + base + ".xml", source);
+  else if (format === "labelme") map.set(base + ".json", source);
+  else if (format === "cvat") map.set("annotations.xml", source);
+  else if (format === "supervisely") {
+    const parsed = JSON.parse(decoder.decode(source)) as Record<string, any>;
+    const nativeClasses = parsed.maskforge?.classes || current.classes;
+    const metadata = { classes: nativeClasses.map((item: AnnotationClass, index: number) => ({ id: index + 1, title: item.name, color: item.color, maskforge_id: item.id, maskforge_value: item.value })) };
+    map.set("meta.json", encoder.encode(JSON.stringify(metadata)));
+    map.set("dataset-1/ann/" + base + ".json", source);
+  }
+  let items: ImportedDatasetItem[] = [];
+  if (format === "coco") items = parseCoco(map);
+  else if (format === "pascal-voc") items = parseVoc(map);
+  else if (format === "labelme") items = parseLabelMe(map);
+  else if (format === "cvat") items = parseCvat(map);
+  else if (format === "supervisely") items = parseSupervisely(map);
+  const item = items.find(entry => entry.imageName.toLowerCase() === name.toLowerCase()) || items[0];
+  if (!item) throw new Error("No annotations for the selected image were found in this file.");
+  if (item.width && image.width && item.width !== image.width || item.height && image.height && item.height !== image.height) throw new Error("The annotation image dimensions do not match the currently open image.");
+  if (!item.bundle.annotations.length) throw new Error("No valid vector annotations were found in this file.");
+  return item.bundle;
 }

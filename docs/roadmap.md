@@ -72,7 +72,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 ## Milestone 5 — Export and portfolio polish
 
 - [x] Export semantic masks and instance annotations in documented formats.
-- [x] Export/import vector annotations as CSV and MaskForge JSON; export COCO, YOLO detection, and YOLO segmentation.
+- [x] Export/import single-image vector annotations as CSV, MaskForge JSON, COCO, YOLO detection/segmentation, Pascal VOC, LabelMe, CVAT, and Supervisely.
 - [x] Export Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON.
 - [x] Document geometry-loss behavior and preserve native MaskForge geometry in extension metadata where available.
 - [x] Preview vector annotations over the original image before export.
