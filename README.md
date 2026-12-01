@@ -27,7 +27,7 @@ The development branch currently includes:
 - Separate IndexedDB stores for lightweight image previews and original image blobs; gallery views load thumbnails, while the annotation workspace fetches the active original on demand.
 - Annotation viewport with fit-to-view, zoom, pan, and source-pixel coordinate mapping.
 - Canvas-first editing layout with a vertically centered, icon-only 50px tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar.
-- Geometric annotation tools: polyline, polygon, rectangle, circle, ellipse, and point, with a shared active-class color, compact vertex handles, and 10-vertex circle/ellipse geometry. Point marks are compact circular raster dots without control nodes. The object-instance list scrolls independently to keep the editor layout stable.
+- Legacy geometric tools currently remain raster-backed in the active canvas. The vector migration now includes source-coordinate geometry types, object hit-testing, topmost-object lookup, vertex updates, and an explicit on-demand rasterization utility for export; these utilities are not yet wired into the editor workflow.
 - Legacy compatibility: existing annotations still load through the current `Uint8` semantic and `Uint32` instance raster paths while the canvas migration is underway. These are not the intended editable representation.
 - Selection and editing: connected-region and marquee selection, polygon body movement, polygon vertex editing, deletion, and keyboard nudging.
 - Undo/redo for supported mask and polygon operations.
