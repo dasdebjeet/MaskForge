@@ -293,7 +293,7 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
       }
       const polygons=Array.isArray(a.segmentation)?a.segmentation.filter((segment:any)=>Array.isArray(segment)&&segment.length>=6):[];
       if(polygons.length){
-        polygons.forEach((segment:number[],part:number)=>{
+        polygons.forEach((segment:number[])=>{
           const points:VectorPoint[]=[];for(let i=0;i+1<segment.length;i+=2)points.push({x:Number(segment[i]),y:Number(segment[i+1])});
           if(points.length>=3)annotations.push({id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId:"coco-instance-"+a.id,geometry:{type:"polygon",points},createdAt:Date.now(),updatedAt:Date.now()});
         });
