@@ -107,7 +107,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onImpo
     return result;
   // getStatus depends on the latest annotation snapshot.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectImages, annotations]);
+  }, [projectImages, annotations, workflowStatuses]);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     const rows = projectImages.filter(image => (status === "all" || getStatus(image) === status)
@@ -126,7 +126,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, links, onImpo
       }
     });
     return rows;
-  }, [projectImages, query, status, datasetId, sort, annotations]);
+  }, [projectImages, query, status, datasetId, sort, annotations, workflowStatuses]);
 
   const visibleIds = visible.map(image => image.id);
   const visibleSelectedCount = visibleIds.filter(id => selected.includes(id)).length;
