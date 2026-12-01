@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Added a canvas-first annotation layout with a compact icon-only tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar with context-aware disabled states.
 - Added browser-local project, dataset, image, and annotation persistence using IndexedDB.
 - Added multi-image import, MIME/size validation, image dimension extraction, and WebP thumbnail generation.
 - Added separate storage for image previews and original blobs so gallery reads do not load full-resolution originals.
