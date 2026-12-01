@@ -360,7 +360,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
     const bitmap=bitmapRef.current;if(!bitmap)return;
     const payload={format:"maskforge-vector-annotations",version:1,image:{id:image.id,name:image.name,width:bitmap.width,height:bitmap.height},classes,instances:instances.filter(instance=>annotationsRef.current.some(annotation=>annotation.instanceId===instance.id)),annotations:annotationsRef.current};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
-    const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`${image.name.replace(/\\.[^.]+$/,"")}-vectors.json`;link.click();URL.revokeObjectURL(url);
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`${image.name.replace(/\.[^.]+$/,"")}-vectors.json`;link.click();URL.revokeObjectURL(url);
   }
 
   function exportMasks(){
@@ -377,7 +377,7 @@ export function AnnotationCanvas({ image, onClose }: Props) {
     const mappingUrl = URL.createObjectURL(mappingBlob);
     const mappingLink = document.createElement("a");
     mappingLink.href = mappingUrl;
-    mappingLink.download = `${image.name.replace(/\\.[^.]+$/, "")}-mapping.json`;
+    mappingLink.download = `${image.name.replace(/\.[^.]+$/, "")}-mapping.json`;
     mappingLink.click();
     URL.revokeObjectURL(mappingUrl);
   }
