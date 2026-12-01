@@ -140,6 +140,17 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
   const [selectionCount, setSelectionCount] = useState(0);
   const [tool, setTool] = useState<Tool>("brush");
   const [brushSize, setBrushSize] = useState(24);
+  const [showBrushSizeHint, setShowBrushSizeHint] = useState(false);
+  const brushSizeHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const updateBrushSize = useCallback((nextSize: number) => {
+    setBrushSize(nextSize);
+    setShowBrushSizeHint(true);
+    if (brushSizeHintTimer.current) clearTimeout(brushSizeHintTimer.current);
+    brushSizeHintTimer.current = setTimeout(() => setShowBrushSizeHint(false), 10_000);
+  }, []);
+  useEffect(() => () => {
+    if (brushSizeHintTimer.current) clearTimeout(brushSizeHintTimer.current);
+  }, []);
   const [classes, setClasses] = useState<AnnotationClass[]>([DEFAULT_CLASS]);
   const [activeClassId, setActiveClassId] = useState(DEFAULT_CLASS.id);
   const [className, setClassName] = useState("");
@@ -1423,20 +1434,21 @@ export function AnnotationCanvas({ image, onClose }: AnnotationCanvasProps) {
               <button onClick={finishPolygon} disabled={polygonPoints.length < 3} title="Finish polygon">✓</button>
             </div>}
             {(tool === "brush" || tool === "eraser") && <div className="studio-dock-brush">
-              <span className="studio-dock-brush-label">{tool === "eraser" ? "ERASER" : "BRUSH"}</span>
-              <output className="studio-dock-brush-value">{brushSize}<small>px</small></output>
               <div className="studio-dock-brush-track">
-                <span>160</span>
                 <input
                   type="range"
                   min="1"
                   max="160"
                   value={brushSize}
-                  onChange={(event) => setBrushSize(Number(event.target.value))}
+                  onChange={(event) => updateBrushSize(Number(event.target.value))}
                   aria-label={tool === "eraser" ? "Eraser size" : "Brush size"}
                   aria-valuetext={`${brushSize} pixels`}
                 />
-                <span>1</span>
+                {showBrushSizeHint && <output
+                  className="studio-dock-brush-value studio-dock-brush-tooltip"
+                  style={{ top: `${100 - ((brushSize - 1) / 159) * 100}%` }}
+                  aria-live="polite"
+                >{brushSize}<small>px</small></output>}
               </div>
             </div>}
 </nav>
