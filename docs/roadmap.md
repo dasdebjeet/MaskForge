@@ -18,8 +18,9 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Show per-project dataset and image counts with a direct dataset-manager entry.
 - [x] Archive and restore projects without deleting their data.
 - [x] Permanently delete a project and its datasets, image previews, original blobs, and image-keyed annotations in one IndexedDB transaction after explicit confirmation.
-- [ ] Add project duplication and complete project archive import/export.
-- [ ] Add a dedicated project overview with annotation progress and class statistics.
+- [x] Duplicate projects with independent project, dataset, image, original-blob, and annotation identities.
+- [x] Export and import complete portable project JSON backups, including original images, thumbnails, classes, and editable annotation records.
+- [x] Show project annotation coverage and per-class annotation counts in a dedicated project overview.
 
 ## Milestone 1 — Dataset foundation
 

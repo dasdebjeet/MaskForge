@@ -1067,3 +1067,20 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .pm-filters { align-self: flex-start; }
   .pm-modal { padding: 18px; }
 }
+
+
+.pm-project-tools { display:flex; gap:3px; align-items:center; }
+.pm-overview { position:absolute; z-index:5; right:12px; bottom:52px; width:min(300px,calc(100vw - 48px)); padding:14px; border:1px solid #3b424b; border-radius:6px; background:#191d22; box-shadow:0 14px 40px #0009; }
+.pm-actions { position:relative; }
+.pm-overview-head { display:flex; justify-content:space-between; align-items:center; color:#e4e1da; font-size:12px; }
+.pm-overview-metrics { display:flex; justify-content:space-between; gap:8px; margin:14px 0 9px; color:#9299a2; font-size:9px; }
+.pm-overview-metrics b { color:#e4e1da; font-size:15px; display:block; }
+.pm-progress { height:5px; overflow:hidden; border-radius:4px; background:#303640; }
+.pm-progress span { display:block; height:100%; background:#8d9b78; }
+.pm-overview>small { display:block; margin-top:6px; color:#9299a2; font-size:9px; }
+.pm-class-stats { display:grid; gap:7px; margin-top:14px; color:#c9c5bc; font-size:10px; }
+.pm-class-stats>strong { margin-bottom:2px; color:#e4e1da; font-size:10px; }
+.pm-class-stats>div { display:flex; align-items:center; gap:8px; }
+.pm-class-stats i { width:8px; height:8px; border-radius:50%; }
+.pm-class-stats span { flex:1; }
+.pm-class-stats b { font-variant-numeric:tabular-nums; }

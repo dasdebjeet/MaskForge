@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Archive, ArrowRight, Database, FileImage, FolderKanban, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { deleteProjectData, saveProject } from "../../storage/database";
+import { ProjectActions } from "./ProjectActions";
 import type { DatasetRecord, ImportedImage, ProjectRecord, ProjectTaskType } from "../datasets/types";
 
 type Props = {
@@ -119,7 +120,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
                 <div className="pm-card-foot">{bytes ? (bytes / (1024 * 1024)).toFixed(1) + " MB" : "No image data"} · Updated {new Date(project.updatedAt).toLocaleDateString()}</div>
                 <div className="pm-actions">
                   <button className="text-button" onClick={() => onOpenDatasets(project.id)}>Open datasets <ArrowRight size={14} /></button>
-                  <div className="pm-secondary-actions">
+                  <div className="pm-secondary-actions"><ProjectActions project={project} datasets={datasets} images={images} onRefresh={onRefresh} onNotice={onNotice} />
                     <button className="icon-button small" title={showArchived ? "Restore project" : "Archive project"} aria-label={(showArchived ? "Restore " : "Archive ") + project.name} onClick={() => void toggleArchive(project)}>{showArchived ? <RotateCcw size={14} /> : <Archive size={14} />}</button>
                     <button className="icon-button small danger" title="Delete project" aria-label={"Delete " + project.name} onClick={() => void removeProject(project)}><Trash2 size={14} /></button>
                   </div>
