@@ -26,8 +26,9 @@ export function ProjectActions({ project, datasets, images, onRefresh, onNotice 
       const classes = project.classes ?? [];
       const counts = new Map<number, number>();
       annotations.forEach((annotation) => {
-        annotation?.vectorObjects?.forEach((object) => counts.set(object.classValue, (counts.get(object.classValue) ?? 0) + 1));
-        annotation?.polygons?.forEach((polygon) => counts.set(polygon.classValue, (counts.get(polygon.classValue) ?? 0) + 1));
+        const objects = annotation?.vectorObjects;
+        if (objects?.length) objects.forEach((object) => counts.set(object.classValue, (counts.get(object.classValue) ?? 0) + 1));
+        else annotation?.polygons?.forEach((polygon) => counts.set(polygon.classValue, (counts.get(polygon.classValue) ?? 0) + 1));
       });
       setOverview({ annotated, total: projectImages.length, classes: classes.map((item: AnnotationClass) => ({ name: item.name, color: item.color, count: counts.get(item.value) ?? 0 })) });
     } catch (error) { onNotice(error instanceof Error ? error.message : "Could not calculate project statistics."); }
