@@ -34,7 +34,7 @@ function geometryElement(annotation: VectorAnnotation, color: string, selected: 
     case "polygon": shape = <path d={svgPath(g.points, true)} {...common} />; break;
     case "line": shape = <path d={svgPath(g.points)} strokeWidth={g.strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" />; break;
   }
-  return <g key={annotation.id}>{shape}{selected && (g.type === "polygon" || g.type === "line") && g.points.map((p, index) => <circle key={index} cx={p.x} cy={p.y} r={4} fill="#ff9a38" stroke="#171717" strokeWidth={1.5} vectorEffect="non-scaling-stroke" data-vertex={index} />)}</g>;
+  return <g key={annotation.id}>{shape}</g>;
 }
 
 /** Converts old pixel labels to exact, non-overlapping vector rectangles. Adjacent
