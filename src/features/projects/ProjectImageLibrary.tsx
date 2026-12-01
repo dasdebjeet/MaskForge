@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowDownToLine, Check, ChevronDown, Clock3, Eye, FileImage, Filter, Flag, Info, Search, Trash2, X } from "lucide-react";
 import { deleteImageData, getAnnotation, getOriginalImage, updateImageWorkflow } from "../../storage/database";
-import type { DatasetRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
+import type { DatasetRecord, ImportedImage, ProjectDatasetLink, StoredAnnotationRecord } from "../datasets/types";
 
 type Status = "unannotated" | "in-progress" | "annotated" | "needs-review";
 type SortKey = "recent" | "oldest" | "name-asc" | "name-desc" | "largest" | "smallest" | "most-annotations";
-type Props = { projectId: string; images: ImportedImage[]; datasets: DatasetRecord[]; onOpenImage: (image: ImportedImage) => void; onRefresh: () => Promise<void>; onNotice: (message: string) => void; };
+type Props = { projectId: string; images: ImportedImage[]; datasets: DatasetRecord[]; links: ProjectDatasetLink[]; onOpenImage: (image: ImportedImage) => void; onRefresh: () => Promise<void>; onNotice: (message: string) => void; };
 const statusLabels: Record<Status, string> = { unannotated: "Unannotated", "in-progress": "In progress", annotated: "Annotated", "needs-review": "Needs review" };
 function hasAnnotation(annotation?: StoredAnnotationRecord) {
   return Boolean(annotation && ((annotation.vectorObjects?.length ?? 0) > 0 || (annotation.polygons?.length ?? 0) > 0 || annotation.mask || annotation.instanceMask));
@@ -64,7 +64,7 @@ function LibraryDropdown({ value, options, onChange, ariaLabel, icon, className 
 }
 function bytes(value: number) { return value < 1024 * 1024 ? Math.round(value / 1024) + " KB" : (value / (1024 * 1024)).toFixed(1) + " MB"; }
 
-export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, onRefresh, onNotice }: Props) {
+export function ProjectImageLibrary({ projectId, images, datasets, links, onOpenImage, onRefresh, onNotice }: Props) {
   const [annotations, setAnnotations] = useState<Record<string, StoredAnnotationRecord | undefined>>({});
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | Status>("all");
@@ -74,11 +74,13 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [detailsImageId, setDetailsImageId] = useState<string | null>(null);
-  const projectImages = useMemo(() => images.filter(image => image.projectId === projectId), [images, projectId]);
+  const projectImages = images;
+  const projectDatasetIds = useMemo(() => new Set(links.filter(link => link.projectId === projectId).map(link => link.datasetId)), [links, projectId]);
+  const belongsToProject = (image: ImportedImage) => (image.datasetIds ?? [image.datasetId]).some(id => projectDatasetIds.has(id));
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all(projectImages.map(async image => [image.id, await getAnnotation(image.id)] as const))
+    Promise.all(projectImages.map(async image => [image.id, await getAnnotation(image.id, projectId)] as const))
       .then(entries => { if (!cancelled) setAnnotations(Object.fromEntries(entries)); })
       .catch(error => onNotice(error instanceof Error ? error.message : "Could not load image annotation status."));
     return () => { cancelled = true; };
@@ -153,14 +155,14 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
   }
 
   return <section className="project-image-library">
-    <div className="date-line"><span className="date-rule" /> PROJECT WORKSPACE <span className="date-dot">•</span> IMAGE LIBRARY</div>
-    <div className="pil-heading"><div><h1>Image <em>library.</em></h1><p className="welcome-copy">Review, organise and track annotation progress across every dataset in this project.</p></div><span className="pil-total">{projectImages.length} IMAGES</span></div>
+    <div className="date-line"><span className="date-rule" /> GLOBAL ASSET REPOSITORY <span className="date-dot">•</span> IMAGE LIBRARY</div>
+    <div className="pil-heading"><div><h1>Image <em>library.</em></h1><p className="welcome-copy">Review, organise and track original image assets across the workspace.</p></div><span className="pil-total">{projectImages.length} IMAGES</span></div>
     <div className="pil-status-tabs" role="group" aria-label="Filter images by annotation status">
       {(["all","unannotated","in-progress","annotated","needs-review"] as const).map(key => <button key={key} className={status===key?"active":""} onClick={()=>setStatus(key)}>{key==="all"?"All":statusLabels[key]} <span>{counts[key]}</span></button>)}
     </div>
     <div className="pil-toolbar">
       <label className="search-field"><Search size={15}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search filenames..." aria-label="Search images"/></label>
-      <LibraryDropdown className="pil-filter-dropdown" icon={<Filter size={13}/>} value={datasetId} onChange={setDatasetId} ariaLabel="Filter by dataset" options={[{value:"all",label:"All datasets"},...datasets.filter(item=>item.projectId===projectId).map(item=>({value:item.id,label:item.name}))]}/>
+      <LibraryDropdown className="pil-filter-dropdown" icon={<Filter size={13}/>} value={datasetId} onChange={setDatasetId} ariaLabel="Filter by dataset" options={[{value:"all",label:"All datasets"},...datasets.map(item=>({value:item.id,label:item.name}))]}/>
       <LibraryDropdown className="pil-sort-dropdown" value={sort} onChange={value=>setSort(value as SortKey)} ariaLabel="Sort images" options={[{value:"recent",label:"Recently added"},{value:"oldest",label:"Oldest first"},{value:"name-asc",label:"Filename A–Z"},{value:"name-desc",label:"Filename Z–A"},{value:"largest",label:"Largest files"},{value:"smallest",label:"Smallest files"},{value:"most-annotations",label:"Most annotations"}]}/>
     </div>
     <div className={`pil-bulk-reveal${selected.length ? " is-visible" : ""}`} aria-hidden={selected.length === 0} inert={selected.length === 0}><div className="pil-bulk" role="region" aria-label="Bulk image actions" aria-live="polite"><span>{selected.length} selected</span><button onClick={()=>setSelectionStatus("annotated")} disabled={busy}><Check size={13}/> Mark complete</button><button onClick={()=>setSelectionStatus("needs-review")} disabled={busy}><Flag size={13}/> Needs review</button><button onClick={()=>setSelectionStatus("in-progress")} disabled={busy}><Clock3 size={13}/> In progress</button><button className="danger" onClick={()=>setConfirmDelete(true)} disabled={busy}><Trash2 size={13}/> Delete</button><button className="pil-clear" onClick={()=>setSelected([])}>Clear</button></div></div>
@@ -168,13 +170,13 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
     {visible.length ? <div className="pil-grid">{visible.map(image => {
       const imageStatus = getStatus(image), annotationCount = annotations[image.id]?.vectorObjects?.length ?? annotations[image.id]?.polygons?.length ?? 0;
       return <article className={"pil-card"+(selected.includes(image.id)?" selected":"")} key={image.id}>
-        <div className="pil-thumb"><img src={image.thumbnailUrl} alt=""/><label className="pil-check" title={"Select "+image.name}><input type="checkbox" checked={selected.includes(image.id)} onChange={()=>toggleSelected(image.id)} aria-label={"Select "+image.name}/><span className="pil-checkbox-visual" aria-hidden="true"><Check size={13}/></span></label><button className="pil-open" onClick={()=>onOpenImage(image)} aria-label={"Open "+image.name+" in annotation studio"}><Eye size={15}/></button></div>
+        <div className="pil-thumb"><img src={image.thumbnailUrl} alt=""/><label className="pil-check" title={"Select "+image.name}><input type="checkbox" checked={selected.includes(image.id)} onChange={()=>toggleSelected(image.id)} aria-label={"Select "+image.name}/><span className="pil-checkbox-visual" aria-hidden="true"><Check size={13}/></span></label><button className="pil-open" onClick={()=>onOpenImage(image)} disabled={!belongsToProject(image)} aria-label={belongsToProject(image) ? "Open "+image.name+" in annotation studio" : "Add this image to a dataset linked to the active project before annotating"}><Eye size={15}/></button></div>
         <div className="pil-card-body"><div className="pil-file-name" title={image.name}>{image.name}</div><div className="pil-meta">{image.width} × {image.height} · {bytes(image.size)} · {annotationCount} objects</div>
           <div className={"pil-status "+imageStatus.replace("-","-")}>{statusLabels[imageStatus]}</div>
           <div className="pil-card-actions"><button onClick={()=>setDetailsImageId(image.id)} title="Image details" aria-label={"Details for "+image.name}><Info size={13}/></button><button onClick={()=>void downloadOriginal(image)} title="Download original" aria-label={"Download "+image.name}><ArrowDownToLine size={13}/></button><LibraryDropdown className="pil-status-dropdown" value={imageStatus} onChange={value=>void changeStatus(image,value as Status)} ariaLabel={"Set annotation status for "+image.name} options={[{value:"unannotated",label:"Unannotated"},{value:"in-progress",label:"In progress"},{value:"annotated",label:"Annotated"},{value:"needs-review",label:"Needs review"}]}/></div>
         </div>
       </article>;
-    })}</div> : <div className="pil-empty"><FileImage size={28}/><h2>{projectImages.length?"No images match these filters.":"No images in this project yet."}</h2><p>{projectImages.length?"Try changing the search or status filters.":"Import images from the Datasets workspace to see them here."}</p></div>}
+    })}</div> : <div className="pil-empty"><FileImage size={28}/><h2>{projectImages.length?"No images match these filters.":"No images in the global library yet."}</h2><p>{projectImages.length?"Try changing the search or status filters.":"Import images or add existing assets to datasets from this global library."}</p></div>}
     {detailsImageId && (() => {
       const image = projectImages.find(item => item.id === detailsImageId);
       if (!image) return null;
@@ -182,7 +184,7 @@ export function ProjectImageLibrary({ projectId, images, datasets, onOpenImage, 
       const objects = annotation?.vectorObjects ?? annotation?.polygons ?? [];
       const classCounts = new Map<number, number>();
       objects.forEach(object => classCounts.set(object.classValue, (classCounts.get(object.classValue) ?? 0) + 1));
-      const datasetName = datasets.find(item => item.id === image.datasetId)?.name ?? "Unknown dataset";
+      const datasetName = (image.datasetIds ?? [image.datasetId]).map(id => datasets.find(item => item.id === id)?.name).filter(Boolean).join(", ") || "Not assigned to a dataset";
       const format = image.mimeType.split("/").pop()?.toUpperCase() ?? "Unknown";
       return <div className="pm-dialog-backdrop pil-details-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setDetailsImageId(null);}}>
         <section className="pm-dialog pil-details-dialog" role="dialog" aria-modal="true" aria-labelledby="pil-details-title">
