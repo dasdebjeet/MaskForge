@@ -25,7 +25,7 @@ The development branch currently includes:
 - Separate IndexedDB stores for lightweight image previews and original image blobs; gallery views load thumbnails, while the annotation workspace fetches the active original on demand.
 - Annotation viewport with fit-to-view, zoom, pan, and source-pixel coordinate mapping.
 - Canvas-first editing layout with a vertically centered, icon-only 50px tool dock, hover tooltips, in-canvas zoom controls, and a consolidated history/mask command bar.
-- Geometric annotation tools: polyline, polygon, rectangle, circle, ellipse, and point, with a shared active-class color and editable polygon-backed geometry.
+- Geometric annotation tools: polyline, polygon, rectangle, circle, ellipse, and point, with a shared active-class color, compact vertex handles, and low-vertex circle/ellipse geometry. Point marks are raster annotations without control nodes.
 - Integer semantic label raster: `Uint8` values, where `0` is background and `1–255` identify classes.
 - Selection and editing: connected-region and marquee selection, polygon body movement, polygon vertex editing, deletion, and keyboard nudging.
 - Undo/redo for supported mask and polygon operations.
