@@ -14,6 +14,8 @@ import { DatasetWorkspace } from "./features/datasets/DatasetWorkspace";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
+const GLOBAL_LIBRARY_PROJECT_ID = "maskforge-global-library";
+const GLOBAL_LIBRARY_DATASET_ID = "maskforge-library-inbox";
 
 function isStandaloneAnnotateRoute() {
   const pathname = window.location.pathname.replace(/\/+$/, "");
@@ -53,6 +55,7 @@ function DashboardApp() {
   const [storageUsage, setStorageUsage] = useState(0);
   const [storageQuota, setStorageQuota] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  const libraryFileRef = useRef<HTMLInputElement>(null);
 
   async function refreshWorkspace() {
     const [nextProjects, nextDatasets, nextImages, nextLinks, estimate] = await Promise.all([
@@ -60,7 +63,7 @@ function DashboardApp() {
     ]);
     const workspaceProjects = nextProjects.filter((project) => project.id !== QUICK_PROJECT_ID);
     const workspaceDatasets = nextDatasets.filter((dataset) => dataset.id !== QUICK_DATASET_ID);
-    const workspaceImages = nextImages.filter((image) => image.projectId !== QUICK_PROJECT_ID);
+    const workspaceImages = nextImages.filter((image) => (image.datasetIds ?? [image.datasetId]).some(id => id !== QUICK_DATASET_ID));
     setProjects(workspaceProjects.sort((a, b) => b.updatedAt - a.updatedAt));
     setDatasets(workspaceDatasets.sort((a, b) => b.createdAt - a.createdAt));
     setProjectDatasetLinks(nextLinks);
@@ -104,6 +107,25 @@ function DashboardApp() {
       setNotice(`Workspace “${name}” saved on this device.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create the project.");
+    }
+  }
+
+  async function handleLibraryFiles(fileList: FileList | null) {
+    if (!fileList?.length) return;
+    setIsImporting(true);
+    setRejectedFiles([]);
+    try {
+      const result = await importImageFiles(GLOBAL_LIBRARY_PROJECT_ID, GLOBAL_LIBRARY_DATASET_ID, Array.from(fileList));
+      setRejectedFiles(result.rejected);
+      await refreshWorkspace();
+      setNotice(result.imported.length
+        ? "Imported " + result.imported.length + " original image asset" + (result.imported.length === 1 ? "" : "s") + " into the global Image Library. Add them to any dataset when ready."
+        : "No images were imported. Review the rejected files below.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Image import failed.");
+    } finally {
+      setIsImporting(false);
+      if (libraryFileRef.current) libraryFileRef.current.value = "";
     }
   }
 
@@ -178,6 +200,7 @@ function DashboardApp() {
               images={images}
               datasets={datasets}
               links={projectDatasetLinks}
+              onImportImages={() => libraryFileRef.current?.click()}
               onOpenImage={(image) => {
                 const datasetId = (image.datasetIds ?? [image.datasetId]).find(id => selectedDatasetIds.includes(id));
                 if (!datasetId || !selectedProjectId) return;
@@ -215,6 +238,7 @@ function DashboardApp() {
           )}
           {notice && <div className="notice" role="status"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
           <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleFiles(event.target.files)} />
+          <input ref={libraryFileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleLibraryFiles(event.target.files)} />
           <footer className="footer"><span>maskforge <i>©</i> 2026</span><span>BUILT FOR PIXEL-PERFECT WORK <span className="footer-star">✳</span></span><span>LOCAL-FIRST BY DESIGN</span></footer>
         </div>
       </main>
