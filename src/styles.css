@@ -1328,3 +1328,46 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   overflow-y: auto;
   transform: none;
 }
+
+
+/* Minimal thumbnail selection control: one clean checkbox, no nested frames. */
+.pil-thumb .pil-check {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  cursor: pointer;
+}
+.pil-thumb .pil-checkbox-visual {
+  width: 17px;
+  height: 17px;
+  border: 1px solid #7d8994;
+  border-radius: 4px;
+  color: transparent;
+  background: #151a1f;
+  box-shadow: none;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.pil-thumb .pil-check:hover .pil-checkbox-visual {
+  border-color: #b7c5bc;
+  background: #202a25;
+}
+.pil-thumb .pil-check input:checked + .pil-checkbox-visual {
+  border-color: #a9c6b3;
+  color: #17221b;
+  background: #a9c6b3;
+  box-shadow: none;
+}
+.pil-thumb .pil-check input:focus-visible + .pil-checkbox-visual {
+  outline: 2px solid #a9c6b3;
+  outline-offset: 3px;
+}
+.pil-thumb .pil-card.selected .pil-check {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
