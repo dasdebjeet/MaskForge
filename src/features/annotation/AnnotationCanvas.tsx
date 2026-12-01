@@ -181,7 +181,11 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
       source = await createImageBitmap(blob);
       if (cancelled) { source.close(); return; }
       bitmapRef.current = source;
-      const legacyClasses = [...siblingRecords, record].flatMap(item => item?.classes ?? []);\n       const mergedClasses = new Map<string, AnnotationClass>();\n       legacyClasses.forEach(item => { if (!mergedClasses.has(item.id)) mergedClasses.set(item.id, item); });\n       const nextClasses = projectRecord?.classes?.length ? projectRecord.classes : [...mergedClasses.values()];\n       if (!nextClasses.length) nextClasses.push(DEFAULT_CLASS);
+      const legacyClasses = [...siblingRecords, record].flatMap(item => item?.classes ?? []);
+       const mergedClasses = new Map<string, AnnotationClass>();
+       legacyClasses.forEach(item => { if (!mergedClasses.has(item.id)) mergedClasses.set(item.id, item); });
+       const nextClasses = projectRecord?.classes?.length ? projectRecord.classes : [...mergedClasses.values()];
+       if (!nextClasses.length) nextClasses.push(DEFAULT_CLASS);
       const nextInstances = record?.instances ?? [];
       let vectors = record?.vectorObjects ? record.vectorObjects.filter(validateVectorAnnotation) : [];
       if (!vectors.length && record?.polygons?.length) {
@@ -374,7 +378,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose }: Props) 
   function redo(){const next=redoRef.current.pop();if(!next)return;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));annotationsRef.current=next;setAnnotations(next);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
   function deleteSelected(){if(!selectedId)return;updateAnnotations(annotationsRef.current.filter(a=>a.id!==selectedId));setSelectedId(null);}
   function clearAll(){if(!annotationsRef.current.length)return;updateAnnotations([]);setSelectedId(null);}
-  function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}\n   function updateClassColor(classId:string,color:string){setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setSaveMessage("UNSAVED CHANGES");}
+  function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
+   function updateClassColor(classId:string,color:string){setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setSaveMessage("UNSAVED CHANGES");}
   async function save(): Promise<boolean>{if(!bitmapRef.current||saving)return false;setSaving(true);try{const record:AnnotationRecord={id:image.id,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances:instances.filter(i=>annotationsRef.current.some(a=>a.instanceId===i.id)),vectorObjects:annotationsRef.current,updatedAt:Date.now()};await saveAnnotation(record);await saveProjectClasses(image.projectId,classes);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);return true;}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");return false;}finally{setSaving(false);}}
    async function navigateTo(nextImage: ImportedImage){if(nextImage.id===image.id)return;if(await save())onNavigate(nextImage);}
   function exportVectors(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsJson({annotations:annotationsRef.current,classes,instances},{id:image.id,name:image.name,width:bitmap.width,height:bitmap.height});}
