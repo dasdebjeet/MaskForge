@@ -76,7 +76,7 @@ nav { display: grid; gap: 4px; }
 .notification-button i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--orange); top: 5px; right: 6px; }
 .topbar-divider { height: 20px; width: 1px; background: #343840; }
 .help-shortcut { display: flex; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid #343840; background: #1d2025; color: #8f949c; border-radius: 4px; font: 10px var(--mono); }
-.content-wrap { width: 100%; padding: 46px 48px 25px; margin: 0; }
+.content-wrap { width: 100%; max-width: 1280px; padding: 46px 48px 25px; margin-inline: auto; }
 .welcome-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 31px; }
 .date-line { display: flex; align-items: center; gap: 9px; color: #858991; font-size: 9px; letter-spacing: 1.3px; }
 .date-rule { display: inline-block; width: 20px; height: 1px; background: var(--orange); }
