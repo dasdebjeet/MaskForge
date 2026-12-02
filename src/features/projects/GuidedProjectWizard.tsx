@@ -204,7 +204,7 @@ export function GuidedProjectWizard({
                 <small>Open the project workspace and start annotating this dataset.</small>
               </div>
               <button className="guided-studio-action" type="button" onClick={() => startAnnotating(datasetImages[0])} disabled={!datasetImages.length}>
-                <PenTool size={15}/> Open Studio
+                Open Studio <span aria-hidden="true">→</span>
               </button>
             </div>
             {datasetImages.length ? <div className="guided-image-section">
