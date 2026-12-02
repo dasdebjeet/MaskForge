@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Check, ChevronRight, Database, FileImage,
-  FolderPlus, Layers3, PenLine, PenTool, Upload, X,
+  FolderPlus, Layers3, PenLine, Upload, X,
 } from "lucide-react";
 import { addImagesToDataset, saveDataset, saveProject } from "../../storage/database";
 import { importImageFiles } from "../datasets/imageIngestion";
@@ -204,7 +204,7 @@ export function GuidedProjectWizard({
                 <small>Open the project workspace and start annotating this dataset.</small>
               </div>
               <button className="guided-studio-action" type="button" onClick={() => startAnnotating(datasetImages[0])} disabled={!datasetImages.length}>
-                <PenTool size={15}/> Open Studio
+                Open Studio <span aria-hidden="true">→</span>
               </button>
             </div>
             {datasetImages.length ? <div className="guided-image-section">
