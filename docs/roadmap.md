@@ -20,7 +20,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Assign train/validation/test splits independently for each dataset membership.
 - [ ] Add a first-class global image import flow and dataset membership removal controls.
 - [x] Scan a selected dataset for missing or unreadable originals, metadata mismatches, broken previews, storage errors, and exact SHA-256 duplicates with progress and cancellation.
-- [ ] Add annotation readiness validation and export manifests.
+- [ ] Add annotation readiness validation, split-leakage checks, and export manifests.
 
 ## Project management v1
 
@@ -46,7 +46,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Separate the global Image Library from reusable dataset collections.
 - [x] Link one dataset to multiple projects without copying image blobs.
 - [x] Assign per-dataset train, validation, and test splits.
-- [ ] Add dataset-level duplicate detection, integrity checks, annotation readiness validation, and export manifests.
+- [x] Add dataset-level exact duplicate detection and source/preview integrity checks.\n- [x] Show project-scoped annotation coverage and vector class counts in the Dataset workspace.\n- [ ] Add annotation geometry/task readiness validation, split-leakage checks, and export manifests.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
