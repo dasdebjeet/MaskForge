@@ -52,7 +52,7 @@ export function buildDatasetReadinessReport(
       if (!annotation) return;
       let hasValidLabel = false;
 
-      (annotation.vectorObjects ?? []).forEach((item, index) => {
+      (annotation.vectorObjects ?? []).forEach(item => {
         const classRecord = classById.get(item.classId);
         if (!classRecord || classRecord.value !== item.classValue || classByValue.get(item.classValue)?.id !== item.classId) {
           invalidClassReferences += 1;
