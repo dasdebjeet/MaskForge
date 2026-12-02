@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Restore the Dataset Project Access section styling with readable linked-project rows, clear connection status, a dedicated project-link control, and responsive mobile layouts.
+
 ### Improved
 - Replace the narrow Dataset sidebar with a full-width responsive collection browser, using clear collection cards and compact image/project counts across desktop, tablet and mobile. Keep project access and dataset controls aligned with the shared dark/orange design system.
 - Use one accessible custom dropdown component across dataset controls, image-library filters/statuses, and project task selection.
