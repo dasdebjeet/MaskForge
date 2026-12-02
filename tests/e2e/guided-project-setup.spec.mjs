@@ -51,8 +51,8 @@ test("new projects can move through the guided setup and resume after annotation
 
   await expect(dialog.getByText("Create your annotations.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Open Annotation Studio/ })).toBeEnabled();
-  await expect(dialog.getByRole("button", { name: /Annotate guided-image.png/ })).toBeVisible();
-  await dialog.getByRole("button", { name: /Annotate guided-image.png/ }).click();
+  await expect(dialog.getByRole("button", { name: /guided-image.png.*Annotate/ })).toBeVisible();
+  await dialog.getByRole("button", { name: /guided-image.png.*Annotate/ }).click();
   await expect(page.locator(".studio-vector-layer")).toBeVisible();
   await page.getByRole("button", { name: "Back to dataset" }).click();
 
