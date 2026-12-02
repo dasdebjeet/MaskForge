@@ -97,7 +97,8 @@ function buildNearDuplicateGroups(
       id: members.map(item => item.id).sort().join(":"),
       images: members.map(({ id, name, split }) => ({ id, name, split })),
       maxDistance: Math.max(...distances),
-      similarity: Math.round((1 - Math.max(...distances) / 64) * 100),\n      crossSplitLeakage: new Set(members.map(item => item.split).filter(split => split !== "unassigned")).size > 1,
+      similarity: Math.round((1 - Math.max(...distances) / 64) * 100),
+      crossSplitLeakage: new Set(members.map(item => item.split).filter(split => split !== "unassigned")).size > 1,
     };
   }).sort((a, b) => b.images.length - a.images.length);
 }
