@@ -2117,7 +2117,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .dataset-readiness-state strong { color:var(--bone); font-size:12px; font-weight:600; }
 .dataset-readiness-state span { color:var(--muted,#92938e); font-size:10px; }
 .dataset-readiness-state > small { margin-left:auto; color:var(--muted,#92938e); font-size:10px; }
-.dataset-readiness-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-top:14px; }
+.dataset-readiness-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:8px; margin-top:14px; }
 .dataset-readiness-metrics > div { display:grid; gap:4px; min-width:0; padding:10px; border:1px solid rgba(255,255,255,.07); border-radius:7px; background:rgba(255,255,255,.018); }
 .dataset-readiness-metrics strong { color:var(--bone); font:500 18px var(--display); font-variant-numeric:tabular-nums; }
 .dataset-readiness-metrics span { color:var(--muted,#92938e); font-size:9px; line-height:1.4; }
