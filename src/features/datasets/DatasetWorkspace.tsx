@@ -84,6 +84,9 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const totalBytes = datasetImages.reduce((total, image) => total + image.size, 0);
   const assignedCount = splitCounts.train + splitCounts.validation + splitCounts.test;
   const assignedPercent = datasetImages.length ? Math.round(assignedCount / datasetImages.length * 100) : 0;
+  const splitRatioTotal = splitRatios.train + splitRatios.validation + splitRatios.test;
+  const splitRatiosValid = splitRatioTotal === 100 && Object.values(splitRatios).every(value => Number.isInteger(value) && value >= 0 && value <= 100);
+  const splitPreviewCounts = splitRatiosValid ? getSplitAllocation(datasetImages.length, splitRatios) : null;
   const [annotationAnalytics, setAnnotationAnalytics] = useState<Awaited<ReturnType<typeof getDatasetProjectAnnotationAnalytics>>>([]);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const datasetImageIds = useMemo(() => datasetImages.map(image => image.id), [datasetImages]);
@@ -338,18 +341,18 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
         <div className="dataset-auto-split-ratios">
           {(["train", "validation", "test"] as const).map(split => <label key={split} className="dataset-create-modal-field"><span>{splitLabels[split]} (%)</span><input type="number" min="0" max="100" step="1" value={splitRatios[split]} onChange={event => setSplitRatios(current => ({ ...current, [split]: event.target.value === "" ? 0 : Number(event.target.value) }))}/></label>)}
         </div>
-        <div className={"dataset-auto-split-total" + (splitRatios.train + splitRatios.validation + splitRatios.test === 100 ? " valid" : " invalid")}><span>Total ratio</span><strong>{splitRatios.train + splitRatios.validation + splitRatios.test}% {splitRatios.train + splitRatios.validation + splitRatios.test === 100 ? "· Valid" : "· Must equal 100%"}</strong></div>
+        <div className={"dataset-auto-split-total" + (splitRatiosValid ? " valid" : " invalid")}><span>Total ratio</span><strong>{splitRatioTotal}% {splitRatiosValid ? "· Valid" : "· Must equal 100%"}</strong></div>
         <div className="dataset-auto-split-preview">
           <div className="dataset-auto-split-preview-head"><strong>Allocation preview</strong><span>{datasetImages.length.toLocaleString()} images</span></div>
-          <div className="dataset-auto-split-preview-bar"><i className="train" style={{ width: splitRatios.train + "%" }}/><i className="validation" style={{ width: splitRatios.validation + "%" }}/><i className="test" style={{ width: splitRatios.test + "%" }}/></div>
-          <div className="dataset-auto-split-preview-counts"><span>Train <b>{getSplitAllocation(datasetImages.length, splitRatios).train}</b></span><span>Validation <b>{getSplitAllocation(datasetImages.length, splitRatios).validation}</b></span><span>Test <b>{getSplitAllocation(datasetImages.length, splitRatios).test}</b></span></div>
+          <div className="dataset-auto-split-preview-bar"><i className="train" style={{ width: (splitRatiosValid ? splitRatios.train : 0) + "%" }}/><i className="validation" style={{ width: (splitRatiosValid ? splitRatios.validation : 0) + "%" }}/><i className="test" style={{ width: (splitRatiosValid ? splitRatios.test : 0) + "%" }}/></div>
+          <div className="dataset-auto-split-preview-counts"><span>Train <b>{splitPreviewCounts?.train ?? "—"}</b></span><span>Validation <b>{splitPreviewCounts?.validation ?? "—"}</b></span><span>Test <b>{splitPreviewCounts?.test ?? "—"}</b></span></div>
         </div>
         <label className="dataset-auto-split-shuffle"><input type="checkbox" checked={shuffleBeforeSplit} onChange={event => setShuffleBeforeSplit(event.target.checked)}/><span><strong>Shuffle before splitting</strong><small>Randomize image order using a reproducible seed.</small></span></label>
         {shuffleBeforeSplit && <label className="dataset-create-modal-field dataset-auto-split-seed">Random seed<input type="number" min="0" max="2147483647" step="1" value={splitSeed} onChange={event => setSplitSeed(Math.max(0, Math.min(2147483647, Number(event.target.value) || 0)))}/></label>}
         <p className="dataset-auto-split-warning">Applying this will replace the current split assignment for every image in this dataset. Other datasets using the same images are not affected.</p>
         <div className="dataset-create-modal-actions">
           <button className="dataset-secondary-button" type="button" disabled={busy} onClick={() => setShowAutoSplitModal(false)}>Cancel</button>
-          <button className="dataset-primary-button" type="submit" disabled={busy || !datasetImages.length || splitRatios.train + splitRatios.validation + splitRatios.test !== 100 || Object.values(splitRatios).some(value => !Number.isInteger(value) || value < 0 || value > 100)}>{busy ? "Assigning…" : "Apply split"}</button>
+          <button className="dataset-primary-button" type="submit" disabled={busy || !datasetImages.length || !splitRatiosValid}>{busy ? "Assigning…" : "Apply split"}</button>
         </div>
       </form>
     </div>}
