@@ -1,7 +1,8 @@
 export type ProjectTaskType = "object-detection" | "instance-segmentation" | "semantic-segmentation" | "classification";
 export type ProjectRecord = { id: string; name: string; description: string; taskType?: ProjectTaskType; archivedAt?: number; classes?: AnnotationClass[]; createdAt: number; updatedAt: number };
 export type DatasetSplit = "unassigned" | "train" | "validation" | "test";
-export type DatasetRecord = { id: string; projectId?: string; projectIds?: string[]; name: string; description?: string; imageCount: number; createdAt: number; updatedAt?: number };
+export type DatasetSplitConfig = { train: number; validation: number; test: number; shuffle: boolean; seed: number; assignedAt: number };
+export type DatasetRecord = { id: string; projectId?: string; projectIds?: string[]; name: string; description?: string; imageCount: number; createdAt: number; updatedAt?: number; splitConfig?: DatasetSplitConfig };
 export type ProjectDatasetLink = { id: string; projectId: string; datasetId: string; createdAt: number };
 export type ImageWorkflowStatus = "unannotated" | "in-progress" | "annotated" | "needs-review";
 export type ImagePreviewRecord = { id: string; projectId: string; datasetId: string; projectIds?: string[]; datasetIds?: string[]; splitByDataset?: Record<string, DatasetSplit>; name: string; mimeType: string; size: number; width: number; height: number; createdAt: number; thumbnail: Blob; workflowStatus?: ImageWorkflowStatus; workflowUpdatedAt?: number };
