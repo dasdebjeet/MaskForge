@@ -20,6 +20,7 @@ export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) 
   const [progress, setProgress] = useState(0);
   const [report, setReport] = useState<DatasetHealthReport | null>(null);
   const [updatingImageId, setUpdatingImageId] = useState("");
+  const [correctionError, setCorrectionError] = useState("");
   const cancelled = useRef(false);
 
   async function runScan() {
@@ -48,7 +49,9 @@ export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) 
   const splitOptions: DropdownOption[] = [{ value: "train", label: "Train" }, { value: "validation", label: "Validation" }, { value: "test", label: "Test" }, { value: "unassigned", label: "Unassigned" }];
   async function correctSplit(imageId: string, split: string) {
     setUpdatingImageId(imageId);
+    setCorrectionError("");
     try { await onUpdateSplit(imageId, split as DatasetSplit); setReport(null); }
+    catch (error) { setCorrectionError(error instanceof Error ? error.message : "Could not update the split assignment."); }
     finally { setUpdatingImageId(""); }
   }
 
@@ -151,6 +154,7 @@ export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) 
           {!hasFindings && !report.cancelled && <p className="dataset-health-clean">No missing originals, unreadable files, preview errors, dimension mismatches, exact duplicates or near-duplicate images were detected.</p>}
           {report.cancelled && <p className="dataset-health-note">Partial results only. Run the scan again to check the remaining images.</p>}
           {updatingImageId && <p className="dataset-health-note">Updating split assignment…</p>}
+          {correctionError && <p className="dataset-health-note" role="alert">{correctionError}</p>}
         </div>
       )}
     </section>
