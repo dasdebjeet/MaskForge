@@ -1,6 +1,7 @@
 import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
 import { importAnnotationFile } from "./annotationFormats";
 import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
+import { rasterizeVectorAnnotations } from "./vectorOperations";
 
 export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
 export type DatasetImage = { id:string; name:string; width:number; height:number; mimeType:string; original:Blob; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
@@ -526,4 +527,118 @@ export async function importSingleImageDatasetFormat(files: File[], format: Data
   if (item.width && image.width && item.width !== image.width || item.height && image.height && item.height !== image.height) throw new Error("The annotation image dimensions do not match the currently open image.");
   if (!item.bundle.annotations.length) throw new Error("No valid vector annotations were found in this file.");
   return item.bundle;
+}
+
+
+export type SemanticSplitDatasetImage = SplitDatasetImage & { semanticMask: Uint8Array };
+
+/** Encode class IDs as opaque grayscale RGB pixels (0 = background) for broad framework compatibility. */
+async function encodeSemanticMaskPng(mask: Uint8Array, width: number, height: number): Promise<Blob> {
+  if (mask.length !== width * height) throw new Error("A semantic mask does not match its source image dimensions.");
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This browser could not create a semantic mask PNG.");
+  const pixels = context.createImageData(width, height);
+  for (let index = 0; index < mask.length; index += 1) {
+    const value = mask[index];
+    const offset = index * 4;
+    pixels.data[offset] = value;
+    pixels.data[offset + 1] = value;
+    pixels.data[offset + 2] = value;
+    pixels.data[offset + 3] = 255;
+  }
+  context.putImageData(pixels, 0, 0);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not encode a semantic mask PNG.")), "image/png");
+  });
+}
+
+/**
+ * Package semantic-segmentation images and single-channel-equivalent class-ID PNG masks.
+ * Pixel values are stable project class values; 0 is background. Later vector annotations
+ * win in overlaps, matching the Annotation Studio rasterizer's documented rule.
+ */
+export async function createSemanticSegmentationDatasetArchive(
+  images: SemanticSplitDatasetImage[],
+  datasetName: string,
+  classes: AnnotationClass[],
+): Promise<Blob> {
+  if (!images.length) throw new Error("There are no images to export.");
+  if (!images.some(image => image.split === "train")) throw new Error("At least one image must be assigned to the Train split.");
+  if (!classes.length) throw new Error("The selected project has no classes. Add at least one class before exporting.");
+  if (classes.some(cls => !Number.isInteger(cls.value) || cls.value < 1 || cls.value > 255)) {
+    throw new Error("Semantic mask class values must be unique integers from 1 to 255. Value 0 is reserved for background.");
+  }
+  if (new Set(classes.map(cls => cls.id)).size !== classes.length || new Set(classes.map(cls => cls.value)).size !== classes.length) {
+    throw new Error("The project's class palette contains duplicate IDs or class values.");
+  }
+  const names = images.map(image => baseName(image.name).toLowerCase());
+  if (new Set(names).size !== names.length) throw new Error("This dataset contains duplicate image filenames. Rename duplicates before exporting.");
+  const maskStems = images.map(image => stem(baseName(image.name)).toLowerCase());
+  if (new Set(maskStems).size !== maskStems.length) throw new Error("Image filenames with the same name but different extensions would overwrite semantic masks. Rename those files before exporting.");
+  const classValues = new Set(classes.map(cls => cls.value));
+  const root = safe(datasetName) || "maskforge-dataset";
+  const entries: ZipEntry[] = [];
+  const addText = (name: string, value: string) => entries.push(textEntry(root + "/" + name, value));
+  const addBlob = async (name: string, blob: Blob) => entries.push({ name: root + "/" + name, data: new Uint8Array(await blob.arrayBuffer()) });
+  const splitNames = ["train", "validation", "test"] as const;
+  const splitCounts = Object.fromEntries(splitNames.map(split => [split, images.filter(image => image.split === split).length]));
+  const hashes = new Map<string, string>();
+  for (const image of images) {
+    if (image.semanticMask.length !== image.width * image.height) {
+      throw new Error("The generated semantic mask dimensions do not match " + image.name + ".");
+    }
+    for (const value of image.semanticMask) {
+      if (value !== 0 && !classValues.has(value)) {
+        throw new Error("The semantic mask for " + image.name + " contains an unknown class ID (" + value + ").");
+      }
+    }
+    hashes.set(image.id, await hashBlob(image.original));
+  }
+  addText("classes.json", json({
+    format: "maskforge-semantic-segmentation",
+    version: 1,
+    background: { id: 0, name: "background" },
+    pixelEncoding: "8-bit grayscale class IDs stored as opaque PNG RGB pixels with equal R, G and B channels",
+    overlapPolicy: "Later annotation records overwrite earlier annotations.",
+    classes: classOrder(classes).map(cls => ({ pixelValue: cls.value, id: cls.id, name: cls.name, color: cls.color })),
+  }));
+  addText("maskforge-export-metadata.json", json({
+    format: "maskforge-semantic-segmentation-dataset",
+    version: 1,
+    datasetName,
+    taskType: "semantic-segmentation",
+    createdAt: new Date().toISOString(),
+    splitCounts,
+    classes: classOrder(classes).map(cls => ({ pixelValue: cls.value, id: cls.id, name: cls.name })),
+    images: images.map(image => ({
+      id: image.id,
+      fileName: baseName(image.name),
+      maskFile: "masks/" + image.split + "/" + stem(baseName(image.name)) + ".png",
+      width: image.width,
+      height: image.height,
+      split: image.split,
+      sha256: hashes.get(image.id),
+    })),
+  }));
+  addText("README.txt", [
+    "MaskForge semantic-segmentation dataset",
+    "",
+    "images/<split>/ contains source images.",
+    "masks/<split>/ contains pixel-label PNG files with matching filename stems.",
+    "classes.json maps pixel values to project classes. Pixel value 0 is background.",
+    "Mask PNGs are opaque grayscale-equivalent RGB images: R, G and B each contain the class ID.",
+    "Unlabelled pixels are 0. Overlapping vector annotations use the later annotation in saved order.",
+    "Train, validation and test membership is taken from the dataset's saved split assignments.",
+    "",
+  ].join("\n"));
+  for (const image of images) {
+    const fileName = baseName(image.name);
+    await addBlob("images/" + image.split + "/" + fileName, image.original);
+    const maskBlob = await encodeSemanticMaskPng(image.semanticMask, image.width, image.height);
+    await addBlob("masks/" + image.split + "/" + stem(fileName) + ".png", maskBlob);
+  }
+  return zipStore(entries);
 }
