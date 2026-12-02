@@ -5,6 +5,12 @@
 
 ## Unreleased
 
+### Changed
+- Extend responsive behaviour across the full application: dashboard, project workspace, datasets, image library, placeholder views, standalone annotation entry, annotation canvas, class panel, tool dock, export menus, and dialogs. Add large-screen layouts, tablet reflow, narrow-phone handling, landscape optimisations, safe-area support, and touch-friendly targets.
+- Keep every dashboard project card visible at tablet widths; reflow annotation classes beside the canvas on desktop and below it on tablet/mobile.
+
+
+
 ### Added
 - Add immutable MaskForge Dataset Snapshot v1 exports with embedded original images, SHA-256 checksums, dataset-scoped split assignments, linked-project class palettes and project-isolated annotations. Persist snapshot bundles in IndexedDB export history and allow prior snapshots to be downloaded again. Block export while images remain unassigned and stop packaging if any original is missing.
 
