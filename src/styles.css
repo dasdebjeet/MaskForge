@@ -3346,7 +3346,6 @@ body.modal-open {
     flex:0 0 34px;
     width:100%;
     height:34px;
-    min-height:34px;
     max-height:34px;
     padding:0 9px;
     align-items:center;
@@ -3428,4 +3427,22 @@ body.modal-open {
   .dataset-page .dataset-contents-section .dataset-v2-image-list > .dataset-studio-image-row {
     height:174px;
   }
+}
+
+
+/* Keep auto-split options aligned as a single row in every split dialog. */
+.dataset-auto-split-options {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(140px,180px);
+  align-items:center;
+  gap:12px;
+}
+.dataset-auto-split-options .dataset-auto-split-shuffle { min-width:0; }
+.dataset-auto-split-options .dataset-auto-split-seed { min-width:0; }
+.dataset-auto-split-options .dataset-auto-split-seed input { max-width:none; }
+.dataset-gallery-modal .dataset-gallery-toolbar .dataset-auto-split-trigger { flex:0 0 auto; }
+@media (max-width:420px) {
+  .dataset-auto-split-options { grid-template-columns:minmax(0,1fr) minmax(112px,140px); gap:8px; }
+  .dataset-auto-split-options .dataset-auto-split-shuffle { gap:7px; }
+  .dataset-auto-split-options .dataset-auto-split-shuffle small { line-height:1.35; }
 }
