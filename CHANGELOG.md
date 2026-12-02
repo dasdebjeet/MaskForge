@@ -7,6 +7,8 @@
 ## Unreleased
 
 ### Improved
+- Refine the guided annotation workspace action and add clear pen-tool iconography to per-image Annotate actions.
+- Add Select all / Clear selection for the currently visible Image Library results in Dataset preparation, and align dataset secondary and danger actions to a 35px minimum height.
 - Refine the guided annotation step with a clear workspace call-to-action, aligned dataset summary, and consistent image rows without scattered navigation arrows.
 - Add a prominent Open Annotation Studio action to guided project setup and concise per-image Annotate actions, both opening the existing project- and dataset-scoped annotation flow.
 
