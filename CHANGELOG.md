@@ -6,6 +6,10 @@
 ## Unreleased
 
 ### Added
+- Add immutable MaskForge Dataset Snapshot v1 exports with embedded original images, SHA-256 checksums, dataset-scoped split assignments, linked-project class palettes and project-isolated annotations. Persist snapshot bundles in IndexedDB export history and allow prior snapshots to be downloaded again. Block export while images remain unassigned and stop packaging if any original is missing.
+
+
+### Added
 - Add task-aware dataset annotation validation for object detection, semantic segmentation and instance segmentation, including image-boundary checks, per-project findings and an explicit classification-schema limitation.
 
 ### Added
