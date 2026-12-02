@@ -23,8 +23,11 @@ test("new projects can move through the guided setup and resume after annotation
 
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(page.locator("#guided-task-type")).toHaveValue("instance-segmentation");
-  await page.locator("#guided-task-type").selectOption("semantic-segmentation");
+  const instanceTask = dialog.getByRole("button", { name: /Instance segmentation/ });
+  const semanticTask = dialog.getByRole("button", { name: /Semantic segmentation/ });
+  await expect(instanceTask).toHaveAttribute("aria-pressed", "true");
+  await semanticTask.click();
+  await expect(semanticTask).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Next" }).click();
 
   await expect(dialog.getByText("Bring in your images.")).toBeVisible();

@@ -150,11 +150,26 @@ export function GuidedProjectWizard({
 
           {step === 1 && <div className="guided-wizard-panel">
             <div className="guided-wizard-project"><span>PROJECT</span><strong>{project.name}</strong><small>{project.description || "No description added"}</small></div>
-            <label className="guided-field-label" htmlFor="guided-task-type">COMPUTER VISION TASK</label>
-            <select id="guided-task-type" value={taskType} onChange={event => setTaskType(event.target.value as ProjectTaskType)}>
-              {taskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-            <p className="guided-field-hint">{taskOptions.find(option => option.value === taskType)?.detail}</p>
+            <div className="guided-task-heading">
+              <span className="guided-field-label">COMPUTER VISION TASK</span>
+              <span className="guided-required-note">Choose one</span>
+            </div>
+            <div className="guided-task-options" role="group" aria-label="Computer vision task">
+              {taskOptions.map((option, index) => (
+                <button
+                  key={option.value}
+                  className={taskType === option.value ? "guided-task-option selected" : "guided-task-option"}
+                  type="button"
+                  aria-pressed={taskType === option.value}
+                  onClick={() => setTaskType(option.value)}
+                >
+                  <span className="guided-task-option-top"><span className="guided-task-index">0{index + 1}</span><span className="guided-task-radio" /></span>
+                  <strong>{option.label}</strong>
+                  <small>{option.detail}</small>
+                </button>
+              ))}
+            </div>
+            <p className="guided-field-hint">You can change this task configuration later in project settings.</p>
           </div>}
 
           {step === 2 && <div className="guided-wizard-panel">
