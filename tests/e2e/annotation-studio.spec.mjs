@@ -55,6 +55,22 @@ test("draw, select, delete, undo and redo a rectangle", async ({ page }) => {
   await page.mouse.click(centre.x, centre.y);
   const deleteButton = page.getByRole("button", { name: "Delete selected" });
   await expect(deleteButton).toBeEnabled();
+
+  await page.mouse.move(centre.x, centre.y);
+  await page.mouse.down();
+  await page.mouse.move(centre.x + 24, centre.y + 12, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Preview Annotations" }).click();
+  await page.getByRole("button", { name: "maskforge JSON" }).click();
+  const movedBundle = JSON.parse(await page.locator(".studio-preview-code pre").textContent());
+  expect(movedBundle.annotations[0].geometry.x).toBeGreaterThan(0);
+  const movedX = movedBundle.annotations[0].geometry.x;
+  await page.getByRole("button", { name: "Close preview" }).click();
+
+  await page.mouse.move(centre.x + 24, centre.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(centre.x + 24, centre.y + 12, { steps: 2 });
+  await page.mouse.up();
   await deleteButton.click();
   await expect(page.locator(".studio-mask-format")).toContainText("VECTOR OBJECTS · 0");
 
