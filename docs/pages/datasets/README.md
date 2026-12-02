@@ -12,6 +12,15 @@ It is intentionally different from Images:
 
 A dataset references images from the Image Library. It must not create another copy of the original image file.
 
+## Automatic split assignment
+
+- Dataset Contents includes an Auto split action for the selected collection.
+- Default allocation is 80% Train, 10% Validation and 10% Test; whole-number ratios are editable and must total 100%.
+- The preview uses largest-remainder rounding so every image is assigned exactly once, including small datasets.
+- Optional shuffle uses a persisted random seed, making the generated ordering reproducible. Disabling shuffle preserves the current dataset image order.
+- Applying a split replaces assignments only for the selected dataset membership; images shared with other datasets retain their other split values.
+- The operation is committed atomically and records its ratio, shuffle and seed configuration on the dataset.
+
 ## Inputs
 
 - Existing image assets from the global Image Library.
