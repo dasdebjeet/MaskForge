@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Documentation
+- Added a documentation index with the end-to-end MaskForge workflow and the image/dataset/project/annotation relationship diagram.
+- Added page-level READMEs for Overview, Projects, Images, Datasets, Annotation Studio and Experiments.
+- Added current-versus-target workflow diagrams and explicit implemented/partial/planned status notes, including Dataset page ownership boundaries and quality-control gaps.
+
+## Unreleased
+
 ### Fixed
 - Restore the Dataset Project Access section styling with readable linked-project rows, clear connection status, a dedicated project-link control, and responsive mobile layouts.
 

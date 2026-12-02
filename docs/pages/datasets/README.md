@@ -1,0 +1,138 @@
+# Datasets page
+
+## Purpose
+
+Datasets is the **Dataset Preparation & Quality Control** workspace. It assembles reusable collections of image assets for computer-vision tasks, manages each image's train/validation/test assignment, controls which projects can use a collection, and checks basic asset integrity.
+
+It is intentionally different from Images:
+
+- **Images** manages original assets and their metadata.
+- **Datasets** decides which assets belong together for a particular ML task and how they are split.
+- **Annotation Studio** creates the labels attached to images within a project context.
+
+A dataset references images from the Image Library. It must not create another copy of the original image file.
+
+## Inputs
+
+- Existing image assets from the global Image Library.
+- Dataset name and optional description.
+- Selected images to add to or remove from the collection.
+- Train, validation, test or unassigned split choice for each dataset membership.
+- Projects that should have access to the dataset.
+- Original image blobs, thumbnails and metadata used by the health scanner.
+
+## Current workflow
+
+This is the workflow the Dataset page supports in the current implementation.
+
+```mermaid
+flowchart TD
+    A[Open Datasets] --> B[Load reusable dataset collections]
+    B --> C{Any dataset exists?}
+    C -- No --> D[Create dataset with name and description]
+    C -- Yes --> E[Select an existing collection]
+    D --> E
+    E --> F[Add images from Image Library]
+    F --> G[Store membership reference; do not copy original]
+    G --> H[Assign each image to Train / Validation / Test / Unassigned]
+    H --> I[Review split distribution and collection totals]
+    I --> J[Link one or more Projects]
+    J --> K[Open collection images in Annotation Studio]
+    I --> L[Run Dataset Health Check]
+    L --> M{Integrity issues found?}
+    M -- Yes --> N[Inspect missing, unreadable, mismatched or duplicate assets]
+    N --> O[Resolve source asset or membership issue]
+    O --> L
+    M -- No --> P[Keep integrity report as a preparation result]
+```
+
+## Intended end-to-end dataset lifecycle
+
+The next diagram is the product target, not a claim that every stage is already available inside this page.
+
+```mermaid
+flowchart TD
+    A[Input: raw image files] --> B[Image Library: validate and store originals]
+    B --> C[Create a dataset for one CV task]
+    C --> D[Curate image membership]
+    D --> E[Assign train / validation / test splits]
+    E --> F[Link dataset to project]
+    F --> G[Annotation Studio: create classes and labels]
+    G --> H[Annotation readiness checks]
+    H --> I[Dataset quality control]
+    I --> J{Ready for export?}
+    J -- No --> K[Fix missing labels, invalid geometry, duplicates or split leakage]
+    K --> H
+    J -- Yes --> L[Export dataset archive and manifest]
+    L --> M[External training / evaluation pipeline]
+    M --> N[Future: track experiment and model lineage]
+```
+
+## Responsibilities
+
+### Implemented
+
+- Create a reusable dataset with a name and optional description.
+- Browse and select a collection from the full-width collection browser.
+- Add existing Image Library assets to a dataset without copying their original blobs.
+- Remove an image from one dataset while keeping the global original asset.
+- Assign per-dataset train, validation, test or unassigned splits.
+- View collection image totals, storage size, split distribution and assignment percentage.
+- Link a dataset to multiple projects and unlink a project without deleting the dataset.
+- Open collection images in the project-specific Annotation Studio context.
+- Run a cancellable dataset health scan with progress.
+- Detect missing originals, unreadable originals, file-size mismatches, dimension mismatches, broken thumbnails, storage-read errors and exact SHA-256 duplicates.
+
+### Not yet implemented on this page
+
+- Annotation coverage and class distribution as first-class dataset analytics.
+- Annotation-readiness validation (for example, missing labels, invalid geometry or task/class mismatch).
+- Train/validation/test leakage checks across duplicate or near-duplicate images.
+- Immutable dataset versions and reproducible snapshots.
+- A complete export-readiness gate and export manifest directly from the Dataset workspace.
+- Dataset deletion/archive lifecycle controls.
+
+Dataset-wide format-specific archive export/import exists in the annotation/export workflow; it is not yet a complete Dataset-page readiness workflow. See [Annotation Studio](../annotation-studio/README.md).
+
+## Outputs
+
+The current Dataset page produces and maintains:
+
+- Dataset metadata (name, description and timestamps).
+- Image-to-dataset membership references.
+- Per-dataset split assignments.
+- Dataset-to-project access links.
+- Collection counts and split summaries.
+- A health report for the selected collection.
+
+The intended final output is a validated, reproducible training dataset containing source images, labels, class metadata, split definitions and an export manifest.
+
+## Data ownership and dependencies
+
+- UI: `src/features/datasets/DatasetWorkspace.tsx`.
+- Health UI and scanner: `DatasetHealthPanel.tsx` and `datasetHealth.ts`.
+- Types: `DatasetRecord`, `DatasetSplit`, `ProjectDatasetLink` and image membership metadata in `types.ts`.
+- Persistence: `datasets`, `images`, `projectDatasetLinks` and project annotation stores in `src/storage/database.ts`.
+- Original image blobs remain owned by the Image Library storage layer.
+- Split assignment is keyed by dataset membership, not globally on the image.
+- Annotation records are scoped to project + image, not dataset alone.
+
+## Quality-control principles
+
+1. Do not treat a successful file-integrity scan as proof that annotations are correct.
+2. Do not mark a dataset training-ready until annotation and split checks exist.
+3. Keep the test split isolated from training and pseudo-label selection.
+4. Detect duplicate content across splits before claiming there is no data leakage.
+5. Preserve the source image and all other dataset memberships when removing one membership.
+6. Keep annotations isolated when the same dataset is linked to multiple projects.
+
+## Current status
+
+- **Implemented:** reusable collections, membership, split assignment, project access and basic asset health checks.
+- **Partial:** preparation analytics and annotation readiness are not yet complete.
+- **Planned:** leakage checks, class/annotation analytics, dataset versioning and export readiness.
+- **Needs QA:** shared membership, project linking/unlinking, split isolation, migrations and scan cancellation need browser verification.
+
+## Product rule
+
+The Dataset page should answer: **“Is this the right set of images for this ML task, are they organised correctly, and what still prevents this dataset from being trusted?”** It should not become a duplicate image gallery.
