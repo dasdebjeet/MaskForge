@@ -21,6 +21,16 @@ A dataset references images from the Image Library. It must not create another c
 - Projects that should have access to the dataset.
 - Original image blobs, thumbnails and metadata used by the health scanner.
 
+
+## Page layout
+
+The selected dataset workspace is arranged as a responsive two-column layout beneath the page title:
+
+- **Main column (about 80%):** global dataset summary, collection overview and per-project annotation coverage, image contents with compact thumbnails and split controls, annotation readiness, and file-integrity health checks.
+- **Sidebar (about 20%):** create-collection action, compact reusable collection cards, and project access controls for the selected collection.
+- The sidebar moves below the main workspace on tablet and mobile widths. Existing section components and their styling are reused; the layout does not introduce a separate visual system.
+- Creating a collection opens a modal for its name and optional description.
+
 ## Current workflow
 
 This is the workflow the Dataset page supports in the current implementation.
