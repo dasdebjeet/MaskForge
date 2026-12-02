@@ -4846,6 +4846,16 @@ body {
   border-radius: 8px;
 }
 .guided-annotation-summary strong { color: var(--wizard-text); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+.guided-open-studio { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 12px 13px; color: #f2e9e4; text-align: left; background: linear-gradient(110deg, #3a2d29, #292b30); border: 1px solid #795244; border-radius: 8px; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.guided-open-studio:hover:not(:disabled) { background: linear-gradient(110deg, #46342e, #303239); border-color: var(--wizard-accent); }
+.guided-open-studio:focus-visible { outline: 2px solid var(--wizard-accent); outline-offset: 3px; }
+.guided-open-studio:disabled { opacity: .45; cursor: not-allowed; }
+.guided-open-studio > span { display: flex; align-items: center; gap: 11px; }
+.guided-open-studio > span > svg { color: var(--wizard-accent); }
+.guided-open-studio > span > span { display: flex; flex-direction: column; gap: 3px; }
+.guided-open-studio strong { color: #f2e9e4; font-size: 11px; font-weight: 650; }
+.guided-open-studio small { color: #aeb4bd; font-size: 9px; }
+.guided-open-studio > svg { color: var(--wizard-accent); }
 .guided-annotation-list { display: flex; flex-direction: column; gap: 6px; max-height: 250px; overflow-y: auto; }
 .guided-annotation-list button {
   min-width: 0;
@@ -4864,6 +4874,7 @@ body {
 .guided-annotation-list img { width: 44px; height: 36px; flex: 0 0 auto; border-radius: 5px; object-fit: cover; }
 .guided-annotation-list span { min-width: 0; flex: 1; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .guided-annotation-list svg { flex: 0 0 auto; color: var(--wizard-accent); }
+.guided-annotate-action { display: inline-flex; align-items: center; gap: 5px; color: #e9a18a; font-size: 9px; font-weight: 650; }
 .guided-finish-list { display: flex; flex-direction: column; gap: 0; }
 .guided-finish-list > div {
   min-width: 0;
