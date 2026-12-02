@@ -2151,7 +2151,6 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   border:1px solid #343941;
   border-radius:5px;
   background:#1d2025;
-  box-shadow:0 8px 22px rgba(0,0,0,.12);
 }
 .dataset-page-sidebar .section-kicker {
   color:#bd927b;
