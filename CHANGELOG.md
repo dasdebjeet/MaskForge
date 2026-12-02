@@ -1,3 +1,4 @@
+- Keep the Dataset workspace's 70/30 main/sidebar split through laptop widths, stacking the sidebar only below 820px.
 # Changelog
 
 ## Unreleased
