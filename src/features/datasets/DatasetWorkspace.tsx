@@ -157,11 +157,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
         <div><h1>Datasets,<br /><em>in good order.</em></h1><p>Build reusable image collections for computer-vision work. Keep assets organised, splits balanced, and project access clear.</p></div>
         <div className="dataset-total-pill"><Database size={14}/><strong>{datasets.length.toString().padStart(2, "0")}</strong><span>COLLECTIONS</span></div>
       </div>
-      <div className="dataset-page-summary">
-        <div><span>IMAGE ASSETS</span><strong>{images.length.toLocaleString()}</strong><small>Available in your global library</small></div>
-        <div><span>DATASETS</span><strong>{datasets.length.toLocaleString()}</strong><small>Reusable collections</small></div>
-        <div><span>PROJECT LINKS</span><strong>{links.length.toLocaleString()}</strong><small>Dataset access connections</small></div>
-      </div>
+
     </header>
 
 
