@@ -371,14 +371,11 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             const split = image.splitByDataset?.[activeDataset.id] ?? "unassigned";
             const linkedProjectId = linkedProjects[0]?.id;
             const scopedImage = linkedProjectId ? { ...image, projectId: linkedProjectId, datasetId: activeDataset.id } : image;
-            return <article className="dataset-gallery-card" key={image.id}>
-              <img src={image.thumbnailUrl} alt={image.name} loading="lazy"/>
-              <div className="dataset-gallery-card-info"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} · {formatBytes(image.size)}</small></div>
-              <div className="dataset-gallery-card-actions">
-                <span className={"dataset-split-tag " + split}>{splitLabels[split]}</span>
+            return <article className="dataset-v2-image-row dataset-studio-image-row" key={image.id}>
+              <div className="dataset-studio-image-preview"><img src={image.thumbnailUrl} alt={image.name} loading="lazy"/><span className={"dataset-split-tag " + split}>{splitLabels[split]}</span></div>
+              <div className="dataset-v2-image-meta"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} <i>·</i> {formatBytes(image.size)}</small></div>
+              <div className="dataset-studio-image-actions">
                 <CustomDropdown className="dataset-image-split-picker" ariaLabel={"Split for " + image.name} value={split} onChange={value => void setSplit(image.id, value as DatasetSplit)} options={Object.entries(splitLabels).map(([value,label]) => ({ value, label }))}/>
-              </div>
-              <div className="dataset-gallery-card-footer">
                 {linkedProjectId ? <button className="dataset-row-action" aria-label={"Annotate " + image.name} title="Open in annotation studio" onClick={() => onOpenImage(scopedImage, linkedProjectId)}><ArrowUpRight size={15}/></button> : <span className="dataset-v2-link-required">Link a project to annotate</span>}
                 <button className="dataset-row-action dataset-v2-remove-image" type="button" title="Remove from this dataset" aria-label={"Remove " + image.name + " from this dataset"} disabled={busy} onClick={() => void removeImage(image.id)}><X size={14}/></button>
               </div>
