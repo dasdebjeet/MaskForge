@@ -41,9 +41,9 @@ function yoloLine(a:VectorAnnotation,classes:AnnotationClass[],w:number,h:number
   if(x1<=x0||y1<=y0)return "";
   return [ci,((x0+x1)/2/w).toFixed(6),((y0+y1)/2/h).toFixed(6),((x1-x0)/w).toFixed(6),((y1-y0)/h).toFixed(6)].join(" ");
 }
-function cocoBundle(images:DatasetImage[]) {
+function cocoBundle(images:DatasetImage[], includeSegmentation = true, classPalette?: AnnotationClass[], preserveImagePaths = false) {
   const allClasses=new Map<string,AnnotationClass>();
-  images.forEach(image=>image.bundle.classes.forEach(cls=>allClasses.set(cls.id,cls)));
+  (classPalette ?? images.flatMap(image=>image.bundle.classes)).forEach(cls=>allClasses.set(cls.id,cls));
   const orderedClasses=classOrder([...allClasses.values()]);
   const categoryIds=new Map(orderedClasses.map((cls,index)=>[cls.id,index+1]));
   const categories=orderedClasses.map((cls,index)=>({id:index+1,name:cls.name,supercategory:"object",maskforge_id:cls.id,maskforge_value:cls.value}));
@@ -56,12 +56,12 @@ function cocoBundle(images:DatasetImage[]) {
     const x1=Math.max(0,Math.min(image.width,b.x+b.width)),y1=Math.max(0,Math.min(image.height,b.y+b.height));
     const bbox=[x0,y0,Math.max(0,x1-x0),Math.max(0,y1-y0)];
     const area=pts.length>=3?Math.abs(pts.reduce((sum,point,index)=>{const next=pts[(index+1)%pts.length];return sum+point[0]*next[1]-next[0]*point[1];},0))/2:0;
-    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(annotation.classId)??1,segmentation:flat.length?[flat]:[],bbox,area,iscrowd:0,
+    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(annotation.classId)??1,segmentation:includeSegmentation&&flat.length?[flat]:[],bbox,area:includeSegmentation?area:bbox[2]*bbox[3],iscrowd:0,
       maskforge:{id:annotation.id,classId:annotation.classId,classValue:annotation.classValue,instanceId:annotation.instanceId??null,geometry:annotation.geometry}};
   }));
   return {info:{year:new Date().getFullYear(),version:"1.0",description:"maskforge vector annotation dataset",contributor:"maskforge",url:"https://github.com/dasdebjeet/maskforge",date_created:new Date().toISOString()},
     licenses:[{id:0,name:"Unknown License",url:""}],
-    images:images.map((image,index)=>({id:index+1,file_name:image.name,width:image.width,height:image.height,license:0,date_captured:""})),
+    images:images.map((image,index)=>({id:index+1,file_name:preserveImagePaths?image.name:baseName(image.name),width:image.width,height:image.height,license:0,date_captured:""})),
     categories,annotations};
 }
 function vocXml(image:DatasetImage) {
@@ -206,6 +206,63 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
   }
   return zipStore(entries);
 }
+
+export type SplitDatasetImage = DatasetImage & { split: "train" | "validation" | "test" };
+
+/** Build a framework-ready archive using the dataset's saved split assignments (never a generated split). */
+export async function createSplitAwareDatasetArchive(
+  format: "yolo-detection" | "yolo-segmentation" | "coco",
+  images: SplitDatasetImage[],
+  datasetName: string,
+  taskType: "object-detection" | "instance-segmentation",
+): Promise<Blob> {
+  if (!images.length) throw new Error("There are no images to export.");
+  if (images.some(image => image.original.size > 0xffffffff)) throw new Error("An image exceeds the ZIP32 size limit. Split the dataset before exporting.");
+  if (format === "yolo-detection" && taskType !== "object-detection") throw new Error("YOLO detection export requires an Object Detection project.");
+  if (format === "yolo-segmentation" && taskType !== "instance-segmentation") throw new Error("YOLO segmentation export requires an Instance Segmentation project.");
+  const names = images.map(image => baseName(image.name).toLowerCase());
+  if (new Set(names).size !== names.length) throw new Error("This dataset contains duplicate image filenames. Rename duplicates before exporting.");
+  const root = safe(datasetName) || "maskforge-dataset";
+  const entries: ZipEntry[] = [];
+  const addText = (name: string, value: string) => entries.push(textEntry(root + "/" + name, value));
+  const addBlob = async (name: string, blob: Blob) => entries.push({ name: root + "/" + name, data: new Uint8Array(await blob.arrayBuffer()) });
+  const classes = classOrder([...new Map(images.flatMap(image => image.bundle.classes).map(cls => [cls.id, cls])).values()]);
+  if (!classes.length) throw new Error("The selected project has no classes. Add at least one class before exporting.");
+  const splitNames = ["train", "validation", "test"] as const;
+  const splitCounts = Object.fromEntries(splitNames.map(split => [split, images.filter(image => image.split === split).length]));
+  if (!splitCounts.train) throw new Error("At least one image must be assigned to the Train split.");
+  const hashes = new Map<string, string>();
+  for (const image of images) hashes.set(image.id, await hashBlob(image.original));
+  addText("maskforge-export-metadata.json", json({
+    format: "maskforge-framework-dataset", version: 1, datasetName, taskType, exportFormat: format,
+    createdAt: new Date().toISOString(), splitCounts,
+    classes: classes.map((cls, index) => ({ exportId: index, id: cls.id, value: cls.value, name: cls.name })),
+    images: images.map(image => ({ id: image.id, fileName: baseName(image.name), width: image.width, height: image.height, split: image.split, sha256: hashes.get(image.id) })),
+  }));
+
+  if (format === "yolo-detection" || format === "yolo-segmentation") {
+    const namesYaml = classes.map((cls, index) => "  " + index + ": " + JSON.stringify(cls.name)).join("\n");
+    const yaml = "# maskforge dataset export\npath: .\ntrain: images/train\nval: images/validation\n"
+      + (splitCounts.test ? "test: images/test\n" : "")
+      + "maskforge_task: " + (format === "yolo-segmentation" ? "segment" : "detect") + "\nnames:\n" + namesYaml + "\n";
+    addText("data.yaml", yaml);
+    for (const image of images) {
+      const fileName = baseName(image.name);
+      await addBlob("images/" + image.split + "/" + fileName, image.original);
+      const labels = image.bundle.annotations.map(annotation => yoloLine(annotation, classes, image.width, image.height, format === "yolo-segmentation")).filter(Boolean);
+      addText("labels/" + image.split + "/" + stem(fileName) + ".txt", labels.join("\n") + (labels.length ? "\n" : ""));
+    }
+  } else {
+    for (const split of splitNames) {
+      const splitImages = images.filter(image => image.split === split);
+      if (!splitImages.length) continue;
+      addText("annotations/instances_" + split + ".json", json(cocoBundle(splitImages.map(image => ({ ...image, name: "images/" + split + "/" + baseName(image.name) })), taskType === "instance-segmentation", classes, true)));
+      for (const image of splitImages) await addBlob("images/" + split + "/" + baseName(image.name), image.original);
+    }
+  }
+  return zipStore(entries);
+}
+
 export function downloadArchive(blob:Blob,filename:string) {
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
@@ -469,4 +526,136 @@ export async function importSingleImageDatasetFormat(files: File[], format: Data
   if (item.width && image.width && item.width !== image.width || item.height && image.height && item.height !== image.height) throw new Error("The annotation image dimensions do not match the currently open image.");
   if (!item.bundle.annotations.length) throw new Error("No valid vector annotations were found in this file.");
   return item.bundle;
+}
+
+
+export type SemanticSplitDatasetImage = SplitDatasetImage & { semanticMask: Uint8Array };
+
+/** Encode class IDs as opaque grayscale RGB pixels (0 = background) for broad framework compatibility. */
+async function encodeSemanticMaskPng(mask: Uint8Array, width: number, height: number): Promise<Blob> {
+  if (mask.length !== width * height) throw new Error("A semantic mask does not match its source image dimensions.");
+  if (typeof CompressionStream === "undefined") {
+    throw new Error("This browser does not support PNG compression required for single-channel semantic masks.");
+  }
+  const scanlines = new Uint8Array((width + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const rowOffset = y * (width + 1);
+    scanlines[rowOffset] = 0;
+    scanlines.set(mask.subarray(y * width, (y + 1) * width), rowOffset + 1);
+  }
+  const compressedStream = new Blob([blobPart(scanlines)]).stream().pipeThrough(new CompressionStream("deflate"));
+  const compressed = new Uint8Array(await new Response(compressedStream).arrayBuffer());
+  const chunk = (type: string, data: Uint8Array) => {
+    const typeBytes = encoder.encode(type);
+    const checksumInput = new Uint8Array(typeBytes.length + data.length);
+    checksumInput.set(typeBytes);
+    checksumInput.set(data, typeBytes.length);
+    const output = new Uint8Array(12 + data.length);
+    const view = new DataView(output.buffer);
+    view.setUint32(0, data.length, false);
+    output.set(typeBytes, 4);
+    output.set(data, 8);
+    view.setUint32(8 + data.length, crc32(checksumInput), false);
+    return output;
+  };
+  const header = new Uint8Array(13);
+  const headerView = new DataView(header.buffer);
+  headerView.setUint32(0, width, false);
+  headerView.setUint32(4, height, false);
+  header[8] = 8;
+  header[9] = 0;
+  header[10] = 0;
+  header[11] = 0;
+  header[12] = 0;
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const end = new Uint8Array(0);
+  return new Blob([blobPart(signature), blobPart(chunk("IHDR", header)), blobPart(chunk("IDAT", compressed)), blobPart(chunk("IEND", end))], { type: "image/png" });
+}
+
+/**
+ * Package semantic-segmentation images and true 8-bit grayscale class-ID PNG masks.
+ * Pixel values are stable project class values; 0 is background. Later vector annotations
+ * win in overlaps, matching the Annotation Studio rasterizer's documented rule.
+ */
+export async function createSemanticSegmentationDatasetArchive(
+  images: SemanticSplitDatasetImage[],
+  datasetName: string,
+  classes: AnnotationClass[],
+): Promise<Blob> {
+  if (!images.length) throw new Error("There are no images to export.");
+  if (!images.some(image => image.split === "train")) throw new Error("At least one image must be assigned to the Train split.");
+  if (!classes.length) throw new Error("The selected project has no classes. Add at least one class before exporting.");
+  if (classes.some(cls => !Number.isInteger(cls.value) || cls.value < 1 || cls.value > 255)) {
+    throw new Error("Semantic mask class values must be unique integers from 1 to 255. Value 0 is reserved for background.");
+  }
+  if (new Set(classes.map(cls => cls.id)).size !== classes.length || new Set(classes.map(cls => cls.value)).size !== classes.length) {
+    throw new Error("The project's class palette contains duplicate IDs or class values.");
+  }
+  const names = images.map(image => baseName(image.name).toLowerCase());
+  if (new Set(names).size !== names.length) throw new Error("This dataset contains duplicate image filenames. Rename duplicates before exporting.");
+  const maskStems = images.map(image => stem(baseName(image.name)).toLowerCase());
+  if (new Set(maskStems).size !== maskStems.length) throw new Error("Image filenames with the same name but different extensions would overwrite semantic masks. Rename those files before exporting.");
+  const classValues = new Set(classes.map(cls => cls.value));
+  const root = safe(datasetName) || "maskforge-dataset";
+  const entries: ZipEntry[] = [];
+  const addText = (name: string, value: string) => entries.push(textEntry(root + "/" + name, value));
+  const addBlob = async (name: string, blob: Blob) => entries.push({ name: root + "/" + name, data: new Uint8Array(await blob.arrayBuffer()) });
+  const splitNames = ["train", "validation", "test"] as const;
+  const splitCounts = Object.fromEntries(splitNames.map(split => [split, images.filter(image => image.split === split).length]));
+  const hashes = new Map<string, string>();
+  for (const image of images) {
+    if (image.semanticMask.length !== image.width * image.height) {
+      throw new Error("The generated semantic mask dimensions do not match " + image.name + ".");
+    }
+    for (const value of image.semanticMask) {
+      if (value !== 0 && !classValues.has(value)) {
+        throw new Error("The semantic mask for " + image.name + " contains an unknown class ID (" + value + ").");
+      }
+    }
+    hashes.set(image.id, await hashBlob(image.original));
+  }
+  addText("classes.json", json({
+    format: "maskforge-semantic-segmentation",
+    version: 1,
+    background: { id: 0, name: "background" },
+    pixelEncoding: "8-bit single-channel grayscale PNG; each pixel stores its class ID directly",
+    overlapPolicy: "Later annotation records overwrite earlier annotations.",
+    classes: classOrder(classes).map(cls => ({ pixelValue: cls.value, id: cls.id, name: cls.name, color: cls.color })),
+  }));
+  addText("maskforge-export-metadata.json", json({
+    format: "maskforge-semantic-segmentation-dataset",
+    version: 1,
+    datasetName,
+    taskType: "semantic-segmentation",
+    createdAt: new Date().toISOString(),
+    splitCounts,
+    classes: classOrder(classes).map(cls => ({ pixelValue: cls.value, id: cls.id, name: cls.name })),
+    images: images.map(image => ({
+      id: image.id,
+      fileName: baseName(image.name),
+      maskFile: "masks/" + image.split + "/" + stem(baseName(image.name)) + ".png",
+      width: image.width,
+      height: image.height,
+      split: image.split,
+      sha256: hashes.get(image.id),
+    })),
+  }));
+  addText("README.txt", [
+    "MaskForge semantic-segmentation dataset",
+    "",
+    "images/<split>/ contains source images.",
+    "masks/<split>/ contains pixel-label PNG files with matching filename stems.",
+    "classes.json maps pixel values to project classes. Pixel value 0 is background.",
+    "Mask PNGs use true 8-bit single-channel grayscale encoding; each pixel stores the class ID directly.",
+    "Unlabelled pixels are 0. Overlapping vector annotations use the later annotation in saved order.",
+    "Train, validation and test membership is taken from the dataset's saved split assignments.",
+    "",
+  ].join("\n"));
+  for (const image of images) {
+    const fileName = baseName(image.name);
+    await addBlob("images/" + image.split + "/" + fileName, image.original);
+    const maskBlob = await encodeSemanticMaskPng(image.semanticMask, image.width, image.height);
+    await addBlob("masks/" + image.split + "/" + stem(fileName) + ".png", maskBlob);
+  }
+  return zipStore(entries);
 }

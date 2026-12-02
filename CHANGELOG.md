@@ -1,6 +1,122 @@
+- Add Playwright Chromium browser coverage for core Annotation Studio drawing, selection, deletion, undo/redo, saving and multi-image navigation.
+- Reworked the Dataset sidebar panels with a cleaner card hierarchy, readable collection rows, aligned project access controls, and consistent responsive spacing.
+- Refined all three Dataset sidebar panels (Create Dataset, Dataset Library, and Project Access) with consistent spacing, hierarchy, compact collection cards, and responsive controls.
+- Keep the Dataset workspace's 70/30 main/sidebar split through laptop widths, stacking the sidebar only below 820px.
 # Changelog
 
 ## Unreleased
+
+### Added
+- Add collection rename and delete actions. Deleting a collection removes its project links, split assignments and saved snapshots while preserving global image originals and memberships in other collections.
+
+
+### Changed
+- Extend responsive behaviour across the full application: dashboard, project workspace, datasets, image library, placeholder views, standalone annotation entry, annotation canvas, class panel, tool dock, export menus, and dialogs. Add large-screen layouts, tablet reflow, narrow-phone handling, landscape optimisations, safe-area support, and touch-friendly targets.
+- Keep every dashboard project card visible at tablet widths; reflow annotation classes beside the canvas on desktop and below it on tablet/mobile.
+
+
+
+### Added
+- Add an in-page Dataset Help guide covering collection setup, image management, project linking, split assignment, health and annotation validation, and supported export workflows.
+
+- Lock background document scrolling whenever an accessible modal is open, preserving the previous page position when it closes.
+- Expand the Dataset gallery for large desktop displays and tune tablet sizing while retaining viewport-aware mobile and short-landscape layouts.
+
+- Display the full Dataset gallery as compact image cards and apply the shared theme-matched scrollbar styling across the application.
+- Make the Dataset gallery modal adapt to narrow, short, and landscape viewports. Render only the number of Dataset image cards that fit in two measured rows, with the remaining images available in the full gallery.
+- Fit Dataset preview and gallery card columns to the available container width, including narrow mobile layouts and larger tablet/desktop viewports.
+
+### Added
+- Limit Dataset Contents to a four-image preview and add a scrollable full-gallery modal with image search and split filters. Reuse the existing Dataset image-row layout and controls in the modal, including split assignment, opening an image in Annotation Studio, and removing an image from the dataset.
+
+### Improved
+- Reorder Dataset workspace panels into the preparation workflow: Health Check, Annotation Readiness, Reproducible Snapshot, then Training Dataset Exports.
+
+### Added
+- Add project-scoped YOLO and COCO dataset ZIP exports from the reusable Dataset workspace. Exports use saved Train/Validation/Test assignments, preserve project-specific class palettes, write split-specific image/label or COCO annotation files, include SHA-256 metadata, and block unsupported task types, missing originals, invalid geometry/class references, out-of-bounds objects, raster-only masks and missing instance IDs.
+- Add semantic-segmentation dataset ZIP exports with split-matched source images and opaque grayscale-equivalent RGB PNG masks. Rasterize vector regions using stable project class values, convert supported legacy raster masks, reserve pixel value 0 for background, validate dimensions/class IDs/geometry, and include class mapping, overlap policy and SHA-256 metadata.
+
+### Added
+- Add immutable MaskForge Dataset Snapshot v1 exports with embedded original images, SHA-256 checksums, dataset-scoped split assignments, linked-project class palettes and project-isolated annotations. Persist snapshot bundles in IndexedDB export history and allow prior snapshots to be downloaded again. Block export while images remain unassigned and stop packaging if any original is missing.
+
+
+### Added
+- Add task-aware dataset annotation validation for object detection, semantic segmentation and instance segmentation, including image-boundary checks, per-project findings and an explicit classification-schema limitation.
+
+### Added
+- Add automatic dataset split assignment with editable Train/Validation/Test ratios, seeded optional shuffling, largest-remainder image-count allocation, a live preview, and an atomic apply that updates only the selected dataset membership.
+
+### Improved
+- Simplify the Dataset creation card by using a database icon and distinct heading/CTA copy, removing the duplicate plus icon and repeated wording.
+- Reorganize the Dataset workspace beneath the page title into a responsive 70/30 main-and-sidebar layout, reusing existing section components and styling; move collection creation into a name/description modal and keep collection cards and Project Access in the sidebar.
+- Fix Dataset Integrity status so exact duplicate split-leakage findings are reported as issues even when no other file or duplicate findings exist.
+
+### Changed
+- Constrain shared page content to a centered 1280px maximum width on wide displays while preserving responsive gutters on smaller screens.
+
+### Added
+- Add project-scoped Dataset readiness validation for missing labels, invalid vector/polygon geometry and invalid class references, with per-project findings.
+- Detect exact SHA-256 duplicate images assigned across different train/validation/test splits and surface split-leakage findings in the dataset integrity report.
+
+### Documentation
+- Added a documentation index with the end-to-end MaskForge workflow and the image/dataset/project/annotation relationship diagram.
+- Added page-level READMEs for Overview, Projects, Images, Datasets, Annotation Studio and Experiments.
+- Added current-versus-target workflow diagrams and explicit implemented/partial/planned status notes, including Dataset page ownership boundaries and quality-control gaps.
+
+## Unreleased
+
+### Fixed
+- Restore the Dataset Project Access section styling with readable linked-project rows, clear connection status, a dedicated project-link control, and responsive mobile layouts.
+
+### Improved
+- Replace the narrow Dataset sidebar with a full-width responsive collection browser, using clear collection cards and compact image/project counts across desktop, tablet and mobile. Keep project access and dataset controls aligned with the shared dark/orange design system.
+- Use one accessible custom dropdown component across dataset controls, image-library filters/statuses, and project task selection.
+
+### Changed
+- Align the Dataset workspace visual language with MaskForge's existing slate surfaces, warm orange accent, DM Sans / Space Grotesk / DM Mono typography, compact borders, and established page-heading patterns.
+
+### Changed
+- Redesign the Dataset workspace as a polished dark/emerald Dataset Studio with a clearer collection sidebar, compact workspace summary, split allocation visualisation, project access controls, refined image rows, and responsive layouts.
+
+### Changed
+- Separate the global Image Library from Dataset Preparation: the library is the single asset repository, while datasets are reusable collections with independent train/validation/test split membership and project links.
+- Allow a dataset to be linked to multiple projects without copying its image blobs; deleting a project now removes its project link and annotation namespace without deleting shared datasets or source images.
+
+### Added
+- Migrate existing IndexedDB records to reusable dataset memberships and project-specific annotation records, preserving legacy project/dataset ownership as migration metadata.
+- Add dataset-scoped health checks for missing/unreadable originals, size/dimension mismatches, broken previews, storage errors, and byte-identical SHA-256 duplicates; scans run sequentially with progress and cancellation.
+- Add dataset preparation controls for creating collections, linking projects, selecting global library assets, and assigning per-dataset splits.
+- Correct dashboard project image totals to derive from dataset links, so images in reusable shared datasets are counted for every linked project rather than only their original import owner.
+- Add safe dataset lifecycle actions: unlink a project without deleting shared assets, or remove an image from one dataset while retaining its global original and any other dataset memberships.
+- Fix image moves between datasets to update membership arrays, split metadata, and dataset counts consistently; no-op moves no longer reset split assignments.
+
+
+### Changed
+- Add responsive layouts for project management, image library, dialogs, and phone navigation across desktop, tablet, mobile, and narrow-mobile breakpoints; prevent long project and image metadata from causing horizontal overflow.
+
+### Added
+- Expand project insights with a per-dataset breakdown of image count, annotated-image count, annotation object count, and coverage percentage, alongside project-wide totals and class distribution.
+
+### Changed
+- Make the image-library bulk action bar contextual: keep it hidden with no selected thumbnails, reveal it with a subtle height/fade transition on selection, and remove it when the selection is cleared without an abrupt pop-in.
+
+### Changed
+- Group every project action icon, including edit, overview, duplicate, import/export, archive/restore, and delete, inside the secondary-actions area.
+- Make project action hover/focus states colour-only, without background, border, movement, or layout changes.
+
+### Fixed
+- Replace the native project-deletion confirmation and project-overview popover with branded, accessible in-app modal dialogs.
+
+### Added
+- Add project duplication, complete portable project backup/restore, and project overview statistics for annotation coverage and class distribution.
+- Add a dedicated local-first Projects workspace with project search, active/archived views, create/edit flows, task-type configuration, dataset/image summaries, archive/restore, and confirmed cascading deletion of project-owned local data.
+
+### Changed
+- Extend project metadata with optional computer-vision task type and archive timestamp fields while remaining compatible with existing IndexedDB project records.
+
+
+### Fixed
+- Isolate GitHub Pages publishing by environment: production updates the root while preserving `/dev`, and development/feature previews update only `/dev`; both environments include a direct `/annotate` entry point.
 
 ### Fixed
 - Separate the object-instance heading and the scrollable instance-button list into sibling containers; only the button container scrolls, keeping the heading fixed and preventing it from being pushed away as instances accumulate.
@@ -136,3 +252,7 @@
 
 
 - Tightened annotation-studio header sizing and class-sidebar bounds: filenames truncate safely, toolbar groups cannot force horizontal overflow, and long class/instance lists scroll inside a bounded panel instead of stretching the editor.
+
+- Fixed project archive restore so per-dataset train/validation/test assignments are remapped to the restored dataset IDs instead of being lost when a project is duplicated or imported.
+
+- Added project-scoped annotation coverage and vector class-distribution analytics to the Dataset workspace. Shared datasets now report saved annotation coverage independently for each linked project; raster-only masks count toward coverage but not vector-object class totals. Updated the Dataset page README and workflow diagram.

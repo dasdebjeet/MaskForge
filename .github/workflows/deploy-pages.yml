@@ -1,9 +1,10 @@
-name: Development Preview Deployment
+name: GitHub Pages Deployment
+
+# Keep deployment refresh commits on development eligible for Pages publication.
 
 on:
   push:
-    branches-ignore:
-      - gh-pages
+    branches: [main, development]
     paths-ignore:
       - "docs/**"
       - "**.md"
@@ -12,55 +13,79 @@ on:
 permissions:
   contents: write
 
-# All branch deployments update the same gh-pages branch. Serialize them
-# so simultaneous pushes cannot publish over one another.
+# Production and preview publish to the same Pages branch. Serialize writes so
+# one environment can never publish over the other.
 concurrency:
   group: github-pages-deploy
   cancel-in-progress: false
 
-run-name: Deploy Preview Environment — ${{ github.ref_name }}
+run-name: Deploy Pages — ${{ github.ref_name }}
 
 jobs:
   deploy:
-    name: Build and Publish Branch Preview
+    name: Build and Publish Pages Environment
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout application source
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Select Pages path
+
+      - name: Select Pages environment
         id: pages
         shell: bash
         run: |
-          BRANCH="${GITHUB_REF_NAME}"
-          if [[ "$BRANCH" == "main" ]]; then
-            DEST="."
-            BASE="/maskforge/"
+          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            echo "destination=production" >> "$GITHUB_OUTPUT"
+            echo "base=/maskforge/" >> "$GITHUB_OUTPUT"
           else
-            # development and every feature branch share one preview URL.
-            DEST="dev"
-            BASE="/maskforge/dev/"
+            # development and feature branches share the preview environment.
+            echo "destination=development" >> "$GITHUB_OUTPUT"
+            echo "base=/maskforge/dev/" >> "$GITHUB_OUTPUT"
           fi
-          echo "destination=$DEST" >> "$GITHUB_OUTPUT"
-          echo "base=$BASE" >> "$GITHUB_OUTPUT"
-          echo "Deploying $BRANCH to $BASE"
-      - name: Build
+
+      - name: Build application
         run: npm run build
         env:
           VITE_BASE_PATH: ${{ steps.pages.outputs.base }}
+
       - name: Prepare direct annotation route
         run: mkdir -p dist/annotate && cp dist/index.html dist/annotate/index.html
-      - name: Publish to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+
+      - name: Checkout existing Pages content
+        uses: actions/checkout@v4
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-          publish_branch: gh-pages
-          destination_dir: ${{ steps.pages.outputs.destination }}
-          keep_files: true
-          commit_message: "deploy: ${{ github.ref_name }} @ ${{ github.sha }}"
+          ref: gh-pages
+          path: pages
+          fetch-depth: 0
+
+      - name: Update only the selected environment
+        shell: bash
+        run: |
+          if [[ "${{ steps.pages.outputs.destination }}" == "production" ]]; then
+            # Replace production files while preserving the entire /dev tree.
+            rsync -a --delete --exclude='/.git/' --exclude='/dev/' dist/ pages/
+          else
+            # Replace preview files without touching production at the root.
+            mkdir -p pages/dev
+            rsync -a --delete dist/ pages/dev/
+          fi
+
+      - name: Commit and publish Pages content
+        shell: bash
+        run: |
+          git -C pages config user.name "github-actions[bot]"
+          git -C pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C pages add -A
+          if git -C pages diff --cached --quiet; then
+            echo "No Pages content changes to publish."
+          else
+            git -C pages commit -m "deploy: ${GITHUB_REF_NAME} @ ${GITHUB_SHA}"
+            git -C pages push origin HEAD:gh-pages
+          fi

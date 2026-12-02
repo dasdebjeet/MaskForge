@@ -1,6 +1,6 @@
 # maskforge roadmap
 
-This roadmap tracks shipped foundations separately from remaining product work. A checked item means the capability exists in the current development branch; it does not imply every browser/device interaction has received manual QA.
+This roadmap tracks shipped foundations separately from remaining product work. A checked item means the capability exists in the current development branch; it does not imply every browser/device interaction has received manual QA. The broader product direction, target data model, storage strategy, annotation provenance, semi-supervised workflow, and milestone exit criteria are documented in [the development plan](./development-plan.md).
 
 ## Milestone 0 — Foundation
 
@@ -8,8 +8,39 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Create the repository and development-branch workflow.
 - [x] Bootstrap React, TypeScript, and Vite.
 - [x] Build the responsive full-width workspace dashboard that adapts to the available screen width.
-- [x] Add GitHub Actions for TypeScript validation, production build, and development preview deployment.
+- [x] Add GitHub Actions for TypeScript validation, production build, and isolated GitHub Pages deployments: production at `/maskforge/` and development/feature preview at `/maskforge/dev/`, each with a direct `/annotate` entry point.
 - [ ] Add linting, formatting, and a contribution guide.
+
+## Global image library and reusable datasets
+
+- [x] Keep original image blobs in one global asset repository, independent of project/dataset membership.
+- [x] Allow image assets to belong to multiple dataset collections without duplicating source blobs.
+- [x] Allow datasets to be linked to multiple projects.
+- [x] Isolate annotation records by project and image so a shared dataset does not share annotation edits or class palettes between projects.
+- [x] Assign train/validation/test splits independently for each dataset membership.
+- [x] Show dataset annotation coverage and vector class distribution independently for every linked project.
+- [x] Import images directly into the global Image Library, add existing assets to reusable datasets without copying originals, remove dataset membership without deleting the global asset, and permanently delete global assets only through the explicit Image Library delete action.
+- [x] Scan a selected dataset for missing or unreadable originals, metadata mismatches, broken previews, storage errors, and exact SHA-256 duplicates with progress and cancellation.
+- [x] Validate project-scoped annotation presence, vector/polygon geometry and class references before dataset export.
+- [x] Detect exact SHA-256 duplicate images assigned across train/validation/test splits.
+- [x] Detect visually near-duplicate images with a thumbnail perceptual hash and surface cross-split leakage with per-image split correction.
+- [x] Create immutable MaskForge dataset snapshots containing original image bytes, SHA-256 checksums, dataset-scoped splits, linked-project class palettes and isolated annotation records.
+- [x] Persist local export history and allow earlier snapshot bundles to be downloaded again.
+- [x] Add project-scoped, split-aware YOLO detection/instance-segmentation and COCO detection/instance exports with strict geometry, class, bounds, original-file and task-compatibility validation.
+- [x] Export semantic-segmentation datasets as split-aware image/PNG-mask packages with stable 8-bit class IDs, background value 0, vector rasterization, legacy raster-mask conversion, dimension/class validation, documented overlap handling and SHA-256 metadata; classification remains blocked pending image-level labels.
+
+## Project management v1
+
+- [x] Add a dedicated Projects workspace with search and active/archived views.
+- [x] Create and edit project names, descriptions, and computer-vision task types.
+- [x] Show per-project dataset and image counts with a direct dataset-manager entry.
+- [x] Archive and restore projects without deleting their data.
+- [x] Permanently delete a project and its datasets, image previews, original blobs, and image-keyed annotations in one IndexedDB transaction after an in-app confirmation dialog.
+- [x] Duplicate projects with independent project, dataset, image, original-blob, and annotation identities.
+- [x] Export and import complete portable project JSON backups, including original images, thumbnails, classes, and editable annotation records.
+- [x] Show project annotation coverage and per-class annotation counts in a dedicated project-insights dialog.
+- [x] Show per-dataset image totals, annotated-image counts, annotation-object counts, and coverage percentages in project insights.
+- [x] Keep all project action icons inside one secondary-actions group with colour-only hover/focus feedback and no layout movement.
 
 ## Milestone 1 — Dataset foundation
 
@@ -19,7 +50,15 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Keep original image blobs separate from lightweight thumbnail/metadata records.
 - [x] Add dataset image previews, metadata, and rejected-file feedback.
 - [x] Define project, dataset, image, semantic class, and annotation record types.
-- [ ] Add duplicate detection and dataset filtering/splits.
+- [x] Separate the global Image Library from reusable dataset collections.
+- [x] Link one dataset to multiple projects without copying image blobs.
+- [x] Assign per-dataset train, validation, and test splits.
+- [x] Add dataset-level exact duplicate detection and source/preview integrity checks.
+- [x] Show project-scoped annotation coverage and vector class counts in the Dataset workspace.
+- [x] Add annotation geometry/class-reference readiness validation and exact-duplicate split-leakage checks.
+- [x] Add task-specific readiness rules for object detection and segmentation; explicitly report classification as unsupported until image-level labels are modeled.
+- [x] Add near-duplicate leakage checks with reviewable similarity groups and split correction controls.
+- [x] Add immutable MaskForge dataset snapshot manifests with source bytes, SHA-256 checksums, splits, linked-project palettes and isolated annotations.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
@@ -73,7 +112,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add stable instance metadata linked to vector-created objects.
 - [x] Define instance-level selection workflows for vector annotations.
 - [x] Implement touch-pointer dragging and two-finger pinch zoom in the vector viewport. Physical-device QA remains outstanding.
-- [ ] Add automated browser-level tests for annotation interactions.
+- [x] Add Playwright Chromium browser tests for annotation drawing, selection, deletion, undo/redo, saving and image navigation.
 
 - [x] Keep pointer-based Pan dragging responsive by applying captured movement deltas to the image offset.
 
@@ -113,3 +152,17 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 
 - [x] Bound annotation-studio top-bar groups and class/instance lists so content volume and responsive widths cannot unexpectedly expand the editor or sidebar; keep the object-instance heading in its own container above the independently scrolling instance buttons.
+
+
+## Project management v1.1 — Image library
+
+- [x] Add a project-wide image library spanning every dataset in a project.
+- [x] Persist image workflow status independently of annotation geometry: unannotated, in progress, annotated, and needs review.
+- [x] Derive a safe initial status for legacy images without marking existing geometry as complete.
+- [x] Add filename search, dataset/status filters, and sorting by date, name, file size, and annotation count.
+- [x] Show per-image dimensions, file size, annotation count, and thumbnail; open an image directly in Annotation Studio.
+- [x] Download original image files without modifying the source.
+- [x] Select or clear all images in the current filtered view without changing off-screen selections.
+- [x] Inspect image metadata, workflow status, annotation timestamps, and per-class object counts in an image-details panel.
+- [x] Add bulk status updates, cross-dataset moves that preserve image and annotation identities, and confirmed bulk deletion.
+- [x] Keep image deletion atomic across image metadata, original blobs, annotations, and dataset image counts.

@@ -18,7 +18,7 @@ maskforge is a browser-first annotation environment for semantic and instance se
 
 | Module | Responsibility | Current state |
 | --- | --- | --- |
-| Workspace | Project discovery, creation, and recent activity | Foundation implemented |
+| Workspace | Project discovery, creation/editing, task configuration, archive/restore, and safe deletion | Project management v1 implemented; duplication and project archive portability planned |
 | Dataset manager | Image ingestion, metadata, and local persistence | Foundation implemented |
 | Annotation studio | Viewport, tools, semantic masks, polygon geometry, selection, and history | Core editing implemented; interaction polish ongoing |
 | Instance annotations | Stable object identity distinct from semantic classes | Polygon instance foundation implemented |
@@ -30,7 +30,7 @@ maskforge is a browser-first annotation environment for semantic and instance se
 
 - React + TypeScript for application UI.
 - Native IndexedDB, wrapped by `src/storage/database.ts`, for local persistence.
-- `projects` stores project metadata; `datasets` stores dataset metadata; `images` stores lightweight metadata and thumbnails; `imageOriginals` stores original image blobs separately; `annotations` stores annotation records.
+- `projects` stores project metadata, including optional task type and archive timestamp fields; `datasets` stores dataset metadata; `images` stores lightweight metadata and thumbnails; `imageOriginals` stores original image blobs separately; `annotations` stores annotation records.
 - Image decoding and thumbnail generation are isolated in `src/features/datasets/imageIngestion.ts`.
 - Original image blobs are never modified. Gallery hydration reads thumbnails only; the annotation studio fetches one original blob on demand. Thumbnails are derived WebP previews capped at 320 pixels on the longest edge.
 - Each imported image is limited to 25 MB. The importer accepts JPEG, PNG, WebP, GIF, BMP, and AVIF when the browser can decode them.
@@ -99,3 +99,27 @@ Dataset ZIP export/import is available for maskforge native JSON, CSV, YOLO dete
 - maskforge and CSV archives contain source images and dataset-level annotation files.
 
 Imports match archive image filenames and dimensions against images already present in the currently selected dataset. When source images are included, SHA-256 fingerprints are checked as well to prevent same-name/same-dimension mismatches. They ask before replacing matching annotations and save imported geometry as editable vectors. They do not add new image records; images must already exist in the selected dataset. Raster semantic/instance PNG exports remain separate explicit derivatives and are never stored as the editor's source of truth.
+
+
+## Project management
+
+The Projects workspace is local-first and backed by the existing IndexedDB `projects`, `datasets`, and `images` stores. Project records remain backward-compatible: task type and archive timestamp are optional fields, so existing projects continue to load without a migration. Projects can be created, edited, searched, archived, restored, and permanently deleted. Archive/restore changes only project metadata and retains all associated data. Permanent deletion removes the project and its dependent datasets, image previews, original blobs, and image-keyed annotations in one IndexedDB read-write transaction after explicit user confirmation. Multi-user collaboration, cloud sync, project duplication, and full project archive portability remain out of scope for this local single-user version.
+
+
+## Project management and portability
+
+Project records are stored in the existing IndexedDB `projects` store. Optional task-type and archive timestamp fields preserve compatibility with earlier local records. The Projects workspace supports create/edit, search, archive/restore, and confirmed cascading deletion. Project duplication and portable backup/restore operate on complete project-owned data: project metadata and classes, datasets, image metadata and thumbnails, original image blobs, and image-keyed annotation records. Imported or duplicated records receive new project, dataset, and image identities; annotation image references are remapped so the copy remains independent of its source. Project overview statistics are derived from the stored annotation records and do not mutate them.
+
+Portable backups use the versioned `.maskforge-project.json` format. They are local user-controlled files, not cloud backups. Large image collections can produce large JSON files because binary image and mask data are encoded for portability. The importer validates the archive format/version and image-to-dataset and annotation-to-image relationships before writing all records in one IndexedDB transaction.
+
+
+## Project action UI
+
+Every project action icon is grouped inside the card's `pm-secondary-actions` container. Hover and keyboard-focus feedback changes icon colour only; it does not change background, border, transform, or element geometry. Project deletion uses an accessible, branded in-app confirmation dialog rather than a native browser confirm box. Project overview opens a dedicated modal dialog with annotation coverage and class statistics.
+
+
+## Project image library
+
+Each project exposes an image library spanning all of its datasets. Image metadata remains in the existing `images` store and may carry an optional workflow status (`unannotated`, `in-progress`, `annotated`, or `needs-review`) and status timestamp. These optional fields require no IndexedDB schema migration. Existing images without a status are presented as unannotated or in progress based on whether annotation content exists; geometry presence is never treated as completion. Saving edited annotations moves the image back to in progress, while completion and review remain explicit user decisions.
+
+The library supports filename search, dataset and workflow filters, sorting, per-image annotation counts, original-file download, bulk status updates, moving images between datasets, and bulk deletion. Moving preserves image IDs and annotation references. Deletion removes image metadata, original blobs, and image-keyed annotations in one IndexedDB transaction and adjusts affected dataset image counts. The project-level view is a navigation and workflow layer over the same source records, not a second copy of image data.
