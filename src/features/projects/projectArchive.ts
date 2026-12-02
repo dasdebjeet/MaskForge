@@ -122,12 +122,19 @@ async function importBundle(bundle: Bundle, duplicateName?: string): Promise<Pro
   const images = bundle.images.map((image) => {
     const { original, thumbnail, ...metadata } = image;
     const mappedDatasetIds = (image.datasetIds ?? [image.datasetId]).map(id => datasetIds.get(id)).filter((id): id is string => Boolean(id));
+    const splitByDataset = Object.fromEntries(
+      Object.entries(image.splitByDataset ?? {}).flatMap(([oldDatasetId, split]) => {
+        const mappedDatasetId = datasetIds.get(oldDatasetId);
+        return mappedDatasetId ? [[mappedDatasetId, split]] : [];
+      }),
+    );
     return {
       preview: {
         ...metadata, id: imageIds.get(image.id)!, projectId: newProjectId,
         projectIds: [newProjectId],
-        datasetId: (datasetIds.get(image.datasetId) ?? mappedDatasetIds[0])!,
+        datasetId: datasetIds.get(image.datasetId) ?? mappedDatasetIds[0] ?? "",
         datasetIds: mappedDatasetIds,
+        splitByDataset,
         thumbnail: new Blob([fromBase64(thumbnail)], { type: "image/webp" }),
       },
       original: new Blob([fromBase64(original)], { type: image.mimeType }),
