@@ -6,6 +6,9 @@
 ## Unreleased
 
 ### Added
+- Add task-aware dataset annotation validation for object detection, semantic segmentation and instance segmentation, including image-boundary checks, per-project findings and an explicit classification-schema limitation.
+
+### Added
 - Add automatic dataset split assignment with editable Train/Validation/Test ratios, seeded optional shuffling, largest-remainder image-count allocation, a live preview, and an atomic apply that updates only the selected dataset membership.
 
 ### Improved
