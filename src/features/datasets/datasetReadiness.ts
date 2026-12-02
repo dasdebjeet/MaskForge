@@ -1,15 +1,19 @@
-import { validateVectorAnnotation, type VectorAnnotation } from "../annotation/vectorGeometry";
-import type { DatasetSplit, ImportedImage } from "./types";
+import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry } from "../annotation/vectorGeometry";
+import type { DatasetSplit, ImportedImage, ProjectTaskType } from "./types";
 import type { DatasetProjectAnnotationSource } from "../../storage/database";
 
 export type DatasetReadinessProjectResult = {
   projectId: string;
+  taskType?: ProjectTaskType;
   totalImages: number;
   labelledImages: number;
   missingLabels: number;
   invalidGeometries: number;
+  outOfBoundsGeometries: number;
   invalidClassReferences: number;
   validVectorObjects: number;
+  taskSpecificIssues: number;
+  taskRuleMessage?: string;
 };
 
 export type DatasetReadinessReport = {
@@ -23,12 +27,24 @@ const hasRasterData = (value: unknown): boolean =>
   typeof Blob !== "undefined" && value instanceof Blob ? value.size > 0
     : value instanceof ArrayBuffer ? value.byteLength > 0 : false;
 
-const validPolygon = (points: unknown): boolean =>
+const validPolygon = (points: unknown): points is { x: number; y: number }[] =>
   Array.isArray(points) && points.length >= 3 && points.every(point =>
     point && Number.isFinite(point.x) && Number.isFinite(point.y),
   );
 
-/** Validate labels and split assignment without mutating source images or annotations. */
+function withinImageBounds(bounds: { x: number; y: number; width: number; height: number }, image: ImportedImage): boolean {
+  const epsilon = 0.5;
+  return bounds.x >= -epsilon && bounds.y >= -epsilon
+    && bounds.x + bounds.width <= image.width + epsilon
+    && bounds.y + bounds.height <= image.height + epsilon;
+}
+
+function hasAreaGeometry(geometry: VectorGeometry): boolean {
+  return geometry.type === "rectangle" || geometry.type === "circle"
+    || geometry.type === "ellipse" || geometry.type === "polygon";
+}
+
+/** Validate labels, task-specific geometry and split assignment without mutating source data. */
 export function buildDatasetReadinessReport(
   images: ImportedImage[],
   datasetId: string,
@@ -44,13 +60,18 @@ export function buildDatasetReadinessReport(
     const byImage = new Map(source.annotations.map(annotation => [annotation.imageId, annotation]));
     let labelledImages = 0;
     let invalidGeometries = 0;
+    let outOfBoundsGeometries = 0;
     let invalidClassReferences = 0;
     let validVectorObjects = 0;
+    let taskSpecificIssues = 0;
 
     images.forEach(image => {
       const annotation = byImage.get(image.id);
       if (!annotation) return;
       let hasValidLabel = false;
+      let hasAreaLabel = false;
+      let hasRasterLabel = false;
+      let hasInstanceLabel = false;
 
       const rawVectors: unknown = annotation.vectorObjects;
       const vectors = Array.isArray(rawVectors) ? rawVectors : [];
@@ -68,10 +89,16 @@ export function buildDatasetReadinessReport(
         }
         let valid = false;
         try { valid = validateVectorAnnotation(candidate); } catch { valid = false; }
-        if (!valid) invalidGeometries += 1;
-        else {
-          validVectorObjects += 1;
-          hasValidLabel = true;
+        if (!valid) {
+          invalidGeometries += 1;
+          return;
+        }
+        validVectorObjects += 1;
+        hasValidLabel = true;
+        if (hasAreaGeometry(candidate.geometry)) {
+          hasAreaLabel = true;
+          if (candidate.instanceId) hasInstanceLabel = true;
+          if (!withinImageBounds(getVectorBounds(candidate.geometry), image)) outOfBoundsGeometries += 1;
         }
       });
 
@@ -85,22 +112,73 @@ export function buildDatasetReadinessReport(
           return;
         }
         if (!classByValue.has(item.classValue)) invalidClassReferences += 1;
-        if (!validPolygon(item.points)) invalidGeometries += 1;
-        else hasValidLabel = true;
+        if (!validPolygon(item.points)) {
+          invalidGeometries += 1;
+          return;
+        }
+        hasValidLabel = true;
+        hasAreaLabel = true;
+        if (item.instanceId) hasInstanceLabel = true;
+        const xs = item.points.map(point => point.x);
+        const ys = item.points.map(point => point.y);
+        const bounds = {
+          x: Math.min(...xs), y: Math.min(...ys),
+          width: Math.max(...xs) - Math.min(...xs),
+          height: Math.max(...ys) - Math.min(...ys),
+        };
+        if (!withinImageBounds(bounds, image)) outOfBoundsGeometries += 1;
       });
 
-      if (hasRasterData(annotation.mask) || hasRasterData(annotation.instanceMask)) hasValidLabel = true;
+      const hasSemanticRaster = hasRasterData(annotation.mask);
+      const hasInstanceRaster = hasRasterData(annotation.instanceMask);
+      hasRasterLabel = hasSemanticRaster || hasInstanceRaster;
+      if (hasRasterLabel) hasValidLabel = true;
       if (hasValidLabel) labelledImages += 1;
+
+      // Rules are deliberately conservative: unsupported representations are
+      // reported rather than silently treated as valid training labels.
+      switch (source.taskType) {
+        case "classification":
+          // The current annotation schema has no image-level class-label field.
+          taskSpecificIssues += 1;
+          break;
+        case "object-detection":
+          if (hasValidLabel && !hasAreaLabel) taskSpecificIssues += 1;
+          if (!hasValidLabel) { /* Missing-label count already reports this image. */ }
+          break;
+        case "semantic-segmentation":
+          if (hasValidLabel && !hasAreaLabel && !hasSemanticRaster) taskSpecificIssues += 1;
+          break;
+        case "instance-segmentation":
+          if (hasValidLabel && !hasInstanceRaster && !hasInstanceLabel) taskSpecificIssues += 1;
+          break;
+        default:
+          break;
+      }
     });
+
+    const taskRuleMessage = source.taskType === "classification"
+      ? "Image-level classification labels are not supported by the current annotation record format."
+      : source.taskType === "object-detection"
+        ? "Detection labels must contain area-based objects; point and line-only annotations are not valid detections."
+        : source.taskType === "semantic-segmentation"
+          ? "Segmentation labels need area geometry or a semantic raster mask."
+          : source.taskType === "instance-segmentation"
+            ? "Instance segmentation needs instance IDs on area objects or a non-empty instance mask."
+            : undefined;
 
     return {
       projectId: source.projectId,
+      taskType: source.taskType,
       totalImages: images.length,
       labelledImages,
       missingLabels: Math.max(0, images.length - labelledImages),
       invalidGeometries,
+      outOfBoundsGeometries,
       invalidClassReferences,
       validVectorObjects,
+      taskSpecificIssues,
+      taskRuleMessage,
     };
   });
 
