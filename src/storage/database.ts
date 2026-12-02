@@ -1,7 +1,7 @@
-import type { AnnotationClass, AnnotationRecord, DatasetRecord, DatasetSplit, DatasetSplitConfig, ImagePreviewRecord, ImageRecord, ProjectDatasetLink, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
+import type { AnnotationClass, AnnotationRecord, DatasetRecord, DatasetExportRecord, DatasetSplit, DatasetSplitConfig, ImagePreviewRecord, ImageRecord, ProjectDatasetLink, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
 
 const DATABASE_NAME = "maskforge-local";
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 6;
 let databasePromise: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -845,4 +845,24 @@ export async function getDatasetProjectAnnotationSources(
     classes: projects[index]?.classes ?? [],
     annotations: annotations.filter(annotation => annotation.projectId === projectId && allowedImages.has(annotation.imageId)),
   }));
+}
+
+/** Persist a complete, immutable dataset snapshot bundle for later recovery/download. */
+export async function saveDatasetExport(record: DatasetExportRecord): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("datasetExports", "readwrite");
+    tx.objectStore("datasetExports").put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not save the dataset export history."));
+    tx.onabort = () => reject(tx.error ?? new Error("Dataset export history save was cancelled."));
+  });
+}
+export async function getDatasetExports(datasetId: string): Promise<DatasetExportRecord[]> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("datasetExports", "readonly").objectStore("datasetExports").index("datasetId").getAll(datasetId);
+    request.onsuccess = () => resolve((request.result as DatasetExportRecord[]).sort((a, b) => b.createdAt - a.createdAt));
+    request.onerror = () => reject(request.error ?? new Error("Could not load dataset export history."));
+  });
 }
