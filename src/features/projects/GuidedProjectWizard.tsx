@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Check, ChevronRight, Database, FileImage,
-  FolderPlus, Layers3, Upload, X,
+  FolderPlus, Layers3, PenLine, PenTool, Upload, X,
 } from "lucide-react";
 import { addImagesToDataset, saveDataset, saveProject } from "../../storage/database";
 import { importImageFiles } from "../datasets/imageIngestion";
@@ -204,7 +204,7 @@ export function GuidedProjectWizard({
                 <small>Open the project workspace and start annotating this dataset.</small>
               </div>
               <button className="guided-studio-action" type="button" onClick={() => startAnnotating(datasetImages[0])} disabled={!datasetImages.length}>
-                <Layers3 size={15}/> Open Studio
+                <PenTool size={15}/> Open Studio
               </button>
             </div>
             {datasetImages.length ? <div className="guided-image-section">
@@ -215,7 +215,7 @@ export function GuidedProjectWizard({
               <div className="guided-annotation-list">{datasetImages.slice(0, 8).map(image => <button key={image.id} type="button" onClick={() => startAnnotating(image)} aria-label={"Annotate " + image.name}>
                 <img src={image.thumbnailUrl} alt=""/>
                 <span className="guided-image-name" title={image.name}>{image.name}</span>
-                <span className="guided-annotate-action">Annotate</span>
+                <span className="guided-annotate-action"><PenLine size={12}/> Annotate</span>
               </button>)}</div>
               {datasetImages.length > 8 && <p className="guided-image-list-note">Showing 8 of {datasetImages.length} images. Open the Image Library to manage the full collection.</p>}
             </div> : <div className="guided-no-images"><FileImage size={20}/><span>Add images to your linked dataset to begin annotating.</span></div>}

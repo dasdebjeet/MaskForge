@@ -89,6 +89,13 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     const term = query.trim().toLowerCase();
     return images.filter(image => !((image.datasetIds ?? [image.datasetId]).includes(activeDataset?.id ?? "")) && (!term || image.name.toLowerCase().includes(term)));
   }, [images, query, activeDataset?.id]);
+  const allVisibleLibraryImagesSelected = visibleLibraryImages.length > 0 && visibleLibraryImages.every(image => selectedImages.includes(image.id));
+  function toggleVisibleLibrarySelection() {
+    const visibleIds = visibleLibraryImages.map(image => image.id);
+    setSelectedImages(current => allVisibleLibraryImagesSelected
+      ? current.filter(id => !visibleIds.includes(id))
+      : [...new Set([...current, ...visibleIds])]);
+  }
   const splitCounts = useMemo(() => datasetImages.reduce((counts, image) => {
     const split = image.splitByDataset?.[activeDataset?.id ?? ""] ?? "unassigned";
     counts[split] += 1;
@@ -363,7 +370,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
 
           <section className="dataset-contents-section">
           {showAddImages && <section className="dataset-v2-library dataset-library-panel">
-            <div className="dataset-v2-library-head"><div><span className="section-kicker">IMAGE LIBRARY</span><p>Choose existing assets to include. Source files are not copied.</p></div><label className="search-field"><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search library…"/></label></div>
+            <div className="dataset-v2-library-head"><div><span className="section-kicker">IMAGE LIBRARY</span><p>Choose existing assets to include. Source files are not copied.</p></div><div className="dataset-v2-library-controls"><button className="dataset-secondary-button" type="button" onClick={toggleVisibleLibrarySelection} disabled={!visibleLibraryImages.length || busy}><Check size={13}/>{allVisibleLibraryImagesSelected ? "Clear selection" : "Select all"}</button><label className="search-field"><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search library…"/></label></div></div>
             {visibleLibraryImages.length ? <div className="dataset-v2-library-grid">{visibleLibraryImages.map(image => <label key={image.id} className={"dataset-v2-library-image" + (selectedImages.includes(image.id) ? " selected" : "")}><input type="checkbox" checked={selectedImages.includes(image.id)} onChange={() => setSelectedImages(current => current.includes(image.id) ? current.filter(id => id !== image.id) : [...current, image.id])}/><img src={image.thumbnailUrl} alt=""/><span title={image.name}>{image.name}</span>{selectedImages.includes(image.id) && <i className="dataset-library-check"><Check size={11}/></i>}</label>)}</div> : <p className="dataset-v2-empty-note">No unassigned library images match this search.</p>}
             <div className="dataset-v2-library-actions"><span>{selectedImages.length} selected</span><button className="dataset-primary-button" disabled={!selectedImages.length || busy} onClick={() => void addSelectedImages()}><Plus size={14}/> Add selected images</button></div>
           </section>}
