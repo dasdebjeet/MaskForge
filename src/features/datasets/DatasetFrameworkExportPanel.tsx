@@ -5,12 +5,15 @@ import { getDatasetProjectAnnotationSources, getOriginalImage } from "../../stor
 import type { AnnotationClass, AnnotationInstance, DatasetRecord, DatasetSplit, ImportedImage, ProjectRecord } from "./types";
 import type { VectorAnnotation } from "../annotation/vectorGeometry";
 import { getVectorBounds, validateVectorAnnotation } from "../annotation/vectorGeometry";
-import { createSplitAwareDatasetArchive, downloadArchive, type SplitDatasetImage } from "../annotation/datasetArchiveFormats";
+import { rasterizeVectorAnnotations } from "../annotation/vectorOperations";
+import { createSemanticSegmentationDatasetArchive, createSplitAwareDatasetArchive, downloadArchive, type SemanticSplitDatasetImage, type SplitDatasetImage } from "../annotation/datasetArchiveFormats";
 
 type Props = { dataset: DatasetRecord; images: ImportedImage[]; projects: ProjectRecord[]; onNotice: (message: string) => void };
-type ExportFormat = "yolo" | "coco";
+type ExportFormat = "yolo" | "coco" | "semantic-png";
 type Finding = { imageName?: string; message: string };
-type Prepared = { images: SplitDatasetImage[]; format: "yolo-detection" | "yolo-segmentation" | "coco"; taskType: "object-detection" | "instance-segmentation"; warnings: Finding[] };
+type Prepared =
+  | { images: SplitDatasetImage[]; format: "yolo-detection" | "yolo-segmentation" | "coco"; taskType: "object-detection" | "instance-segmentation"; warnings: Finding[] }
+  | { semanticImages: SemanticSplitDatasetImage[]; classes: AnnotationClass[]; format: "semantic-png"; taskType: "semantic-segmentation"; warnings: Finding[] };
 
 const areaGeometry = (annotation: VectorAnnotation) => ["rectangle", "circle", "ellipse", "polygon"].includes(annotation.geometry.type);
 const inBounds = (annotation: VectorAnnotation, image: ImportedImage) => {
@@ -149,18 +152,20 @@ function safeName(value: string) {
 
 export function DatasetFrameworkExportPanel({ dataset, images, projects, onNotice }: Props) {
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
-  const [format, setFormat] = useState<ExportFormat>("yolo");
+  const [format, setFormat] = useState<ExportFormat>(projects[0]?.taskType === "semantic-segmentation" ? "semantic-png" : "yolo");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [blockers, setBlockers] = useState<Finding[]>([]);
   const [warnings, setWarnings] = useState<Finding[]>([]);
   const [ready, setReady] = useState(false);
   const selectedProject = projects.find(project => project.id === projectId);
-  const supported = selectedProject?.taskType === "object-detection" || selectedProject?.taskType === "instance-segmentation";
-  const formatOptions = useMemo(() => [
-    { value: "yolo", label: selectedProject?.taskType === "instance-segmentation" ? "YOLO Segmentation" : "YOLO Detection" },
-    { value: "coco", label: selectedProject?.taskType === "instance-segmentation" ? "COCO Instances" : "COCO Detection" },
-  ], [selectedProject?.taskType]);
+  const supported = selectedProject?.taskType === "object-detection" || selectedProject?.taskType === "instance-segmentation" || selectedProject?.taskType === "semantic-segmentation";
+  const formatOptions = useMemo(() => selectedProject?.taskType === "semantic-segmentation"
+    ? [{ value: "semantic-png", label: "Semantic PNG masks" }]
+    : [
+      { value: "yolo", label: selectedProject?.taskType === "instance-segmentation" ? "YOLO Segmentation" : "YOLO Detection" },
+      { value: "coco", label: selectedProject?.taskType === "instance-segmentation" ? "COCO Instances" : "COCO Detection" },
+    ], [selectedProject?.taskType]);
 
   useEffect(() => {
     if (!projects.some(project => project.id === projectId)) setProjectId(projects[0]?.id ?? "");
@@ -191,21 +196,21 @@ export function DatasetFrameworkExportPanel({ dataset, images, projects, onNotic
 
   return <section className="dataset-framework-export" aria-labelledby="dataset-framework-export-title">
     <div className="dataset-framework-export-heading">
-      <div><span className="section-kicker"><FileArchive size={12}/> FRAMEWORK EXPORT</span><h2 id="dataset-framework-export-title">YOLO &amp; COCO training packages</h2><p>Export this collection with its saved Train, Validation and Test splits and the labels from one linked project.</p></div>
+      <div><span className="section-kicker"><FileArchive size={12}/> FRAMEWORK EXPORT</span><h2 id="dataset-framework-export-title">Training dataset exports</h2><p>Export saved Train, Validation and Test splits with annotations from one linked project. Semantic Segmentation produces pixel-label PNG masks.</p></div>
       <button className="dataset-primary-button" type="button" onClick={() => void exportDataset()} disabled={busy || !images.length || !supported}>
         {busy ? <LoaderCircle size={14} className="dataset-export-spinner"/> : <Download size={14}/>} {busy ? "Preparing…" : "Validate & export ZIP"}
       </button>
     </div>
     <div className="dataset-framework-export-controls">
-      <label><span>ANNOTATION PROJECT</span><CustomDropdown className="dataset-framework-picker" ariaLabel="Annotation project for export" value={projectId} onChange={value => { setProjectId(value); setReady(false); setBlockers([]); }} options={projects.map(project => ({ value: project.id, label: project.name }))} placeholder="Select linked project…" disabled={busy || !projects.length}/></label>
+      <label><span>ANNOTATION PROJECT</span><CustomDropdown className="dataset-framework-picker" ariaLabel="Annotation project for export" value={projectId} onChange={value => { setProjectId(value); const nextProject = projects.find(project => project.id === value); setFormat(nextProject?.taskType === "semantic-segmentation" ? "semantic-png" : "yolo"); setReady(false); setBlockers([]); setWarnings([]); }} options={projects.map(project => ({ value: project.id, label: project.name }))} placeholder="Select linked project…" disabled={busy || !projects.length}/></label>
       <label><span>EXPORT FORMAT</span><CustomDropdown className="dataset-framework-picker" ariaLabel="Framework export format" value={format} onChange={value => { setFormat(value as ExportFormat); setReady(false); setBlockers([]); }} options={formatOptions} disabled={busy || !supported}/></label>
     </div>
     {!projects.length && <p className="dataset-framework-export-note">Link a project to export its project-specific annotations.</p>}
-    {!!selectedProject && !supported && <p className="dataset-framework-export-warning"><AlertTriangle size={13}/>{selectedProject.taskType === "classification" ? "Classification export is not available yet: image-level class labels are not stored by MaskForge." : selectedProject.taskType === "semantic-segmentation" ? "Semantic segmentation export is not available yet: pixel-mask conversion and class-ID validation still need implementation." : "Choose an Object Detection or Instance Segmentation project."}</p>}
+    {!!selectedProject && !supported && <p className="dataset-framework-export-warning"><AlertTriangle size={13}/>{selectedProject.taskType === "classification" ? "Classification export is not available yet: image-level class labels are not stored by MaskForge." : "Choose an Object Detection, Instance Segmentation or Semantic Segmentation project."}</p>}
     {busy && <p className="dataset-framework-export-progress"><LoaderCircle size={13} className="dataset-export-spinner"/>{progress}</p>}
     {ready && <p className="dataset-framework-export-ready"><CheckCircle2 size={13}/> Export passed validation and was downloaded.</p>}
     {!!blockers.length && <div className="dataset-framework-export-findings" role="alert"><strong><AlertTriangle size={14}/> Export blocked · {blockers.length} issue(s)</strong><ul>{blockers.slice(0, 12).map((item, index) => <li key={index}>{item.imageName ? <b>{item.imageName}: </b> : null}{item.message}</li>)}</ul>{blockers.length > 12 && <small>And {blockers.length - 12} more issue(s).</small>}</div>}
     {!!warnings.length && <div className="dataset-framework-export-warnings"><strong>Review notes · {warnings.length}</strong><ul>{warnings.slice(0, 8).map((item, index) => <li key={index}>{item.imageName ? <b>{item.imageName}: </b> : null}{item.message}</li>)}</ul></div>}
-    <p className="dataset-framework-export-footnote"><ShieldCheck size={12}/> Uses saved dataset splits, a single project's class palette and annotations. COCO writes separate annotation files per split; YOLO writes matching images/labels folders and data.yaml. Raster-only masks, point/line objects and unsupported task types are blocked rather than silently converted.</p>
+    <p className="dataset-framework-export-footnote"><ShieldCheck size={12}/> Uses saved dataset splits, a single project's class palette and annotations. COCO writes separate annotation files per split; YOLO writes matching images/labels folders and data.yaml. Semantic Segmentation writes class-ID PNG masks; Classification remains unavailable until image-level labels are modeled.</p>
   </section>;
 }
