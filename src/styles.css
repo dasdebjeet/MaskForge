@@ -2401,6 +2401,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   min-height:62px;
   padding:10px;
   border:1px solid #373d45;
+  border-left:2px solid #a66b50;
   border-radius:6px;
   background:#22262c;
 }
@@ -2471,19 +2472,18 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   justify-self:start;
   gap:5px;
   min-height:24px;
-  padding:0 7px;
-  border:1px solid transparent;
-  border-radius:4px;
+  padding:0 10px;
+  border:0;
+  border-radius:50px;
   color:#969ca5;
   background:transparent;
   font-size:8px;
   cursor:pointer;
-  transition:color .15s ease,background .15s ease,border-color .15s ease;
+  transition:color .15s ease,background .15s ease;
 }
 .dataset-page-sidebar .dataset-access-unlink:hover:not(:disabled) {
-  border-color:#60443e;
   color:#e2a095;
-  background:#302522;
+  background:rgba(226,160,149,.09);
 }
 .dataset-page-sidebar .dataset-access-unlink:disabled { opacity:.4; cursor:not-allowed; }
 .dataset-page-sidebar .dataset-access-empty {
