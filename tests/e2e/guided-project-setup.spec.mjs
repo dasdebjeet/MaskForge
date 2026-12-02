@@ -62,7 +62,7 @@ test("new projects can move through the guided setup and resume after annotation
   await expect(page.locator(".studio-vector-layer")).toBeVisible();
   await page.getByRole("button", { name: "Back to dataset" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Next" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Review dataset" }).click();
   await expect(page.getByRole("dialog").getByText("Validate and export.")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Open validation & export" }).click();
   await expect(page.locator(".dataset-workspace")).toBeVisible();
