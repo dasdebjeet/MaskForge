@@ -50,7 +50,7 @@ test("new projects can move through the guided setup and resume after annotation
   await dialog.getByRole("button", { name: "Create dataset" }).click();
 
   await expect(dialog.getByText("Create your annotations.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /Open Annotation Studio/ })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Open Studio" })).toBeEnabled();
   await expect(dialog.getByRole("button", { name: /guided-image.png.*Annotate/ })).toBeVisible();
   await dialog.getByRole("button", { name: /guided-image.png.*Annotate/ }).click();
   await expect(page.locator(".studio-vector-layer")).toBeVisible();
@@ -58,7 +58,7 @@ test("new projects can move through the guided setup and resume after annotation
 
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog").getByText("Create your annotations.")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: /Open Annotation Studio/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Open Studio" }).click();
   await expect(page.locator(".studio-vector-layer")).toBeVisible();
   await page.getByRole("button", { name: "Back to dataset" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
