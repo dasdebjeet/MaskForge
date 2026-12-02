@@ -4,6 +4,7 @@ import { CustomDropdown } from "../../components/CustomDropdown";
 import { addImagesToDataset, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
 import type { DatasetRecord, DatasetSplit, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
 import { DatasetHealthPanel } from "./DatasetHealthPanel";
+import { DatasetReadinessPanel } from "./DatasetReadinessPanel";
 
 type Props = {
   datasets: DatasetRecord[];
@@ -259,7 +260,8 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
               return <div className="dataset-v2-image-row dataset-studio-image-row" key={image.id}><img src={image.thumbnailUrl} alt=""/><div className="dataset-v2-image-meta"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} <i>·</i> {formatBytes(image.size)}</small></div><span className={"dataset-split-tag " + split}>{splitLabels[split]}</span><CustomDropdown className="dataset-image-split-picker" ariaLabel={"Split for " + image.name} value={split} onChange={value => void setSplit(image.id, value as DatasetSplit)} options={Object.entries(splitLabels).map(([value,label]) => ({ value, label }))}/>{linkedProjectId ? <button className="dataset-row-action" aria-label={"Annotate " + image.name} title="Open in annotation studio" onClick={() => onOpenImage(scopedImage, linkedProjectId)}><ArrowUpRight size={15}/></button> : <span className="dataset-v2-link-required">Link a project to annotate</span>}<button className="dataset-row-action dataset-v2-remove-image" type="button" title="Remove from this dataset" aria-label={"Remove " + image.name + " from this dataset"} disabled={busy} onClick={() => void removeImage(image.id)}><X size={14}/></button></div>;
             })}</div> : <div className="dataset-contents-empty"><div><ImagePlus size={22}/></div><h3>No images in this collection yet</h3><p>Add existing assets from the Image Library to start assigning training splits.</p><button className="dataset-secondary-button" onClick={() => setShowAddImages(true)}><FolderPlus size={14}/> Browse Image Library</button></div>}
           </section>
-          <DatasetHealthPanel images={datasetImages} />
+          <DatasetReadinessPanel datasetId={activeDataset.id} images={datasetImages} projects={linkedProjects} />
+          <DatasetHealthPanel images={datasetImages} datasetId={activeDataset.id} />
         </div>}
 
     </>}
