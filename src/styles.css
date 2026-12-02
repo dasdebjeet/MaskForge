@@ -730,11 +730,6 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .class-delete-actions .class-delete-confirm:hover:not(:disabled) { border-color: #a85a54; background: #85433f; }
 .class-delete-actions button:disabled { opacity: .5; cursor: wait; }
 @media (max-width: 460px) {
-  .guided-studio-card { align-items: stretch; flex-direction: column; gap: 12px; }
-  .guided-studio-action { width: 100%; }
-  .guided-annotation-summary > div { padding: 10px; }
-  .guided-annotation-list button { gap: 8px; padding: 7px; }
-  .guided-annotate-action { min-width: 58px; }
  .class-delete-modal { padding: 18px; } .class-delete-actions { flex-direction: column-reverse; } .class-delete-actions button { width: 100%; } }
 
 
@@ -5002,6 +4997,12 @@ body {
   .guided-image-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 460px) {
+  .guided-studio-card { align-items: stretch; flex-direction: column; gap: 12px; }
+  .guided-studio-action { width: 100%; }
+  .guided-annotation-summary > div { padding: 10px; }
+  .guided-annotation-list button { gap: 8px; padding: 7px; }
+  .guided-annotate-action { min-width: 58px; }
+
   .guided-wizard-backdrop { padding: 7px; }
   .guided-wizard { max-height: calc(100dvh - 14px); border-radius: 9px; }
   .guided-wizard-header { padding-inline: 14px; }
