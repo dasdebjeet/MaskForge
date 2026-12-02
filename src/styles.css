@@ -1721,6 +1721,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .dataset-health-heading h2 { margin:8px 0 5px; font-size:19px; font-weight:550; letter-spacing:-.035em; }
 .dataset-health-heading p { margin:0; max-width:620px; color:var(--muted, #92938e); font-size:12px; line-height:1.65; }
 .dataset-health-run { white-space:nowrap; }
+.dataset-readiness-run, .dataset-health-run { min-width:120px; display:flex; justify-content:center; align-items:center; }
 .dataset-health-cancel { border:1px solid var(--line, rgba(255,255,255,.12)); border-radius:7px; padding:9px 13px; background:transparent; color:var(--muted, #aaa); font:inherit; font-size:12px; cursor:pointer; }
 .dataset-health-idle { display:flex; align-items:center; gap:9px; margin-top:17px; padding-top:15px; border-top:1px solid var(--line, rgba(255,255,255,.07)); color:var(--muted, #92938e); font-size:12px; }
 .dataset-health-idle svg { color:#8eaa9b; }
