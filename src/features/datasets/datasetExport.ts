@@ -1,3 +1,4 @@
+// CI validation touch: keep snapshot-export changes covered by push checks.
 import type { DatasetRecord, ImportedImage, ProjectRecord, DatasetSplit } from "./types";
 import { getDatasetProjectAnnotationSources, getOriginalImage } from "../../storage/database";
 
