@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Check, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
 import { CustomDropdown } from "../../components/CustomDropdown";
 import { addImagesToDataset, applyDatasetSplitAssignments, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
@@ -71,6 +71,8 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const [shuffleBeforeSplit, setShuffleBeforeSplit] = useState(true);
   const [splitSeed, setSplitSeed] = useState(() => Math.floor(Math.random() * 2_147_483_647));
   const [busy, setBusy] = useState(false);
+  const datasetPreviewRef = useRef<HTMLDivElement>(null);
+  const [previewColumnCount, setPreviewColumnCount] = useState(4);
 
   const activeDataset = datasets.find(dataset => dataset.id === activeId) ?? datasets[0];
   const activeLinks = links.filter(link => link.datasetId === activeDataset?.id);
@@ -86,7 +88,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     counts[split] += 1;
     return counts;
   }, { unassigned: 0, train: 0, validation: 0, test: 0 }), [datasetImages, activeDataset?.id]);
-  const previewImages = datasetImages.slice(0, 64);
+  const previewImages = datasetImages.slice(0, previewColumnCount * 2);
   const galleryImages = useMemo(() => {
     const term = galleryQuery.trim().toLowerCase();
     return datasetImages.filter(image => {
@@ -94,6 +96,23 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       return (!term || image.name.toLowerCase().includes(term)) && (gallerySplit === "all" || split === gallerySplit);
     });
   }, [datasetImages, galleryQuery, gallerySplit, activeDataset?.id]);
+  useEffect(() => {
+    const container = datasetPreviewRef.current;
+    if (!container) return;
+    const updateColumns = () => {
+      const width = container.clientWidth;
+      if (!width) return;
+      const columns = window.matchMedia("(max-width: 680px)").matches
+        ? 2
+        : Math.max(1, Math.floor((width + 8) / (156 + 8)));
+      setPreviewColumnCount(current => current === columns ? current : columns);
+    };
+    updateColumns();
+    const observer = new ResizeObserver(updateColumns);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [activeDataset?.id, datasetImages.length]);
+
   const totalBytes = datasetImages.reduce((total, image) => total + image.size, 0);
   const assignedCount = splitCounts.train + splitCounts.validation + splitCounts.test;
   const assignedPercent = datasetImages.length ? Math.round(assignedCount / datasetImages.length * 100) : 0;
@@ -298,12 +317,12 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             <div className="dataset-v2-library-actions"><span>{selectedImages.length} selected</span><button className="dataset-primary-button" disabled={!selectedImages.length || busy} onClick={() => void addSelectedImages()}><Plus size={14}/> Add selected images</button></div>
           </section>}
             <div className="dataset-contents-heading"><div><span className="section-kicker">DATASET CONTENTS</span><p>Manage split assignments and open images in the annotation studio.</p></div><div className="dataset-contents-tools"><span className="dataset-contents-count">{datasetImages.length} {datasetImages.length === 1 ? "image" : "images"}</span><button className="dataset-secondary-button dataset-auto-split-trigger" type="button" disabled={!datasetImages.length || busy} onClick={() => { setSplitSeed(Math.floor(Math.random() * 2_147_483_647)); setShowAutoSplitModal(true); }}><Check size={14}/> Auto split</button></div></div>
-            {datasetImages.length ? <><div className="dataset-v2-image-list dataset-studio-image-list">{previewImages.map(image => {
+            {datasetImages.length ? <><div ref={datasetPreviewRef} className="dataset-v2-image-list dataset-studio-image-list">{previewImages.map(image => {
               const split = image.splitByDataset?.[activeDataset.id] ?? "unassigned";
               const linkedProjectId = linkedProjects[0]?.id;
               const scopedImage = linkedProjectId ? { ...image, projectId: linkedProjectId, datasetId: activeDataset.id } : image;
               return <article className="dataset-v2-image-row dataset-studio-image-row" key={image.id}><div className="dataset-studio-image-preview"><img src={image.thumbnailUrl} alt={image.name}/><span className={"dataset-split-tag " + split}>{splitLabels[split]}</span></div><div className="dataset-v2-image-meta"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} <i>·</i> {formatBytes(image.size)}</small></div><div className="dataset-studio-image-actions"><CustomDropdown className="dataset-image-split-picker" ariaLabel={"Split for " + image.name} value={split} onChange={value => void setSplit(image.id, value as DatasetSplit)} options={Object.entries(splitLabels).map(([value,label]) => ({ value, label }))}/>{linkedProjectId ? <button className="dataset-row-action" aria-label={"Annotate " + image.name} title="Open in annotation studio" onClick={() => onOpenImage(scopedImage, linkedProjectId)}><ArrowUpRight size={15}/></button> : <span className="dataset-v2-link-required">Link a project to annotate</span>}<button className="dataset-row-action dataset-v2-remove-image" type="button" title="Remove from this dataset" aria-label={"Remove " + image.name + " from this dataset"} disabled={busy} onClick={() => void removeImage(image.id)}><X size={14}/></button></div></article>;
-            })}</div>{datasetImages.length > 4 && <div className="dataset-contents-view-more"><span>Showing a two-row preview · {datasetImages.length.toLocaleString()} total images</span><button className="dataset-secondary-button" type="button" onClick={() => setShowAllImages(true)}>View all images <ArrowUpRight size={13}/></button></div>}</> : <div className="dataset-contents-empty"><div><ImagePlus size={22}/></div><h3>No images in this collection yet</h3><p>Add existing assets from the Image Library to start assigning training splits.</p><button className="dataset-secondary-button" onClick={() => setShowAddImages(true)}><FolderPlus size={14}/> Browse Image Library</button></div>}
+            })}</div>{datasetImages.length > previewImages.length && <div className="dataset-contents-view-more"><span>Showing {previewImages.length.toLocaleString()} of {datasetImages.length.toLocaleString()} images · two-row preview</span><button className="dataset-secondary-button" type="button" onClick={() => setShowAllImages(true)}>View all images <ArrowUpRight size={13}/></button></div>}</> : <div className="dataset-contents-empty"><div><ImagePlus size={22}/></div><h3>No images in this collection yet</h3><p>Add existing assets from the Image Library to start assigning training splits.</p><button className="dataset-secondary-button" onClick={() => setShowAddImages(true)}><FolderPlus size={14}/> Browse Image Library</button></div>}
           </section>
           <DatasetHealthPanel images={datasetImages} datasetId={activeDataset.id} onUpdateSplit={async (imageId, split) => { await updateDatasetImageSplit(activeDataset.id, imageId, split); await onRefresh(); }} />
           <DatasetReadinessPanel datasetId={activeDataset.id} images={datasetImages} projects={linkedProjects} />
