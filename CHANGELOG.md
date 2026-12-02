@@ -6,6 +6,9 @@
 
 ## Unreleased
 
+### Improved
+- Add a Select all / Clear selection control to the Guided Project Setup dataset image picker, with an end-to-end regression test for bulk selection.
+
 ### Added
 - Add a resumable five-step Guided Project Setup modal that configures the project task, imports assets into the global Image Library, prepares a linked dataset, opens Annotation Studio, and leads into dataset validation and export.
 
