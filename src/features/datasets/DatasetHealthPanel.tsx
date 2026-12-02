@@ -41,7 +41,7 @@ export function DatasetHealthPanel({ images, datasetId }: Props) {
   const issueCount = report?.issues.length ?? 0;
   const duplicateCount = report?.duplicates.reduce((total, group) => total + group.images.length - 1, 0) ?? 0;
   const leakageCount = report?.splitLeakage.length ?? 0;
-  const hasFindings = issueCount > 0 || duplicateCount > 0;
+  const hasFindings = issueCount > 0 || duplicateCount > 0 || leakageCount > 0;
 
   return (
     <section className="dataset-health-panel" aria-labelledby="dataset-health-title">
