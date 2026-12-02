@@ -52,3 +52,13 @@ test("new projects can move through the guided setup and resume after annotation
   await page.getByRole("dialog").getByRole("button", { name: "Open validation & export" }).click();
   await expect(page.locator(".dataset-workspace")).toBeVisible();
 });
+
+test("creating a project from the Projects page also starts guided setup", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Projects" }).click();
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.locator("#pm-name").fill("Projects page guided setup");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Define your task.")).toBeVisible();
+});

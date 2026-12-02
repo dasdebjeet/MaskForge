@@ -64,6 +64,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
       await saveProject(project);
       setModalOpen(false); setEditing(null);
       await onRefresh();
+      if (!editing) onStartGuidedSetup(project.id);
       onNotice(editing ? "Project “" + cleanName + "” updated." : "Project “" + cleanName + "” created.");
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "Could not save this project.");

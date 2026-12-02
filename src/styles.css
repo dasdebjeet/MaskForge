@@ -4481,7 +4481,7 @@ body {
 .guided-wizard-project>span,.guided-field-label,.guided-library-heading>span{color:#858b94;font:600 9px var(--mono);letter-spacing:.9px}
 .guided-wizard-project strong{color:var(--bone);font:500 18px var(--display)}
 .guided-wizard-project small,.guided-field-hint{color:#8f949c;font-size:11px;line-height:1.55}
-.guided-wizard-panel select,.guided-wizard-panel>input{width:100%;min-height:39px;padding:9px 11px;border:1px solid #41464e;border-radius:4px;outline:0;background:#202329;color:var(--bone);font:11px var(--sans)}
+.guided-wizard-panel select,.guided-wizard-panel>input{width:100%;min-height:39px;padding:9px 11px;border:1px solid #41464e;border-radius:4px;outline:0;background:#202329;color:var(--bone);font:11px "DM Sans",sans-serif}
 .guided-wizard-panel select:focus,.guided-wizard-panel>input:focus{border-color:var(--orange)}
 .guided-field-hint{margin:-5px 0 0}
 .guided-stat-row,.guided-annotation-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px}
