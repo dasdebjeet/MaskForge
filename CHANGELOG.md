@@ -196,3 +196,5 @@
 
 
 - Tightened annotation-studio header sizing and class-sidebar bounds: filenames truncate safely, toolbar groups cannot force horizontal overflow, and long class/instance lists scroll inside a bounded panel instead of stretching the editor.
+
+- Fixed project archive restore so per-dataset train/validation/test assignments are remapped to the restored dataset IDs instead of being lost when a project is duplicated or imported.
