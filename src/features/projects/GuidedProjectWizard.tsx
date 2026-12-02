@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Check, ChevronRight, Database, FileImage,
-  FolderPlus, PenLine, PenTool, Upload, X,
+  FolderPlus, Layers3, PenLine, PenTool, Upload, X,
 } from "lucide-react";
 import { addImagesToDataset, saveDataset, saveProject } from "../../storage/database";
 import { importImageFiles } from "../datasets/imageIngestion";
