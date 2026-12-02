@@ -3302,6 +3302,14 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   }
 }
 
+/* Prevent background document scrolling whenever any accessible modal is mounted. */
+html.modal-open,
+body.modal-open {
+  overflow:hidden;
+  overscroll-behavior:none;
+  touch-action:none;
+}
+
 /* Modal sizing follows the visual viewport, including short landscape screens. */
 .dataset-gallery-modal-backdrop {
   box-sizing:border-box;
@@ -3315,13 +3323,13 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 }
 .dataset-gallery-modal {
   box-sizing:border-box;
-  width:min(960px,100%);
-  height:min(860px,calc(100dvh - 48px));
-  max-height:calc(100dvh - 16px);
+  width:min(1440px,calc(100vw - 64px));
+  height:min(1000px,calc(100dvh - 64px));
+  max-height:calc(100dvh - 32px);
   min-height:0;
   margin:auto;
-  padding:clamp(12px,2vw,20px);
-  gap:clamp(8px,1.5vh,14px);
+  padding:clamp(14px,1.8vw,24px);
+  gap:clamp(9px,1.2vh,16px);
 }
 .dataset-gallery-modal > * { min-width:0; }
 .dataset-gallery-modal .dataset-create-modal-heading { gap:10px; }
@@ -3361,6 +3369,23 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .dataset-gallery-modal .dataset-gallery-filters button { min-height:27px; font-size:8px; }
   .dataset-gallery-modal .dataset-create-modal-heading h2 { font-size:15px; }
 }
+
+@media (min-width:681px) and (max-width:1024px) {
+  .dataset-gallery-modal-backdrop { padding:20px; }
+  .dataset-gallery-modal {
+    width:calc(100vw - 40px);
+    height:calc(100dvh - 40px);
+    max-height:calc(100dvh - 40px);
+    padding:16px;
+  }
+  .dataset-page .dataset-gallery-modal .dataset-gallery-grid {
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,164px),1fr));
+  }
+}
+@media (min-width:1440px) {
+  .dataset-gallery-modal { width:min(1520px,calc(100vw - 96px)); }
+}
+
 @media (orientation:landscape) and (max-height:520px) {
   .dataset-gallery-modal { width:min(100%,1000px); }
   .dataset-gallery-modal .dataset-gallery-summary { display:none; }
