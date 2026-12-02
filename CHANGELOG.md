@@ -6,6 +6,9 @@
 
 ## Unreleased
 
+### Improved
+- Reorder Dataset workspace panels into the preparation workflow: Health Check, Annotation Readiness, Reproducible Snapshot, then Training Dataset Exports.
+
 ### Added
 - Add project-scoped YOLO and COCO dataset ZIP exports from the reusable Dataset workspace. Exports use saved Train/Validation/Test assignments, preserve project-specific class palettes, write split-specific image/label or COCO annotation files, include SHA-256 metadata, and block unsupported task types, missing originals, invalid geometry/class references, out-of-bounds objects, raster-only masks and missing instance IDs.
 - Add semantic-segmentation dataset ZIP exports with split-matched source images and opaque grayscale-equivalent RGB PNG masks. Rasterize vector regions using stable project class values, convert supported legacy raster masks, reserve pixel value 0 for background, validate dimensions/class IDs/geometry, and include class mapping, overlap policy and SHA-256 metadata.
