@@ -1874,7 +1874,17 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .dataset-library-check { position:absolute; top:8px; right:8px; display:grid; place-items:center; width:18px; height:18px; color:#17191d; border-radius:3px; background:var(--orange); }
 .dataset-library-panel .dataset-v2-library-actions { border-color:#30343b; }
 .dataset-contents-section { margin-top:16px; }
-.dataset-contents-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:9px; }
+.dataset-contents-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  margin-bottom:9px;
+  border:1px solid #30343b;
+  border-bottom:0;
+  border-radius:4px 4px 4px 0;
+  padding:9px 10px;
+}
 .dataset-contents-count {
   display: flex;
   align-items: center;
@@ -1939,7 +1949,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .dataset-project-access-content { align-items:stretch; flex-direction:column; }
   .dataset-v2-link-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; }
   .dataset-v2-link-controls select { width:100%; max-width:none; }
-  .dataset-contents-heading { align-items:flex-start; }
+  .dataset-contents-heading { align-items:center; }
   .dataset-studio-image-row { display:grid; grid-template-columns:40px minmax(0,1fr) 30px 30px; gap:8px; }
   .dataset-studio-image-row .dataset-v2-image-meta { grid-column:2; }
   .dataset-studio-image-row .dataset-split-tag { display:none; }
@@ -3013,7 +3023,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 
 
 /* Dataset contents preview and full image gallery */
-.dataset-contents-view-more { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 10px; border:1px solid #30343b; border-top:0; border-radius:0 0 4px 4px; background:#1c1f24; }
+.dataset-contents-view-more { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:9px; padding:9px 10px; border:1px solid #30343b; border-top:0; border-radius:0 0 4px 4px; background:#1c1f24; }
 .dataset-contents-view-more > span { color:#858b94; font:9px var(--mono); }
 .dataset-contents-view-more button { display:flex; align-items:center; justify-content:center; gap:7px; min-height:30px; }
 .dataset-gallery-modal-backdrop { z-index:120; }
