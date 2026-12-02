@@ -3525,9 +3525,9 @@ body.modal-open {
   width:34px;
   min-width:34px;
   height:40px;
-  border:1px solid #48413d;
-  border-radius:4px;
-  background:linear-gradient(180deg,#302925 0%,#242326 100%);
+  border:0;
+  border-radius:0;
+  background:transparent;
   color:#ff9877;
   font-family:var(--mono,monospace);
   line-height:1;
