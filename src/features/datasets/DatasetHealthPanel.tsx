@@ -18,7 +18,8 @@ const issueLabels: Record<string, string> = {
 export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [report, setReport] = useState<DatasetHealthReport | null>(null);\n  const [updatingImageId, setUpdatingImageId] = useState("");
+  const [report, setReport] = useState<DatasetHealthReport | null>(null);
+  const [updatingImageId, setUpdatingImageId] = useState("");
   const cancelled = useRef(false);
 
   async function runScan() {
@@ -42,7 +43,14 @@ export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) 
   const issueCount = report?.issues.length ?? 0;
   const duplicateCount = report?.duplicates.reduce((total, group) => total + group.images.length - 1, 0) ?? 0;
   const leakageCount = (report?.splitLeakage.length ?? 0) + (report?.nearDuplicateLeakage.length ?? 0);
-  const nearDuplicateCount = report?.nearDuplicates.length ?? 0;\n  const hasFindings = issueCount > 0 || duplicateCount > 0 || nearDuplicateCount > 0 || leakageCount > 0;\n  const splitOptions: DropdownOption[] = [{ value: "train", label: "Train" }, { value: "validation", label: "Validation" }, { value: "test", label: "Test" }, { value: "unassigned", label: "Unassigned" }];\n  async function correctSplit(imageId: string, split: string) {\n    setUpdatingImageId(imageId);\n    try { await onUpdateSplit(imageId, split as DatasetSplit); setReport(null); }\n    finally { setUpdatingImageId(""); }\n  }
+  const nearDuplicateCount = report?.nearDuplicates.length ?? 0;
+  const hasFindings = issueCount > 0 || duplicateCount > 0 || nearDuplicateCount > 0 || leakageCount > 0;
+  const splitOptions: DropdownOption[] = [{ value: "train", label: "Train" }, { value: "validation", label: "Validation" }, { value: "test", label: "Test" }, { value: "unassigned", label: "Unassigned" }];
+  async function correctSplit(imageId: string, split: string) {
+    setUpdatingImageId(imageId);
+    try { await onUpdateSplit(imageId, split as DatasetSplit); setReport(null); }
+    finally { setUpdatingImageId(""); }
+  }
 
   return (
     <section className="dataset-health-panel" aria-labelledby="dataset-health-title">
@@ -84,7 +92,8 @@ export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) 
             <div className="dataset-health-stat"><strong>{report.checked}/{report.total}</strong><span>images checked</span></div>
             <div className="dataset-health-stat"><strong>{issueCount}</strong><span>file issues</span></div>
             <div className="dataset-health-stat"><strong>{report.duplicates.length}</strong><span>duplicate groups</span></div>
-            <div className="dataset-health-stat"><strong>{leakageCount}</strong><span>split leakage groups</span></div>\n            <div className="dataset-health-stat"><strong>{nearDuplicateCount}</strong><span>near-duplicate groups</span></div>
+            <div className="dataset-health-stat"><strong>{leakageCount}</strong><span>split leakage groups</span></div>
+            <div className="dataset-health-stat"><strong>{nearDuplicateCount}</strong><span>near-duplicate groups</span></div>
           </div>
 
           {report.hashingUnavailable && <p className="dataset-health-note">Some fingerprint checks were unavailable in this browser. File integrity checks still completed.</p>}
@@ -108,12 +117,26 @@ export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) 
                 <div className="dataset-health-duplicate" key={group.fingerprint}>
                   <div>{group.images.map(image => <span key={image.id}>{image.name} <small>({image.split})</small></span>)}</div>
                   <small>Same source content assigned to different splits</small>
+                  {group.images.map(image => <div className="dataset-health-correction" key={image.id}><span>{image.name} · {image.split}</span><CustomDropdown value={image.split} options={splitOptions} ariaLabel={"Change split for " + image.name} disabled={!!updatingImageId} onChange={value => void correctSplit(image.id, value)} /></div>)}
                 </div>
               ))}
             </div>
           )}
 
-          {report.nearDuplicates.length > 0 && (\n            <div className="dataset-health-findings">\n              <h3><ScanSearch size={14} /> Near-duplicate images</h3>\n              {report.nearDuplicates.map(group => (\n                <div className="dataset-health-duplicate dataset-health-near-duplicate" key={group.id}>\n                  <div>{group.images.map(image => <span key={image.id}>{image.name} <small>({image.split})</small></span>)}</div>\n                  <small>{group.similarity}% visual similarity · review before export</small>\n                  {group.images.map(image => <div className="dataset-health-correction" key={image.id}><span>{image.name} · {image.split}</span><CustomDropdown value={image.split} options={splitOptions} ariaLabel={"Change split for " + image.name} disabled={!!updatingImageId} onChange={value => void correctSplit(image.id, value)} /></div>)}\n                </div>\n              ))}\n            </div>\n          )}\n\n          {report.duplicates.length > 0 && (
+          {report.nearDuplicates.length > 0 && (
+            <div className="dataset-health-findings">
+              <h3><ScanSearch size={14} /> Near-duplicate images</h3>
+              {report.nearDuplicates.map(group => (
+                <div className="dataset-health-duplicate dataset-health-near-duplicate" key={group.id}>
+                  <div>{group.images.map(image => <span key={image.id}>{image.name} <small>({image.split})</small></span>)}</div>
+                  <small>{group.similarity}% visual similarity · review before export</small>
+                  {group.images.map(image => <div className="dataset-health-correction" key={image.id}><span>{image.name} · {image.split}</span><CustomDropdown value={image.split} options={splitOptions} ariaLabel={"Change split for " + image.name} disabled={!!updatingImageId} onChange={value => void correctSplit(image.id, value)} /></div>)}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {report.duplicates.length > 0 && (
             <div className="dataset-health-findings">
               <h3><Copy size={14} /> Exact duplicate images</h3>
               {report.duplicates.map(group => (
@@ -126,7 +149,8 @@ export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) 
           )}
 
           {!hasFindings && !report.cancelled && <p className="dataset-health-clean">No missing originals, unreadable files, preview errors, dimension mismatches, exact duplicates or near-duplicate images were detected.</p>}
-          {report.cancelled && <p className="dataset-health-note">Partial results only. Run the scan again to check the remaining images.</p>}\n          {updatingImageId && <p className="dataset-health-note">Updating split assignment…</p>}
+          {report.cancelled && <p className="dataset-health-note">Partial results only. Run the scan again to check the remaining images.</p>}
+          {updatingImageId && <p className="dataset-health-note">Updating split assignment…</p>}
         </div>
       )}
     </section>
