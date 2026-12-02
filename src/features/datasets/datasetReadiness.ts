@@ -122,8 +122,9 @@ export function buildDatasetReadinessReport(
         hasValidLabel = true;
         hasAreaLabel = true;
         if (item.instanceId) hasInstanceLabel = true;
-        const xs = item.points.map(point => point.x);
-        const ys = item.points.map(point => point.y);
+        const polygonPoints = item.points as { x: number; y: number }[];
+        const xs = polygonPoints.map(point => point.x);
+        const ys = polygonPoints.map(point => point.y);
         const bounds = {
           x: Math.min(...xs), y: Math.min(...ys),
           width: Math.max(...xs) - Math.min(...xs),
