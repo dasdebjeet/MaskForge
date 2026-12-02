@@ -1864,7 +1864,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .dataset-no-projects { color:#858b94; font-size:10px; }
 .dataset-v2-link-controls { gap:6px; }
 .dataset-v2-link-controls select { min-height:34px; max-width:190px; color:var(--bone); background:#171a1f; border-color:#343941; border-radius:4px; font-size:10px; }
-.dataset-library-panel { margin:13px 0 0; padding:13px; border-color:#3a4048; border-radius:4px; background:#191d22; }
+.dataset-library-panel { margin:13px 0 20px; padding:13px; border-color:#3a4048; border-radius:4px; background:#191d22; }
 .dataset-library-panel .dataset-v2-library-head { align-items:center; }
 .dataset-library-panel .search-field { min-height:34px; border-radius:4px; }
 .dataset-library-panel .dataset-v2-library-grid { grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); max-height:280px; gap:8px; }
