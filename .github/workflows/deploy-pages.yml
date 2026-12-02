@@ -1,5 +1,7 @@
 name: GitHub Pages Deployment
 
+# Keep deployment refresh commits on development eligible for Pages publication.
+
 on:
   push:
     branches-ignore:
