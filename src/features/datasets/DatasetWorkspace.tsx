@@ -1,3 +1,4 @@
+// CI validation touch: keep dataset gallery changes covered by push checks.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Check, CircleHelp, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
 import { CustomDropdown } from "../../components/CustomDropdown";
