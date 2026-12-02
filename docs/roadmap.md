@@ -21,7 +21,9 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Show dataset annotation coverage and vector class distribution independently for every linked project.
 - [ ] Add a first-class global image import flow and dataset membership removal controls.
 - [x] Scan a selected dataset for missing or unreadable originals, metadata mismatches, broken previews, storage errors, and exact SHA-256 duplicates with progress and cancellation.
-- [ ] Add annotation readiness validation, split-leakage checks, and export manifests.
+- [x] Validate project-scoped annotation presence, vector/polygon geometry and class references before dataset export.
+- [x] Detect exact SHA-256 duplicate images assigned across train/validation/test splits.
+- [ ] Add near-duplicate leakage detection, task-specific readiness rules and export manifests.
 
 ## Project management v1
 
@@ -49,7 +51,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Assign per-dataset train, validation, and test splits.
 - [x] Add dataset-level exact duplicate detection and source/preview integrity checks.
 - [x] Show project-scoped annotation coverage and vector class counts in the Dataset workspace.
-- [ ] Add annotation geometry/task readiness validation, split-leakage checks, and export manifests.
+- [x] Add annotation geometry/class-reference readiness validation and exact-duplicate split-leakage checks.
+- [ ] Add task-specific readiness rules, near-duplicate leakage checks and export manifests.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
