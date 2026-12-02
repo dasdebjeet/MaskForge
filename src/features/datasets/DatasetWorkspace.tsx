@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Check, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
 import { CustomDropdown } from "../../components/CustomDropdown";
-import { addImagesToDataset, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
+import { addImagesToDataset, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
 import type { DatasetRecord, DatasetSplit, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
 import { DatasetHealthPanel } from "./DatasetHealthPanel";
 
@@ -39,6 +39,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const activeDataset = datasets.find(dataset => dataset.id === activeId) ?? datasets[0];
   const activeLinks = links.filter(link => link.datasetId === activeDataset?.id);
   const linkedProjects = projects.filter(project => activeLinks.some(link => link.projectId === project.id));
+  const linkedProjectIds = useMemo(() => links.filter(link => link.datasetId === activeDataset?.id).map(link => link.projectId), [links, activeDataset?.id]);
   const datasetImages = useMemo(() => images.filter(image => (image.datasetIds ?? [image.datasetId]).includes(activeDataset?.id ?? "")), [images, activeDataset?.id]);
   const visibleLibraryImages = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -52,6 +53,24 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const totalBytes = datasetImages.reduce((total, image) => total + image.size, 0);
   const assignedCount = splitCounts.train + splitCounts.validation + splitCounts.test;
   const assignedPercent = datasetImages.length ? Math.round(assignedCount / datasetImages.length * 100) : 0;
+  const [annotationAnalytics, setAnnotationAnalytics] = useState<Awaited<ReturnType<typeof getDatasetProjectAnnotationAnalytics>>>([]);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const datasetImageIds = useMemo(() => datasetImages.map(image => image.id), [datasetImages]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeDataset || !linkedProjectIds.length) {
+      setAnnotationAnalytics([]);
+      setAnalyticsLoading(false);
+      return;
+    }
+    setAnalyticsLoading(true);
+    getDatasetProjectAnnotationAnalytics(datasetImageIds, linkedProjectIds)
+      .then(result => { if (!cancelled) setAnnotationAnalytics(result); })
+      .catch(() => { if (!cancelled) setAnnotationAnalytics([]); })
+      .finally(() => { if (!cancelled) setAnalyticsLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeDataset?.id, datasetImageIds, linkedProjectIds]);
 
   async function createDataset() {
     const cleanName = name.trim();
@@ -198,6 +217,24 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
               <span><i className="train"/>Train <b>{splitCounts.train}</b></span><span><i className="validation"/>Validation <b>{splitCounts.validation}</b></span><span><i className="test"/>Test <b>{splitCounts.test}</b></span><span><i className="unassigned"/>Unassigned <b>{splitCounts.unassigned}</b></span>
             </div>
           </div>
+
+          <section className="dataset-annotation-analytics">
+            <div className="dataset-section-heading"><div><span className="section-kicker">ANNOTATION COVERAGE</span><p>Saved labels are measured separately for each linked project.</p></div><span className="dataset-analytics-state">{analyticsLoading ? "Updating…" : linkedProjects.length + (linkedProjects.length === 1 ? " project" : " projects")}</span></div>
+            {!linkedProjects.length ? <div className="dataset-analytics-empty">Link a project to see its annotation coverage and class distribution.</div> : <div className="dataset-analytics-projects">
+              {linkedProjects.map(project => {
+                const stats = annotationAnalytics.find(item => item.projectId === project.id);
+                const annotated = stats?.annotatedImages ?? 0;
+                const coverage = datasetImages.length ? Math.round(annotated / datasetImages.length * 100) : 0;
+                return <article className="dataset-analytics-project" key={project.id}>
+                  <div className="dataset-analytics-project-head"><div><strong>{project.name}</strong><small>{project.taskType ? project.taskType.replaceAll("-", " ") : "Computer vision project"}</small></div><span>{annotated} / {datasetImages.length} labelled</span></div>
+                  <div className="dataset-analytics-progress" role="img" aria-label={project.name + ": " + coverage + "% annotation coverage"}><span style={{ width: coverage + "%" }}/></div>
+                  <div className="dataset-analytics-foot"><span>{coverage}% coverage</span><span>{datasetImages.length - annotated} without saved labels</span><span>{stats?.annotationObjects ?? 0} vector objects</span></div>
+                  {stats?.classCounts.length ? <div className="dataset-analytics-classes">{stats.classCounts.map(item => <span key={item.value}><i/> {item.name} <b>{item.count}</b></span>)}</div> : <p className="dataset-analytics-no-classes">No vector class instances recorded for this project yet.</p>}
+                </article>;
+              })}
+            </div>}
+            <p className="dataset-analytics-note">Coverage counts images with saved vector or raster annotation data. Class counts include vector objects only; each project's annotations remain isolated.</p>
+          </section>
 
           <section className="dataset-project-access">
             <div className="dataset-section-heading"><div><span className="section-kicker">PROJECT ACCESS</span><p>Choose which projects can use this dataset. Annotations stay project-specific.</p></div></div>
