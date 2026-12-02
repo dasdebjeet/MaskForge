@@ -25,6 +25,95 @@ const inBounds = (annotation: VectorAnnotation, image: ImportedImage) => {
 const hasBinary = (value: unknown) => value instanceof Blob ? value.size > 0
   : value instanceof ArrayBuffer ? value.byteLength > 0 : false;
 
+
+async function prepareSemanticSegmentationExport(
+  dataset: DatasetRecord,
+  images: ImportedImage[],
+  project: ProjectRecord,
+): Promise<{ prepared?: Prepared; blockers: Finding[] }> {
+  const blockers: Finding[] = [];
+  const unassigned = images.filter(image => (image.splitByDataset?.[dataset.id] ?? "unassigned") === "unassigned");
+  blockers.push(...unassigned.map(image => ({ imageName: image.name, message: "Assign this image to Train, Validation or Test." })));
+  if (!images.some(image => (image.splitByDataset?.[dataset.id] ?? "unassigned") === "train")) blockers.push({ message: "At least one image must be assigned to Train." });
+  const sources = await getDatasetProjectAnnotationSources(images.map(image => image.id), [project.id]);
+  const source = sources[0];
+  if (!source) return { blockers: [...blockers, { message: "Could not load this project's annotation records." }] };
+  const classes = source.classes;
+  if (!classes.length) blockers.push({ message: "Add at least one project class before exporting." });
+  if (classes.some(cls => !Number.isInteger(cls.value) || cls.value < 1 || cls.value > 255)
+    || new Set(classes.map(cls => cls.id)).size !== classes.length
+    || new Set(classes.map(cls => cls.value)).size !== classes.length) {
+    blockers.push({ message: "Class IDs and pixel values must be unique; pixel values must be integers from 1 to 255 (0 is background)." });
+  }
+  const classById = new Map(classes.map(cls => [cls.id, cls]));
+  const classByValue = new Map(classes.map(cls => [cls.value, cls]));
+  const records = new Map(source.annotations.map(record => [record.imageId, record]));
+  const warnings: Finding[] = [];
+  const semanticImages: SemanticSplitDatasetImage[] = [];
+  const fileNames = new Set<string>();
+  const maskStems = new Set<string>();
+
+  for (const image of images) {
+    const split = image.splitByDataset?.[dataset.id] ?? "unassigned";
+    if (split === "unassigned") continue;
+    const fileName = image.name.split("/").pop() ?? image.name;
+    const fileKey = fileName.toLowerCase();
+    const dot = fileName.lastIndexOf(".");
+    const maskStem = (dot > 0 ? fileName.slice(0, dot) : fileName).toLowerCase();
+    if (fileNames.has(fileKey)) blockers.push({ imageName: image.name, message: "Duplicate image filename." });
+    if (maskStems.has(maskStem)) blockers.push({ imageName: image.name, message: "Duplicate filename stem would overwrite a mask PNG." });
+    fileNames.add(fileKey); maskStems.add(maskStem);
+    const original = await getOriginalImage(image.id);
+    if (!original) { blockers.push({ imageName: image.name, message: "Original image is missing." }); continue; }
+    if (original.size !== image.size) blockers.push({ imageName: image.name, message: "Original file size differs from stored metadata." });
+    try {
+      const bitmap = await createImageBitmap(original);
+      const matches = bitmap.width === image.width && bitmap.height === image.height;
+      bitmap.close();
+      if (!matches) blockers.push({ imageName: image.name, message: "Original image dimensions differ from stored metadata." });
+    } catch { blockers.push({ imageName: image.name, message: "Original image cannot be decoded." }); }
+    const record = records.get(image.id);
+    if (record && (record.width !== image.width || record.height !== image.height)) blockers.push({ imageName: image.name, message: "Annotation dimensions differ from source image." });
+    const raw = record?.vectorObjects;
+    if (raw != null && !Array.isArray(raw)) { blockers.push({ imageName: image.name, message: "Stored vector annotations are malformed." }); continue; }
+    let vectors: VectorAnnotation[] = Array.isArray(raw) ? raw as VectorAnnotation[] : [];
+    if (!vectors.length && record?.polygons?.length) vectors = record.polygons.map(polygon => {
+      const cls = classByValue.get(polygon.classValue);
+      return { id: polygon.id, classId: cls?.id ?? "", classValue: polygon.classValue, instanceId: polygon.instanceId,
+        geometry: { type: "polygon" as const, points: polygon.points }, createdAt: record.updatedAt, updatedAt: record.updatedAt };
+    });
+    let mask: Uint8Array;
+    if (vectors.length) {
+      let valid = true;
+      vectors.forEach((annotation, index) => {
+        let geometryValid = false;
+        try { geometryValid = validateVectorAnnotation(annotation); } catch { geometryValid = false; }
+        if (!geometryValid) { valid = false; blockers.push({ imageName: image.name, message: "Annotation " + (index + 1) + " has invalid geometry." }); return; }
+        const cls = classById.get(annotation.classId);
+        if (!cls || cls.value !== annotation.classValue) { valid = false; blockers.push({ imageName: image.name, message: "Annotation " + (index + 1) + " references an unknown class." }); }
+        if (!areaGeometry(annotation)) { valid = false; blockers.push({ imageName: image.name, message: "Point and line annotations cannot form semantic regions." }); }
+        if (!inBounds(annotation, image)) { valid = false; blockers.push({ imageName: image.name, message: "Annotation " + (index + 1) + " extends beyond image bounds." }); }
+      });
+      if (!valid) continue;
+      mask = rasterizeVectorAnnotations(vectors, image.width, image.height).semanticMask;
+    } else if (record?.mask instanceof ArrayBuffer) {
+      mask = new Uint8Array(record.mask.slice(0));
+      if (mask.length !== image.width * image.height) { blockers.push({ imageName: image.name, message: "Raster mask dimensions do not match source image." }); continue; }
+      const unknown = mask.find(value => value !== 0 && !classByValue.has(value));
+      if (unknown !== undefined) { blockers.push({ imageName: image.name, message: "Raster mask contains unknown class ID " + unknown + "." }); continue; }
+    } else {
+      mask = new Uint8Array(image.width * image.height);
+      if (!record?.mask) warnings.push({ imageName: image.name, message: "No semantic labels found; exported as a background-only image." });
+      else { blockers.push({ imageName: image.name, message: "Legacy colour masks must be opened and saved in Annotation Studio before export." }); continue; }
+    }
+    semanticImages.push({ id: image.id, name: image.name, width: image.width, height: image.height, mimeType: image.mimeType,
+      original, split: split as Exclude<DatasetSplit, "unassigned">, semanticMask: mask,
+      bundle: { annotations: vectors, classes, instances: (record?.instances ?? []) as AnnotationInstance[] } });
+  }
+  if (blockers.length) return { blockers };
+  return { blockers: [], prepared: { semanticImages, classes, format: "semantic-png", taskType: "semantic-segmentation", warnings } };
+}
+
 async function prepareFrameworkExport(
   dataset: DatasetRecord,
   images: ImportedImage[],
@@ -32,6 +121,7 @@ async function prepareFrameworkExport(
   format: ExportFormat,
 ): Promise<{ prepared?: Prepared; blockers: Finding[] }> {
   const taskType = project.taskType;
+  if (taskType === "semantic-segmentation") return prepareSemanticSegmentationExport(dataset, images, project);
   if (taskType !== "object-detection" && taskType !== "instance-segmentation") {
     return { blockers: [{ message: taskType === "classification"
       ? "Classification export is unavailable until image-level class labels are added to MaskForge."
