@@ -41,9 +41,9 @@ function yoloLine(a:VectorAnnotation,classes:AnnotationClass[],w:number,h:number
   if(x1<=x0||y1<=y0)return "";
   return [ci,((x0+x1)/2/w).toFixed(6),((y0+y1)/2/h).toFixed(6),((x1-x0)/w).toFixed(6),((y1-y0)/h).toFixed(6)].join(" ");
 }
-function cocoBundle(images:DatasetImage[]) {
+function cocoBundle(images:DatasetImage[], includeSegmentation = true, classPalette?: AnnotationClass[]) {
   const allClasses=new Map<string,AnnotationClass>();
-  images.forEach(image=>image.bundle.classes.forEach(cls=>allClasses.set(cls.id,cls)));
+  (classPalette ?? images.flatMap(image=>image.bundle.classes)).forEach(cls=>allClasses.set(cls.id,cls));
   const orderedClasses=classOrder([...allClasses.values()]);
   const categoryIds=new Map(orderedClasses.map((cls,index)=>[cls.id,index+1]));
   const categories=orderedClasses.map((cls,index)=>({id:index+1,name:cls.name,supercategory:"object",maskforge_id:cls.id,maskforge_value:cls.value}));
@@ -56,7 +56,7 @@ function cocoBundle(images:DatasetImage[]) {
     const x1=Math.max(0,Math.min(image.width,b.x+b.width)),y1=Math.max(0,Math.min(image.height,b.y+b.height));
     const bbox=[x0,y0,Math.max(0,x1-x0),Math.max(0,y1-y0)];
     const area=pts.length>=3?Math.abs(pts.reduce((sum,point,index)=>{const next=pts[(index+1)%pts.length];return sum+point[0]*next[1]-next[0]*point[1];},0))/2:0;
-    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(annotation.classId)??1,segmentation:flat.length?[flat]:[],bbox,area,iscrowd:0,
+    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(annotation.classId)??1,segmentation:includeSegmentation&&flat.length?[flat]:[],bbox,area:includeSegmentation?area:bbox[2]*bbox[3],iscrowd:0,
       maskforge:{id:annotation.id,classId:annotation.classId,classValue:annotation.classValue,instanceId:annotation.instanceId??null,geometry:annotation.geometry}};
   }));
   return {info:{year:new Date().getFullYear(),version:"1.0",description:"maskforge vector annotation dataset",contributor:"maskforge",url:"https://github.com/dasdebjeet/maskforge",date_created:new Date().toISOString()},
@@ -206,6 +206,63 @@ export async function createDatasetArchive(format:DatasetFormat,images:DatasetIm
   }
   return zipStore(entries);
 }
+
+export type SplitDatasetImage = DatasetImage & { split: "train" | "validation" | "test" };
+
+/** Build a framework-ready archive using the dataset's saved split assignments (never a generated split). */
+export async function createSplitAwareDatasetArchive(
+  format: "yolo-detection" | "yolo-segmentation" | "coco",
+  images: SplitDatasetImage[],
+  datasetName: string,
+  taskType: "object-detection" | "instance-segmentation",
+): Promise<Blob> {
+  if (!images.length) throw new Error("There are no images to export.");
+  if (images.some(image => image.original.size > 0xffffffff)) throw new Error("An image exceeds the ZIP32 size limit. Split the dataset before exporting.");
+  if (format === "yolo-detection" && taskType !== "object-detection") throw new Error("YOLO detection export requires an Object Detection project.");
+  if (format === "yolo-segmentation" && taskType !== "instance-segmentation") throw new Error("YOLO segmentation export requires an Instance Segmentation project.");
+  const names = images.map(image => baseName(image.name).toLowerCase());
+  if (new Set(names).size !== names.length) throw new Error("This dataset contains duplicate image filenames. Rename duplicates before exporting.");
+  const root = safe(datasetName) || "maskforge-dataset";
+  const entries: ZipEntry[] = [];
+  const addText = (name: string, value: string) => entries.push(textEntry(root + "/" + name, value));
+  const addBlob = async (name: string, blob: Blob) => entries.push({ name: root + "/" + name, data: new Uint8Array(await blob.arrayBuffer()) });
+  const classes = classOrder([...new Map(images.flatMap(image => image.bundle.classes).map(cls => [cls.id, cls])).values()]);
+  if (!classes.length) throw new Error("The selected project has no classes. Add at least one class before exporting.");
+  const splitNames = ["train", "validation", "test"] as const;
+  const splitCounts = Object.fromEntries(splitNames.map(split => [split, images.filter(image => image.split === split).length]));
+  if (!splitCounts.train) throw new Error("At least one image must be assigned to the Train split.");
+  const hashes = new Map<string, string>();
+  for (const image of images) hashes.set(image.id, await hashBlob(image.original));
+  addText("maskforge-export-metadata.json", json({
+    format: "maskforge-framework-dataset", version: 1, datasetName, taskType, exportFormat: format,
+    createdAt: new Date().toISOString(), splitCounts,
+    classes: classes.map((cls, index) => ({ exportId: index, id: cls.id, value: cls.value, name: cls.name })),
+    images: images.map(image => ({ id: image.id, fileName: baseName(image.name), width: image.width, height: image.height, split: image.split, sha256: hashes.get(image.id) })),
+  }));
+
+  if (format === "yolo-detection" || format === "yolo-segmentation") {
+    const namesYaml = classes.map((cls, index) => "  " + index + ": " + JSON.stringify(cls.name)).join("\n");
+    const yaml = "# maskforge dataset export\npath: .\ntrain: images/train\nval: images/validation\n"
+      + (splitCounts.test ? "test: images/test\n" : "")
+      + "maskforge_task: " + (format === "yolo-segmentation" ? "segment" : "detect") + "\nnames:\n" + namesYaml + "\n";
+    addText("data.yaml", yaml);
+    for (const image of images) {
+      const fileName = baseName(image.name);
+      await addBlob("images/" + image.split + "/" + fileName, image.original);
+      const labels = image.bundle.annotations.map(annotation => yoloLine(annotation, classes, image.width, image.height, format === "yolo-segmentation")).filter(Boolean);
+      addText("labels/" + image.split + "/" + stem(fileName) + ".txt", labels.join("\n") + (labels.length ? "\n" : ""));
+    }
+  } else {
+    for (const split of splitNames) {
+      const splitImages = images.filter(image => image.split === split);
+      if (!splitImages.length) continue;
+      addText("annotations/instances_" + split + ".json", json(cocoBundle(splitImages, taskType === "instance-segmentation", classes)));
+      for (const image of splitImages) await addBlob("images/" + split + "/" + baseName(image.name), image.original);
+    }
+  }
+  return zipStore(entries);
+}
+
 export function downloadArchive(blob:Blob,filename:string) {
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
