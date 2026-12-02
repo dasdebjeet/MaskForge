@@ -3363,3 +3363,26 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .dataset-gallery-modal .dataset-gallery-summary { display:none; }
   .dataset-gallery-modal .dataset-gallery-toolbar { flex-direction:row; align-items:center; }
 }
+
+
+/* The normal Dataset page renders only the measured two-row preview slice.
+   Do not clip an oversized gallery with overflow: the remaining cards are not mounted. */
+.dataset-page .dataset-contents-section .dataset-v2-image-list {
+  grid-auto-rows:176px;
+  max-height:none;
+  overflow:visible;
+  align-content:start;
+}
+.dataset-page .dataset-contents-section .dataset-v2-image-list > .dataset-studio-image-row {
+  height:176px;
+}
+@media (max-width:680px) {
+  .dataset-page .dataset-contents-section .dataset-v2-image-list {
+    grid-auto-rows:174px;
+    max-height:none;
+    overflow:visible;
+  }
+  .dataset-page .dataset-contents-section .dataset-v2-image-list > .dataset-studio-image-row {
+    height:174px;
+  }
+}
