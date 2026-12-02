@@ -816,6 +816,7 @@ export async function getDatasetsForProject(projectId: string): Promise<DatasetR
 /** Load project-scoped annotation records and class palettes for dataset readiness validation. */
 export type DatasetProjectAnnotationSource = {
   projectId: string;
+  taskType?: ProjectRecord["taskType"];
   classes: AnnotationClass[];
   annotations: StoredAnnotationRecord[];
 };
@@ -840,6 +841,7 @@ export async function getDatasetProjectAnnotationSources(
   const allowedImages = new Set(imageIds);
   return projectIds.map((projectId, index) => ({
     projectId,
+    taskType: projects[index]?.taskType,
     classes: projects[index]?.classes ?? [],
     annotations: annotations.filter(annotation => annotation.projectId === projectId && allowedImages.has(annotation.imageId)),
   }));
