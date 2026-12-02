@@ -114,6 +114,7 @@ export async function scanDatasetHealth(
 ): Promise<DatasetHealthReport> {
   const issues: DatasetHealthIssue[] = [];
   const fingerprints = new Map<string, Array<{ id: string; name: string }>>();
+  const fingerprintById = new Map<string, string>();
   const perceptualEntries: Array<{ id: string; name: string; hash: string; fingerprint: string; split: string }> = [];
   let checked = 0, hashingUnavailable = false, cancelled = false;
 
@@ -141,7 +142,7 @@ export async function scanDatasetHealth(
             const digest = await crypto.subtle.digest("SHA-256", await original.arrayBuffer());
             const fingerprint = toHex(digest);
             const group = fingerprints.get(fingerprint) ?? [];
-            group.push({ id: image.id, name: image.name }); fingerprints.set(fingerprint, group);
+            group.push({ id: image.id, name: image.name }); fingerprints.set(fingerprint, group); fingerprintById.set(image.id, fingerprint);
           } catch { hashingUnavailable = true; }
         } else if (decoded) hashingUnavailable = true;
       }
@@ -156,7 +157,7 @@ export async function scanDatasetHealth(
           const hash = await createPerceptualHash(previewBlob);
           perceptualEntries.push({
             id: image.id, name: image.name, hash,
-            fingerprint: (await getOriginalImage(image.id))?.size === 0 ? "" : "",
+            fingerprint: fingerprintById.get(image.id) ?? "unique:" + image.id,
             split: image.splitByDataset?.[datasetId] ?? "unassigned",
           });
         } catch { hashingUnavailable = true; }
@@ -169,11 +170,7 @@ export async function scanDatasetHealth(
     checked += 1; onProgress(checked, images.length);
   }
 
-  // Attach exact fingerprints to perceptual entries so byte-identical copies
-  // remain in the exact-duplicate report rather than being double-counted.
-  const fingerprintById = new Map<string, string>();
-  fingerprints.forEach((group, fingerprint) => group.forEach(entry => fingerprintById.set(entry.id, fingerprint)));
-  perceptualEntries.forEach(entry => { entry.fingerprint = fingerprintById.get(entry.id) ?? "unique:" + entry.id; });
+  // Exact byte-identical copies stay in the SHA-256 report, not the near-duplicate list.
 
   const duplicates = Array.from(fingerprints, ([fingerprint, entries]) => ({ fingerprint, images: entries })).filter(group => group.images.length > 1);
   const splitLeakage = duplicates.flatMap(group => {
