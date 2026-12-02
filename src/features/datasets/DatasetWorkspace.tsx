@@ -64,7 +64,8 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const [showAddImages, setShowAddImages] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAutoSplitModal, setShowAutoSplitModal] = useState(false);
-  const [showAllImages, setShowAllImages] = useState(false);\n  const [showDatasetHelp, setShowDatasetHelp] = useState(false);
+  const [showAllImages, setShowAllImages] = useState(false);
+  const [showDatasetHelp, setShowDatasetHelp] = useState(false);
   const [galleryQuery, setGalleryQuery] = useState("");
   const [gallerySplit, setGallerySplit] = useState<DatasetSplit | "all">("all");
   const [splitRatios, setSplitRatios] = useState({ train: 80, validation: 10, test: 10 });
