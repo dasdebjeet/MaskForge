@@ -43,6 +43,11 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("projectImageWorkflow")) {
         db.createObjectStore("projectImageWorkflow", { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains("datasetExports")) {
+        const exports = db.createObjectStore("datasetExports", { keyPath: "id" });
+        exports.createIndex("datasetId", "datasetId", { unique: false });
+        exports.createIndex("createdAt", "createdAt", { unique: false });
+      }
       if (event.oldVersion < 5 && event.oldVersion > 0) {
         const workflowCursor = imagesStore.openCursor();
         workflowCursor.onsuccess = () => {
