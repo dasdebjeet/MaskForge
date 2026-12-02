@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+### Changed
+- Establish a required feature-to-release lifecycle: validate locally, pass PR checks, verify the development preview, then promote through a release PR and smoke-test production. Run Annotation Studio Chromium tests on pull requests targeting `main` or `development`.
+
+### Documentation
+- Document branch strategy, validation expectations, preview/production verification, PR checklist, and accurate test/deployment reporting in `docs/development-workflow.md`.
+
+## Unreleased
+
 ### Added
 - Add collection rename and delete actions. Deleting a collection removes its project links, split assignments and saved snapshots while preserving global image originals and memberships in other collections.
 

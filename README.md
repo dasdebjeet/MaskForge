@@ -81,12 +81,15 @@ npm run preview
 
 - `main` is the stable branch.
 - `development` is the integration branch.
-- Create focused feature branches from `development`.
-- Open pull requests into `development` for code review and integration.
-- Promote `development` to `main` only after checks pass.
-- Documentation-only updates do not need a CI run; code and configuration changes use the relevant validation workflows.
+- Create focused feature branches from the latest `development` commit; never commit directly to `main` or `development`.
+- Before opening a PR, run `npm run typecheck`, `npm run build`, and `npm run test:e2e`, plus any targeted tests relevant to the change.
+- Open feature PRs into `development`. Wait for TypeScript/build and Chromium browser checks to pass before merging.
+- After merging, wait for the development preview deployment and verify the changed workflow in a real browser.
+- Promote `development` to `main` only through a release PR after preview verification and successful release checks.
+- After merging a release, wait for production deployment and smoke-test the live site.
+- Documentation-only changes may skip CI; application code and workflow/configuration changes must use relevant validation workflows.
 
-GitHub Actions workflow names are intentionally descriptive: **TypeScript Validation & Production Build** and **Development Preview Deployment**.
+See the [development and release workflow](docs/development-workflow.md) for the full policy and PR checklist. GitHub Actions runs must be reported accurately: pending is not passed, and automated checks do not replace manual preview verification.
 
 ## Documentation
 
