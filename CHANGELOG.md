@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Improved
+- Reorganize the Dataset workspace beneath the page title into a responsive 80/20 main-and-sidebar layout, reusing existing section components and styling; move collection creation into a name/description modal and keep collection cards and Project Access in the sidebar.
+- Fix Dataset Integrity status so exact duplicate split-leakage findings are reported as issues even when no other file or duplicate findings exist.
+
 ### Changed
 - Constrain shared page content to a centered 1280px maximum width on wide displays while preserving responsive gutters on smaller screens.
 
