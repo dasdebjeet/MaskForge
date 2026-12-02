@@ -89,7 +89,7 @@ flowchart TD
 ### Implemented
 
 - Create a reusable dataset with a name and optional description.
-- Browse and select a collection from the full-width collection browser.
+- Browse and select a collection from the compact collection cards in the Dataset Library sidebar.
 - Add existing Image Library assets to a dataset without copying their original blobs.
 - Remove an image from one dataset while keeping the global original asset.
 - Assign per-dataset train, validation, test or unassigned splits.
