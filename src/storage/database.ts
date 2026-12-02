@@ -691,6 +691,70 @@ export async function getImagesForProject(projectId: string): Promise<ImagePrevi
   });
 }
 
+/** Read annotation coverage for a dataset, keeping every project's labels isolated. */
+export type DatasetProjectAnnotationAnalytics = {
+  projectId: string;
+  annotatedImages: number;
+  annotationObjects: number;
+  classCounts: Array<{ value: number; name: string; count: number }>;
+};
+export async function getDatasetProjectAnnotationAnalytics(
+  imageIds: string[],
+  projectIds: string[],
+): Promise<DatasetProjectAnnotationAnalytics[]> {
+  if (!imageIds.length || !projectIds.length) {
+    return projectIds.map(projectId => ({ projectId, annotatedImages: 0, annotationObjects: 0, classCounts: [] }));
+  }
+  const db = await openDatabase();
+  const [annotations, projects] = await Promise.all([
+    new Promise<StoredAnnotationRecord[]>((resolve, reject) => {
+      const request = db.transaction("projectAnnotations", "readonly").objectStore("projectAnnotations").getAll();
+      request.onsuccess = () => resolve(request.result as StoredAnnotationRecord[]);
+      request.onerror = () => reject(request.error ?? new Error("Could not read project annotations."));
+    }),
+    Promise.all(projectIds.map(async projectId => {
+      const request = db.transaction("projects", "readonly").objectStore("projects").get(projectId);
+      return new Promise<ProjectRecord | undefined>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result as ProjectRecord | undefined);
+        request.onerror = () => reject(request.error ?? new Error("Could not read project class metadata."));
+      });
+    })),
+  ]).finally(() => db.close());
+  const allowedImages = new Set(imageIds);
+  return projectIds.map((projectId, index) => {
+    const classNames = new Map((projects[index]?.classes ?? []).map(item => [item.value, item.name]));
+    const classCounts = new Map<number, { name: string; count: number }>();
+    let annotatedImages = 0;
+    let annotationObjects = 0;
+    annotations.forEach(annotation => {
+      if (annotation.projectId !== projectId || !allowedImages.has(annotation.imageId)) return;
+      const vectors = annotation.vectorObjects ?? [];
+      const polygons = annotation.polygons ?? [];
+      const objectCount = vectors.length + polygons.length;
+      const hasRaster = Boolean(annotation.mask || annotation.instanceMask);
+      if (!objectCount && !hasRaster) return;
+      annotatedImages += 1;
+      annotationObjects += objectCount;
+      vectors.forEach(item => {
+        const current = classCounts.get(item.classValue) ?? { name: classNames.get(item.classValue) ?? "Class " + item.classValue, count: 0 };
+        current.count += 1;
+        classCounts.set(item.classValue, current);
+      });
+      polygons.forEach(item => {
+        const current = classCounts.get(item.classValue) ?? { name: classNames.get(item.classValue) ?? "Class " + item.classValue, count: 0 };
+        current.count += 1;
+        classCounts.set(item.classValue, current);
+      });
+    });
+    return {
+      projectId,
+      annotatedImages,
+      annotationObjects,
+      classCounts: [...classCounts.entries()].map(([value, item]) => ({ value, ...item })).sort((a, b) => b.count - a.count),
+    };
+  });
+}
+
 export async function getDatasetsForProject(projectId: string): Promise<DatasetRecord[]> {
   const [datasets, links] = await Promise.all([getDatasets(), getProjectDatasetLinks()]);
   const ids = new Set(links.filter(link => link.projectId === projectId).map(link => link.datasetId));
