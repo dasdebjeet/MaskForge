@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Check, Pencil, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Download, FileUp, FileDown, ScanEye, Maximize2, Minimize2, X } from "lucide-react";
-import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImages, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
+import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImagesForProject, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
@@ -277,8 +277,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     annotationsRef.current = []; setAnnotations([]); setClasses([DEFAULT_CLASS]); setInstances([]);
     setSelectedId(null); setSelectedIds([]); setDraft(null); draftRef.current = null; setZoom(1); setOffset({ x: 0, y: 0 });
     undoRef.current = []; redoRef.current = []; undoInstancesRef.current = []; redoInstancesRef.current = [];
-    Promise.all([getOriginalImage(image.id), getAnnotation(image.id), getProject(image.projectId), getImages()]).then(async ([blob, record, projectRecord, projectImages]) => {
-      const siblingRecords = await Promise.all(projectImages.filter(item => item.projectId === image.projectId).map(item => getAnnotation(item.id)));
+    Promise.all([getOriginalImage(image.id), getAnnotation(image.id, image.projectId), getProject(image.projectId), getImagesForProject(image.projectId)]).then(async ([blob, record, projectRecord, projectImages]) => {
+      const siblingRecords = await Promise.all(projectImages.map(item => getAnnotation(item.id, image.projectId)));
       if (!blob) throw new Error("The original image could not be found in local storage.");
       source = await createImageBitmap(blob);
       if (cancelled) { source.close(); return; }
@@ -519,14 +519,14 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     try{
       const {source,target}=pending;
       const nextClasses=classes.filter(item=>item.id!==source.id);
-      const projectImages=(await getImages()).filter(item=>item.projectId===image.projectId);
+      const projectImages=await getImagesForProject(image.projectId);
       const records:StoredAnnotationRecord[]=[];
       const remapVector=(annotation:VectorAnnotation):VectorAnnotation=>annotation.classId===source.id||annotation.classValue===source.value
         ?{...annotation,classId:target.id,classValue:target.value,updatedAt:Date.now()}:annotation;
       const nextAnnotations=annotationsRef.current.map(remapVector);
       const nextInstances=instances.map(instance=>instance.classValue===source.value?{...instance,classValue:target.value}:instance);
       for(const projectImage of projectImages){
-        const stored=await getAnnotation(projectImage.id);
+        const stored=await getAnnotation(projectImage.id, image.projectId);
         if(projectImage.id===image.id){
           records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,updatedAt:Date.now()});
           continue;
@@ -573,12 +573,12 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   function deleteClass(classId:string){if(classes.length<=1){setError("A project must have at least one class.");return;}const removed=classes.find(item=>item.id===classId);if(removed)setClassPendingDelete(removed);}
   async function confirmDeleteClass(){const removed=classPendingDelete;if(!removed||classDeleteBusy)return;setClassDeleteBusy(true);setError("");try{
     const nextClasses=classes.filter(item=>item.id!==removed.id);
-    const projectImages=(await getImages()).filter(item=>item.projectId===image.projectId);
+    const projectImages=await getImagesForProject(image.projectId);
     const records:StoredAnnotationRecord[]=[];
     const currentAnnotations=annotationsRef.current.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
     const currentInstances=instances.filter(item=>item.classValue!==removed.value);
     for(const projectImage of projectImages){
-      const stored=await getAnnotation(projectImage.id);
+      const stored=await getAnnotation(projectImage.id, image.projectId);
       if(projectImage.id===image.id){
         records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,updatedAt:Date.now()});
         continue;
@@ -611,7 +611,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     if(activeClassId===removed.id)setActiveClassId(nextClasses[0].id);if(editingClassId===removed.id)cancelClassEdit();
     setSaveMessage("CLASS DELETED · PROJECT SAVED");setClassPendingDelete(null);
   }catch(reason){setError(reason instanceof Error?reason.message:"Could not delete the class and its annotations.");}finally{setClassDeleteBusy(false);}}
-  async function save(): Promise<boolean>{if(!bitmapRef.current||saving)return false;setSaving(true);try{const record:AnnotationRecord={id:image.id,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances:instances.filter(i=>annotationsRef.current.some(a=>a.instanceId===i.id)),vectorObjects:annotationsRef.current,updatedAt:Date.now()};await saveAnnotation(record);await saveProjectClasses(image.projectId,classes);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);return true;}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");return false;}finally{setSaving(false);}}
+  async function save(): Promise<boolean>{if(!bitmapRef.current||saving)return false;setSaving(true);try{const record:AnnotationRecord={id:image.projectId+":"+image.id,projectId:image.projectId,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances:instances.filter(i=>annotationsRef.current.some(a=>a.instanceId===i.id)),vectorObjects:annotationsRef.current,updatedAt:Date.now()};await saveAnnotation(record);await saveProjectClasses(image.projectId,classes);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);return true;}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");return false;}finally{setSaving(false);}}
    async function navigateTo(nextImage: ImportedImage){if(nextImage.id===image.id)return;if(await save())onNavigate(nextImage);}
   function exportVectors(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsJson({annotations:annotationsRef.current,classes,instances},{id:image.id,name:image.name,width:bitmap.width,height:bitmap.height});}
   function exportCsv(){exportAnnotationsCsv({annotations:annotationsRef.current,classes,instances},image.name);}
@@ -628,7 +628,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     try{
       if(!(await save()))throw new Error("Save the current image annotations before exporting the dataset.");
       const loaded=await Promise.all(images.map(async item=>{
-        const [record,original]=await Promise.all([getAnnotation(item.id),getOriginalImage(item.id)]);
+        const [record,original]=await Promise.all([getAnnotation(item.id, image.projectId),getOriginalImage(item.id)]);
         if(!original)throw new Error("Original image is missing from local storage: "+item.name);
         return {item,record,original};
       }));
@@ -661,7 +661,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       const mismatchIndex=hashMismatch.findIndex(Boolean);if(mismatchIndex>=0)throw new Error("The image content does not match the archive for "+matches[mismatchIndex].target.name+". No annotations were changed.");
       if(!window.confirm("Import "+matches.length+" image annotation sets into this dataset? Existing annotations for matching images will be replaced."))return;
       const classMap=new Map(classes.map(item=>[item.id,item]));matches.forEach(({entry})=>entry.bundle.classes.forEach(item=>{if(!classMap.has(item.id))classMap.set(item.id,item);}));const sharedClasses=[...classMap.values()];const records=matches.map(({entry,target})=>({id:target.id,imageId:target.id,width:target.width,height:target.height,classes:sharedClasses,instances:entry.bundle.instances,vectorObjects:entry.bundle.annotations,updatedAt:Date.now()} satisfies AnnotationRecord));
-      await saveAnnotations(records);await saveProjectClasses(image.projectId,sharedClasses);
+      await saveAnnotations(records, image.projectId);await saveProjectClasses(image.projectId,sharedClasses);
       const currentMatch=matches.find(({target})=>target.id===image.id);
       if(currentMatch){
         setClasses(sharedClasses);setInstances(currentMatch.entry.bundle.instances);setActiveClassId(currentMatch.entry.bundle.classes[0]?.id??sharedClasses[0]?.id??DEFAULT_CLASS.id);

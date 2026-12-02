@@ -42,7 +42,7 @@ Semantic class identity and object identity remain separate metadata attached to
 
 - Touch pointer interaction and two-finger pinch zoom are implemented; manual QA on physical mobile devices is still required.
 - Older raster-only annotations are converted to exact-coverage vector rectangles. This preserves labelled pixels but cannot recover the original human-drawn boundary or primitive type when that geometry was never saved.
-- Per-image annotation export is available in CSV, maskforge JSON, COCO, YOLO detection, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON, plus semantic/instance PNG masks. Dataset-wide format-specific ZIP archives include source images, labels, metadata, configuration and each format's expected directory structure. Matching archive import is available for the same formats, validates image filename/dimensions and SHA-256 content where source images are included, and restores editable vectors for images already present in the selected dataset.
+- Per-image annotation export is available in CSV, maskforge JSON, COCO, YOLO detection, YOLO segmentation, Pascal VOC XML, LabelMe JSON, CVAT for images XML, and Supervisely JSON. Dataset-wide format-specific ZIP archives include source images, labels, metadata, configuration and each format's expected directory structure. Matching archive import validates image identity and restores editable vectors for images already present in the selected dataset.
 - Data is stored in the current browser profile. Export important work before clearing site data or browser storage.
 
 ## Tech stack
@@ -90,9 +90,13 @@ GitHub Actions workflow names are intentionally descriptive: **TypeScript Valida
 
 ## Documentation
 
+- [Documentation index and end-to-end workflow](docs/README.md)
 - [Architecture](docs/architecture.md)
+- [Development plan](docs/development-plan.md)
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
+
+Each implemented or planned workspace page has its own README under `docs/pages/`. These documents describe page purpose, inputs, outputs, workflow diagrams, data ownership, current capabilities and planned work.
 
 ## License
 

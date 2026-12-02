@@ -11,6 +11,20 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add GitHub Actions for TypeScript validation, production build, and isolated GitHub Pages deployments: production at `/maskforge/` and development/feature preview at `/maskforge/dev/`, each with a direct `/annotate` entry point.
 - [ ] Add linting, formatting, and a contribution guide.
 
+## Global image library and reusable datasets
+
+- [x] Keep original image blobs in one global asset repository, independent of project/dataset membership.
+- [x] Allow image assets to belong to multiple dataset collections without duplicating source blobs.
+- [x] Allow datasets to be linked to multiple projects.
+- [x] Isolate annotation records by project and image so a shared dataset does not share annotation edits or class palettes between projects.
+- [x] Assign train/validation/test splits independently for each dataset membership.
+- [x] Show dataset annotation coverage and vector class distribution independently for every linked project.
+- [ ] Add a first-class global image import flow and dataset membership removal controls.
+- [x] Scan a selected dataset for missing or unreadable originals, metadata mismatches, broken previews, storage errors, and exact SHA-256 duplicates with progress and cancellation.
+- [x] Validate project-scoped annotation presence, vector/polygon geometry and class references before dataset export.
+- [x] Detect exact SHA-256 duplicate images assigned across train/validation/test splits.
+- [ ] Add near-duplicate leakage detection, task-specific readiness rules and export manifests.
+
 ## Project management v1
 
 - [x] Add a dedicated Projects workspace with search and active/archived views.
@@ -32,8 +46,13 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Keep original image blobs separate from lightweight thumbnail/metadata records.
 - [x] Add dataset image previews, metadata, and rejected-file feedback.
 - [x] Define project, dataset, image, semantic class, and annotation record types.
-- [x] Add a dataset integrity scan for missing/unreadable originals, broken thumbnails, file-size and dimension mismatches, and exact SHA-256 duplicate detection.
-- [ ] Add dataset filtering and labelled/unlabelled/validation/test splits.
+- [x] Separate the global Image Library from reusable dataset collections.
+- [x] Link one dataset to multiple projects without copying image blobs.
+- [x] Assign per-dataset train, validation, and test splits.
+- [x] Add dataset-level exact duplicate detection and source/preview integrity checks.
+- [x] Show project-scoped annotation coverage and vector class counts in the Dataset workspace.
+- [x] Add annotation geometry/class-reference readiness validation and exact-duplicate split-leakage checks.
+- [ ] Add task-specific readiness rules, near-duplicate leakage checks and export manifests.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 

@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, CheckCircle2, Copy, LoaderCircle, RefreshCw, S
 import type { ImportedImage } from "./types";
 import { scanDatasetHealth, type DatasetHealthReport } from "./datasetHealth";
 
-type Props = { images: ImportedImage[] };
+type Props = { images: ImportedImage[]; datasetId: string };
 
 const issueLabels: Record<string, string> = {
   "missing-original": "Missing original",
@@ -14,7 +14,7 @@ const issueLabels: Record<string, string> = {
   "storage-read-error": "Storage read error",
 };
 
-export function DatasetHealthPanel({ images }: Props) {
+export function DatasetHealthPanel({ images, datasetId }: Props) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [report, setReport] = useState<DatasetHealthReport | null>(null);
@@ -27,7 +27,7 @@ export function DatasetHealthPanel({ images }: Props) {
     setProgress(0);
     setReport(null);
     try {
-      const result = await scanDatasetHealth(images, checked => setProgress(checked), () => cancelled.current);
+      const result = await scanDatasetHealth(images, checked => setProgress(checked), () => cancelled.current, datasetId);
       setReport(result);
     } finally {
       setRunning(false);
@@ -40,7 +40,8 @@ export function DatasetHealthPanel({ images }: Props) {
 
   const issueCount = report?.issues.length ?? 0;
   const duplicateCount = report?.duplicates.reduce((total, group) => total + group.images.length - 1, 0) ?? 0;
-  const hasFindings = issueCount > 0 || duplicateCount > 0;
+  const leakageCount = report?.splitLeakage.length ?? 0;
+  const hasFindings = issueCount > 0 || duplicateCount > 0 || leakageCount > 0;
 
   return (
     <section className="dataset-health-panel" aria-labelledby="dataset-health-title">
@@ -69,7 +70,7 @@ export function DatasetHealthPanel({ images }: Props) {
       )}
 
       {!report && !running && (
-        <div className="dataset-health-idle"><ShieldCheck size={17} /><span>Run a scan to check {images.length} image{images.length === 1 ? "" : "s"} in this project.</span></div>
+        <div className="dataset-health-idle"><ShieldCheck size={17} /><span>Run a scan to check {images.length} image{images.length === 1 ? "" : "s"} in this dataset.</span></div>
       )}
 
       {report && (
@@ -82,6 +83,7 @@ export function DatasetHealthPanel({ images }: Props) {
             <div className="dataset-health-stat"><strong>{report.checked}/{report.total}</strong><span>images checked</span></div>
             <div className="dataset-health-stat"><strong>{issueCount}</strong><span>file issues</span></div>
             <div className="dataset-health-stat"><strong>{report.duplicates.length}</strong><span>duplicate groups</span></div>
+            <div className="dataset-health-stat"><strong>{leakageCount}</strong><span>split leakage groups</span></div>
           </div>
 
           {report.hashingUnavailable && <p className="dataset-health-note">SHA-256 duplicate detection was unavailable for some files in this browser. File integrity checks still completed.</p>}
@@ -93,6 +95,18 @@ export function DatasetHealthPanel({ images }: Props) {
                 <div className="dataset-health-finding" key={issue.imageId + issue.kind + index}>
                   <div><strong>{issue.imageName}</strong><span>{issue.detail}</span></div>
                   <small>{issueLabels[issue.kind]}</small>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {report.splitLeakage.length > 0 && (
+            <div className="dataset-health-findings">
+              <h3><AlertTriangle size={14} /> Exact duplicates across splits</h3>
+              {report.splitLeakage.map(group => (
+                <div className="dataset-health-duplicate" key={group.fingerprint}>
+                  <div>{group.images.map(image => <span key={image.id}>{image.name} <small>({image.split})</small></span>)}</div>
+                  <small>Same source content assigned to different splits</small>
                 </div>
               ))}
             </div>
@@ -110,7 +124,7 @@ export function DatasetHealthPanel({ images }: Props) {
             </div>
           )}
 
-          {!hasFindings && !report.cancelled && <p className="dataset-health-clean">No missing originals, unreadable files, preview errors, dimension mismatches or exact duplicates were detected.</p>}
+          {!hasFindings && !report.cancelled && <p className="dataset-health-clean">No missing originals, unreadable files, preview errors, dimension mismatches or exact duplicate files were detected.</p>}
           {report.cancelled && <p className="dataset-health-note">Partial results only. Run the scan again to check the remaining images.</p>}
         </div>
       )}

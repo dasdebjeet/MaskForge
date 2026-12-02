@@ -9,7 +9,7 @@ const requestValue = <T,>(request: IDBRequest<T>) => new Promise<T>((resolve, re
 });
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 3);
+    const request = indexedDB.open(DB_NAME, 5);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local project storage."));
   });
@@ -44,8 +44,8 @@ async function encodeStoredAnnotation(annotation: StoredAnnotationRecord): Promi
   }
   return result;
 }
-function decodeAnnotation(record: Record<string, unknown>, imageId: string): StoredAnnotationRecord {
-  const result: Record<string, unknown> = { ...record, id: imageId, imageId };
+function decodeAnnotation(record: Record<string, unknown>, imageId: string, projectId: string): StoredAnnotationRecord {
+  const result: Record<string, unknown> = { ...record, id: projectId + ":" + imageId, projectId, imageId };
   for (const key of ["mask", "instanceMask"]) {
     const value = result[key];
     if (value && typeof value === "object" && "__maskforgeBinary" in value) {
@@ -59,20 +59,21 @@ function decodeAnnotation(record: Record<string, unknown>, imageId: string): Sto
 async function readBundle(projectId: string): Promise<{ project: ProjectRecord; datasets: DatasetRecord[]; images: Array<{ preview: ImagePreviewRecord; original: Blob }>; annotations: StoredAnnotationRecord[] }> {
   const db = await openDb();
   try {
-    const tx = db.transaction(["projects", "datasets", "images", "imageOriginals", "annotations"], "readonly");
-    const [projects, datasets, images, originals, annotations] = await Promise.all([
+    const tx = db.transaction(["projects", "datasets", "images", "imageOriginals", "projectDatasetLinks", "projectAnnotations"], "readonly");
+    const [projects, datasets, images, originals, links, annotations] = await Promise.all([
       requestValue(tx.objectStore("projects").getAll() as IDBRequest<ProjectRecord[]>),
       requestValue(tx.objectStore("datasets").getAll() as IDBRequest<DatasetRecord[]>),
       requestValue(tx.objectStore("images").getAll() as IDBRequest<ImagePreviewRecord[]>),
       requestValue(tx.objectStore("imageOriginals").getAll() as IDBRequest<StoredOriginal[]>),
-      requestValue(tx.objectStore("annotations").getAll() as IDBRequest<StoredAnnotationRecord[]>),
+      requestValue(tx.objectStore("projectDatasetLinks").getAll() as IDBRequest<Array<{ projectId: string; datasetId: string }>>),
+      requestValue(tx.objectStore("projectAnnotations").getAll() as IDBRequest<StoredAnnotationRecord[]>),
     ]);
     const project = projects.find((item) => item.id === projectId);
     if (!project) throw new Error("This project no longer exists.");
-    const projectDatasets = datasets.filter((item) => item.projectId === projectId);
-    const projectImages = images.filter((item) => item.projectId === projectId);
+    const datasetIds = new Set(links.filter(link => link.projectId === projectId).map(link => link.datasetId));
+    const projectDatasets = datasets.filter(item => datasetIds.has(item.id));
+    const projectImages = images.filter(item => (item.datasetIds ?? [item.datasetId]).some(id => datasetIds.has(id)));
     const originalMap = new Map(originals.map((item) => [item.id, item.blob]));
-    const imageIds = new Set(projectImages.map((item) => item.id));
     return {
       project, datasets: projectDatasets,
       images: projectImages.map((preview) => {
@@ -80,7 +81,7 @@ async function readBundle(projectId: string): Promise<{ project: ProjectRecord; 
         if (!original) throw new Error("The original image for “" + preview.name + "” is missing. Export was stopped to avoid an incomplete backup.");
         return { preview, original };
       }),
-      annotations: annotations.filter((item) => imageIds.has(item.imageId)),
+      annotations: annotations.filter(item => item.projectId === projectId),
     };
   } finally { db.close(); }
 }
@@ -109,19 +110,33 @@ async function importBundle(bundle: Bundle, duplicateName?: string): Promise<Pro
     throw new Error("This is not a supported MaskForge project archive.");
   }
   const newProjectId = crypto.randomUUID();
-  const datasetIds = new Map(bundle.datasets.map((dataset) => [dataset.id, crypto.randomUUID()]));
-  const imageIds = new Map(bundle.images.map((image) => [image.id, crypto.randomUUID()]));
+  const datasetIds = new Map<string, string>(bundle.datasets.map((dataset) => [dataset.id, crypto.randomUUID()]));
+  const imageIds = new Map<string, string>(bundle.images.map((image) => [image.id, crypto.randomUUID()]));
   const project: ProjectRecord = {
     ...bundle.project, id: newProjectId, name: duplicateName ?? bundle.project.name,
     archivedAt: undefined, createdAt: Date.now(), updatedAt: Date.now(),
   };
   const datasets = bundle.datasets.map((dataset) => ({
-    ...dataset, id: datasetIds.get(dataset.id)!, projectId: newProjectId,
+    ...dataset, id: datasetIds.get(dataset.id)!, projectId: newProjectId, projectIds: [newProjectId],
   }));
   const images = bundle.images.map((image) => {
     const { original, thumbnail, ...metadata } = image;
+    const mappedDatasetIds = (image.datasetIds ?? [image.datasetId]).map(id => datasetIds.get(id)).filter((id): id is string => Boolean(id));
+    const splitByDataset = Object.fromEntries(
+      Object.entries(image.splitByDataset ?? {}).flatMap(([oldDatasetId, split]) => {
+        const mappedDatasetId = datasetIds.get(oldDatasetId);
+        return mappedDatasetId ? [[mappedDatasetId, split]] : [];
+      }),
+    );
     return {
-      preview: { ...metadata, id: imageIds.get(image.id)!, projectId: newProjectId, datasetId: datasetIds.get(image.datasetId)!, thumbnail: new Blob([fromBase64(thumbnail)], { type: "image/webp" }) },
+      preview: {
+        ...metadata, id: imageIds.get(image.id)!, projectId: newProjectId,
+        projectIds: [newProjectId],
+        datasetId: datasetIds.get(image.datasetId) ?? mappedDatasetIds[0] ?? "",
+        datasetIds: mappedDatasetIds,
+        splitByDataset,
+        thumbnail: new Blob([fromBase64(thumbnail)], { type: "image/webp" }),
+      },
       original: new Blob([fromBase64(original)], { type: image.mimeType }),
     };
   });
@@ -129,19 +144,22 @@ async function importBundle(bundle: Bundle, duplicateName?: string): Promise<Pro
     const oldImageId = String(annotation.imageId ?? annotation.id);
     const newImageId = imageIds.get(oldImageId);
     if (!newImageId) throw new Error("The archive contains an annotation without a matching image.");
-    return decodeAnnotation(annotation, newImageId);
+    return decodeAnnotation(annotation, newImageId, newProjectId);
   });
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(["projects", "datasets", "images", "imageOriginals", "annotations"], "readwrite");
+      const tx = db.transaction(["projects", "datasets", "images", "imageOriginals", "projectDatasetLinks", "projectAnnotations"], "readwrite");
       tx.objectStore("projects").add(project);
-      datasets.forEach((item) => tx.objectStore("datasets").add(item));
+      datasets.forEach((item) => {
+        tx.objectStore("datasets").add(item);
+        tx.objectStore("projectDatasetLinks").add({ id: newProjectId + ":" + item.id, projectId: newProjectId, datasetId: item.id, createdAt: Date.now() });
+      });
       images.forEach(({ preview, original }) => {
         tx.objectStore("images").add(preview);
         tx.objectStore("imageOriginals").add({ id: preview.id, blob: original });
       });
-      annotations.forEach((item) => tx.objectStore("annotations").add(item));
+      annotations.forEach((item) => tx.objectStore("projectAnnotations").add(item));
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("Project import failed."));
       tx.onabort = () => reject(tx.error ?? new Error("Project import was cancelled."));

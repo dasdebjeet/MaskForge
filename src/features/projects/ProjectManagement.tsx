@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Archive, ArrowRight, Database, FileImage, FolderKanban, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { CustomDropdown } from "../../components/CustomDropdown";
 import { deleteProjectData, saveProject } from "../../storage/database";
 import { ProjectActions } from "./ProjectActions";
 import type { DatasetRecord, ImportedImage, ProjectRecord, ProjectTaskType } from "../datasets/types";
@@ -95,7 +96,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
     <section className="project-management">
       <div className="date-line"><span className="date-rule" /> WORKSPACE / PROJECTS <span className="date-dot">•</span> LOCAL LIBRARY</div>
       <div className="pm-heading">
-        <div><h1>Projects,<br /><em>in good order.</em></h1><p className="welcome-copy">Organise computer-vision work by task. Each project keeps its datasets, classes and annotations together on this device.</p></div>
+        <div><h1>Projects,<br /><em>in good order.</em></h1><p className="welcome-copy">Organise computer-vision work by task. Projects connect to reusable datasets while keeping their classes and annotation work separate.</p></div>
         <button className="create-button" onClick={openCreate}><Plus size={15} /> New project</button>
       </div>
       <div className="pm-toolbar">
@@ -107,8 +108,9 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
       </div>
       <div className="pm-grid">
         {visibleProjects.map((project, index) => {
-          const projectDatasets = datasets.filter((dataset) => dataset.projectId === project.id);
-          const projectImages = images.filter((image) => image.projectId === project.id);
+          const projectDatasets = datasets.filter((dataset) => (dataset.projectIds ?? (dataset.projectId ? [dataset.projectId] : [])).includes(project.id));
+          const projectDatasetIds = new Set(projectDatasets.map(dataset => dataset.id));
+          const projectImages = images.filter(image => (image.datasetIds ?? [image.datasetId]).some(datasetId => projectDatasetIds.has(datasetId)));
           const bytes = projectImages.reduce((sum, image) => sum + image.size, 0);
           return (
             <article className="pm-card" key={project.id}>
@@ -150,7 +152,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
             <label className="field-label" htmlFor="pm-description">DESCRIPTION</label>
             <textarea id="pm-description" rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What are you trying to annotate or detect?" />
             <label className="field-label" htmlFor="pm-task">COMPUTER VISION TASK</label>
-            <select id="pm-task" value={taskType} onChange={(event) => setTaskType(event.target.value as ProjectTaskType)}>{taskOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+            <CustomDropdown className="pm-task-dropdown" ariaLabel="Computer vision task" value={taskType} onChange={value => setTaskType(value as ProjectTaskType)} options={taskOptions}/>
             <div className="modal-actions"><button className="cancel-button" type="button" onClick={() => setModalOpen(false)}>Cancel</button><button className="create-button" type="submit" disabled={!name.trim() || saving}>{saving ? "Saving…" : editing ? "Save changes" : "Create project"} <ArrowRight size={14} /></button></div>
           </form>
         </div>
@@ -161,7 +163,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
             <div className="pm-dialog-icon"><Trash2 size={17} /></div>
             <span className="section-kicker">PERMANENT DELETION</span>
             <h2 id="pm-delete-title">Delete this project?</h2>
-            <p id="pm-delete-description">“{projectToDelete.name}” and all of its datasets, images, original files, and annotations will be permanently removed from this browser. This cannot be undone.</p>
+            <p id="pm-delete-description">“{projectToDelete.name}” and its project-specific annotations and dataset links will be removed. Shared datasets and global image files will remain available to other projects and in the Image Library.</p>
             <p className="pm-dialog-note">If you may need this work later, cancel and export a project backup first.</p>
             <div className="pm-dialog-actions">
               <button className="cancel-button" type="button" onClick={() => setProjectToDelete(null)} disabled={deleting}>Keep project</button>

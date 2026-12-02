@@ -21,11 +21,14 @@ export type DatasetDuplicateGroup = {
   images: Array<{ id: string; name: string }>;
 };
 
+export type DatasetSplitLeakageGroup = { fingerprint: string; images: Array<{ id: string; name: string; split: string }> };
+
 export type DatasetHealthReport = {
   checked: number;
   total: number;
   issues: DatasetHealthIssue[];
   duplicates: DatasetDuplicateGroup[];
+  splitLeakage: DatasetSplitLeakageGroup[];
   hashingUnavailable: boolean;
   cancelled: boolean;
 };
@@ -43,6 +46,7 @@ export async function scanDatasetHealth(
   images: ImportedImage[],
   onProgress: (checked: number, total: number) => void,
   shouldCancel: () => boolean,
+  datasetId = "",
 ): Promise<DatasetHealthReport> {
   const issues: DatasetHealthIssue[] = [];
   const fingerprints = new Map<string, Array<{ id: string; name: string }>>();
@@ -116,6 +120,14 @@ export async function scanDatasetHealth(
 
   const duplicates = Array.from(fingerprints, ([fingerprint, entries]) => ({ fingerprint, images: entries }))
     .filter(group => group.images.length > 1);
+  const splitLeakage = duplicates.flatMap(group => {
+    const entries = group.images.map(entry => {
+      const image = images.find(item => item.id === entry.id);
+      return { ...entry, split: image?.splitByDataset?.[datasetId] ?? "unassigned" };
+    });
+    const labelledSplits = new Set(entries.map(entry => entry.split).filter(split => split !== "unassigned"));
+    return labelledSplits.size > 1 ? [{ fingerprint: group.fingerprint, images: entries }] : [];
+  });
 
-  return { checked, total: images.length, issues, duplicates, hashingUnavailable, cancelled };
+  return { checked, total: images.length, issues, duplicates, splitLeakage, hashingUnavailable, cancelled };
 }
