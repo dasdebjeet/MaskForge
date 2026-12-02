@@ -25,6 +25,11 @@ button { color: inherit; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
 button { cursor: pointer; }
 .app-shell { min-height: 100vh; }
+/* Keep the shared app footer at the viewport bottom on short pages. */
+.app-shell { display: flex; }
+.main-area { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.content-wrap { display: flex; flex: 1 0 auto; flex-direction: column; }
+.footer { margin-top: auto; }
 .sidebar { width: 246px; position: fixed; inset: 0 auto 0 0; z-index: 5; background: #141619; border-right: 1px solid #292d33; display: flex; flex-direction: column; padding: 27px 17px 18px; }
 .sidebar-top { display: grid; gap: 34px; }
 .brand-lockup { display: flex; align-items: center; gap: 11px; padding: 0 9px; }
