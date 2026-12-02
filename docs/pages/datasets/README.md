@@ -91,7 +91,7 @@ flowchart TD
 - Annotation-readiness validation (for example, missing labels, invalid geometry or task/class mismatch).
 - Train/validation/test leakage checks across duplicate or near-duplicate images.
 - Immutable dataset versions and reproducible snapshots.
-- A complete export-readiness gate and export manifest directly from the Dataset workspace.
+- A complete export-readiness gate and export manifest directly from the Dataset workspace.\n- Raster-only class distribution; raster masks currently contribute to annotation coverage but not vector class totals.
 - Dataset deletion/archive lifecycle controls.
 
 Dataset-wide format-specific archive export/import exists in the annotation/export workflow; it is not yet a complete Dataset-page readiness workflow. See [Annotation Studio](../annotation-studio/README.md).
