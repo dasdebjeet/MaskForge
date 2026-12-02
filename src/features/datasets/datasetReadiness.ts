@@ -102,7 +102,6 @@ export function buildDatasetReadinessReport(
         if (hasAreaGeometry(candidate.geometry)) {
           hasAreaLabel = true;
           if (candidate.instanceId) hasInstanceLabel = true;
-          else if (source.taskType === "instance-segmentation") taskSpecificIssues += 1;
         }
       });
 
@@ -123,7 +122,6 @@ export function buildDatasetReadinessReport(
         hasValidLabel = true;
         hasAreaLabel = true;
         if (item.instanceId) hasInstanceLabel = true;
-        else if (source.taskType === "instance-segmentation") taskSpecificIssues += 1;
         const xs = item.points.map(point => point.x);
         const ys = item.points.map(point => point.y);
         const bounds = {
