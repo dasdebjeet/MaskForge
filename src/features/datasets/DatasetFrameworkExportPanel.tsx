@@ -272,12 +272,18 @@ export function DatasetFrameworkExportPanel({ dataset, images, projects, onNotic
         return;
       }
       setWarnings(result.prepared.warnings);
-      setProgress("Building " + (format === "yolo" ? "YOLO" : "COCO") + " archive…");
-      const archive = await createSplitAwareDatasetArchive(result.prepared.format, result.prepared.images, dataset.name, result.prepared.taskType);
-      downloadArchive(archive, safeName(dataset.name) + "-" + (format === "yolo" ? "yolo" : "coco") + ".zip");
+      setProgress("Building " + (format === "yolo" ? "YOLO" : format === "coco" ? "COCO" : "semantic PNG mask") + " archive…");
+      if (result.prepared.format === "semantic-png") {
+        const archive = await createSemanticSegmentationDatasetArchive(result.prepared.semanticImages, dataset.name, result.prepared.classes);
+        downloadArchive(archive, safeName(dataset.name) + "-semantic-segmentation.zip");
+        onNotice("Validated " + result.prepared.semanticImages.length + " images and downloaded the semantic-segmentation mask archive.");
+      } else {
+        const archive = await createSplitAwareDatasetArchive(result.prepared.format, result.prepared.images, dataset.name, result.prepared.taskType);
+        downloadArchive(archive, safeName(dataset.name) + "-" + (format === "yolo" ? "yolo" : "coco") + ".zip");
+        onNotice("Validated " + result.prepared.images.length + " images and downloaded the " + (format === "yolo" ? "YOLO" : "COCO") + " dataset archive.");
+      }
       setReady(true);
       setProgress("");
-      onNotice("Validated " + result.prepared.images.length + " images and downloaded the " + (format === "yolo" ? "YOLO" : "COCO") + " dataset archive.");
     } catch (cause) {
       setBlockers([{ message: cause instanceof Error ? cause.message : "Could not prepare the framework export." }]);
       setProgress("");
