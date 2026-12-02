@@ -67,7 +67,10 @@ export function buildDatasetReadinessReport(
 
     images.forEach(image => {
       const annotation = byImage.get(image.id);
-      if (!annotation) return;
+      if (!annotation) {
+        if (source.taskType === "classification") taskSpecificIssues += 1;
+        return;
+      }
       let hasValidLabel = false;
       let hasAreaLabel = false;
       let hasRasterLabel = false;
@@ -95,10 +98,11 @@ export function buildDatasetReadinessReport(
         }
         validVectorObjects += 1;
         hasValidLabel = true;
+        if (!withinImageBounds(getVectorBounds(candidate.geometry), image)) outOfBoundsGeometries += 1;
         if (hasAreaGeometry(candidate.geometry)) {
           hasAreaLabel = true;
           if (candidate.instanceId) hasInstanceLabel = true;
-          if (!withinImageBounds(getVectorBounds(candidate.geometry), image)) outOfBoundsGeometries += 1;
+          else if (source.taskType === "instance-segmentation") taskSpecificIssues += 1;
         }
       });
 
@@ -119,6 +123,7 @@ export function buildDatasetReadinessReport(
         hasValidLabel = true;
         hasAreaLabel = true;
         if (item.instanceId) hasInstanceLabel = true;
+        else if (source.taskType === "instance-segmentation") taskSpecificIssues += 1;
         const xs = item.points.map(point => point.x);
         const ys = item.points.map(point => point.y);
         const bounds = {
