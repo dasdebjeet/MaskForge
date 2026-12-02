@@ -110,13 +110,14 @@ flowchart TD
 - Run a cancellable dataset health scan with progress.
 - Detect missing originals, unreadable originals, file-size mismatches, dimension mismatches, broken thumbnails, storage-read errors and exact SHA-256 duplicates.
 - Identify exact byte-identical images assigned to different named splits in the same dataset.
-- Validate linked-project annotations for missing labels, malformed vector/polygon geometry and class references that do not match the project's class catalogue.
-- Generate a readiness summary per linked project, including labelled images, missing labels, invalid geometry, invalid class references and unassigned split count.
+- Validate linked-project annotations for missing labels, malformed or out-of-bounds vector/polygon geometry, and class references that do not match the project's class catalogue.
+- Apply task-aware readiness rules: object detection requires area-based objects; semantic segmentation requires area geometry or semantic masks; instance segmentation requires instance IDs or instance masks. Classification is explicitly reported as unsupported until image-level class labels are represented in the annotation schema.
+- Generate a readiness summary per linked project, including task type, labelled images, missing labels, invalid/out-of-bounds geometry, invalid class references, task-rule issues and unassigned split count.
 
 ### Not yet implemented on this page
 
 - Near-duplicate or perceptual-hash leakage checks; current leakage detection covers exact SHA-256 duplicates only.
-- Task-specific annotation rules (for example, classification versus detection/segmentation requirements).
+- Image-level classification labels and classification-specific readiness; the current annotation record stores object/region labels, not image-level class assignments.
 - Immutable dataset versions and reproducible snapshots.
 - A complete export-readiness gate that also requires a clean file-integrity scan, plus an export manifest directly from the Dataset workspace.
 - Raster-only class distribution; raster masks currently contribute to annotation coverage but not vector class totals.
