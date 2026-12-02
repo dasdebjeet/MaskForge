@@ -1,3 +1,4 @@
+// CI validation touch: keep snapshot-export changes covered by push checks.
 import type { DatasetRecord, ImportedImage, ProjectRecord, DatasetSplit } from "./types";
 import { getDatasetProjectAnnotationSources, getOriginalImage } from "../../storage/database";
 
@@ -49,6 +50,8 @@ export async function buildDatasetSnapshot(
   onProgress: (checked: number, total: number) => void,
 ): Promise<{ manifest: DatasetSnapshotManifest; blob: Blob; fileName: string }> {
   if (!images.length) throw new Error("Add images to this dataset before exporting.");
+  const unassignedCount = images.filter(image => (image.splitByDataset?.[dataset.id] ?? "unassigned") === "unassigned").length;
+  if (unassignedCount > 0) throw new Error("Assign all " + unassignedCount + " unassigned image(s) to a dataset split before exporting.");
   const linkedProjects = projects;
   const projectIds = linkedProjects.map(project => project.id);
   const sources = await getDatasetProjectAnnotationSources(images.map(image => image.id), projectIds);
