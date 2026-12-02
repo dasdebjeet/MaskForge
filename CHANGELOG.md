@@ -7,6 +7,9 @@
 ## Unreleased
 
 ### Improved
+- Add a prominent Open Annotation Studio action to guided project setup and concise per-image Annotate actions, both opening the existing project- and dataset-scoped annotation flow.
+
+### Improved
 - Add a Select all / Clear selection control to the Guided Project Setup dataset image picker, with an end-to-end regression test for bulk selection.
 
 ### Added
