@@ -573,7 +573,7 @@ async function encodeSemanticMaskPng(mask: Uint8Array, width: number, height: nu
 }
 
 /**
- * Package semantic-segmentation images and single-channel-equivalent class-ID PNG masks.
+ * Package semantic-segmentation images and true 8-bit grayscale class-ID PNG masks.
  * Pixel values are stable project class values; 0 is background. Later vector annotations
  * win in overlaps, matching the Annotation Studio rasterizer's documented rule.
  */
