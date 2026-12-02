@@ -1,4 +1,4 @@
-import type { AnnotationClass, AnnotationRecord, DatasetRecord, DatasetSplit, ImagePreviewRecord, ImageRecord, ProjectDatasetLink, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
+import type { AnnotationClass, AnnotationRecord, DatasetRecord, DatasetSplit, DatasetSplitConfig, ImagePreviewRecord, ImageRecord, ProjectDatasetLink, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
 
 const DATABASE_NAME = "maskforge-local";
 const DATABASE_VERSION = 5;
@@ -590,6 +590,55 @@ export async function addImagesToDataset(imageIds: string[], datasetId: string):
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Could not add images to the dataset."));
     tx.onabort = () => reject(tx.error ?? new Error("Dataset membership update was cancelled."));
+  });
+}
+
+/** Atomically replace every image split in a dataset and persist the reproducible split settings. */
+export async function applyDatasetSplitAssignments(
+  datasetId: string,
+  assignments: { imageId: string; split: Exclude<DatasetSplit, "unassigned"> }[],
+  config: DatasetSplitConfig,
+): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["images", "datasets"], "readwrite");
+    const imageStore = tx.objectStore("images");
+    const datasetStore = tx.objectStore("datasets");
+    const datasetRequest = datasetStore.get(datasetId);
+    const imagesRequest = imageStore.getAll();
+    let dataset: DatasetRecord | undefined;
+    let allImages: ImagePreviewRecord[] | undefined;
+    let failure: Error | undefined;
+    const apply = () => {
+      if (!dataset || !allImages) return;
+      const members = allImages.filter(image => (image.datasetIds ?? [image.datasetId]).includes(datasetId));
+      const assignmentMap = new Map(assignments.map(item => [item.imageId, item.split]));
+      if (assignmentMap.size !== assignments.length || members.length !== assignments.length ||
+          members.some(image => !assignmentMap.has(image.id))) {
+        failure = new Error("The dataset contents changed. Refresh the workspace and try again.");
+        tx.abort();
+        return;
+      }
+      members.forEach(image => imageStore.put({
+        ...image,
+        splitByDataset: { ...(image.splitByDataset ?? {}), [datasetId]: assignmentMap.get(image.id)! },
+      }));
+      datasetStore.put({ ...dataset, splitConfig: config, updatedAt: Date.now() });
+    };
+    datasetRequest.onsuccess = () => {
+      dataset = datasetRequest.result as DatasetRecord | undefined;
+      if (!dataset) { failure = new Error("The dataset could not be found."); tx.abort(); return; }
+      apply();
+    };
+    imagesRequest.onsuccess = () => {
+      allImages = imagesRequest.result as ImagePreviewRecord[];
+      apply();
+    };
+    datasetRequest.onerror = () => { failure = datasetRequest.error ?? new Error("Could not load the dataset."); tx.abort(); };
+    imagesRequest.onerror = () => { failure = imagesRequest.error ?? new Error("Could not load dataset images."); tx.abort(); };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(failure ?? tx.error ?? new Error("Could not apply dataset splits."));
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error("Dataset split assignment was cancelled."));
   });
 }
 
