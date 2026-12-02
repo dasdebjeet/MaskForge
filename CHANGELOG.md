@@ -5,6 +5,9 @@
 
 ## Unreleased
 
+### Added
+- Add automatic dataset split assignment with editable Train/Validation/Test ratios, seeded optional shuffling, largest-remainder image-count allocation, a live preview, and an atomic apply that updates only the selected dataset membership.
+
 ### Improved
 - Simplify the Dataset creation card by using a database icon and distinct heading/CTA copy, removing the duplicate plus icon and repeated wording.
 - Reorganize the Dataset workspace beneath the page title into a responsive 70/30 main-and-sidebar layout, reusing existing section components and styling; move collection creation into a name/description modal and keep collection cards and Project Access in the sidebar.
