@@ -7,6 +7,7 @@
 ## Unreleased
 
 ### Improved
+- Set the Project Management search field to a consistent 34px height and reorganise project-card actions into a clear guided workflow, resource links, and separated management tools.
 - Restyle the guided Open Studio action as a subtle text link with a refined arrow treatment.
 
 ### Improved
