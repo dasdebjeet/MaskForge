@@ -270,7 +270,7 @@ function DashboardApp() {
               onOpenDatasets={(projectId) => { setSelectedProjectId(projectId); setActiveNav("Datasets"); }}
               onOpenImages={(projectId) => { setSelectedProjectId(projectId); setActiveNav("Images"); }}
               onNotice={setNotice}
-              onStartGuidedSetup={(projectId) => startGuidedSetup(projectId, 1)}
+              onStartGuidedSetup={(projectId) => startGuidedSetup(projectId, projectId === guidedProjectId ? guidedStep : 1)}
             />
           ) : activeNav === "Images" ? (
             <ProjectImageLibrary

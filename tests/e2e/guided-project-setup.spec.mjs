@@ -1,0 +1,54 @@
+import { test, expect } from "@playwright/test";
+
+async function createTestPng(page) {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 240;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#24282e";
+    context.fillRect(0, 0, 320, 240);
+    context.fillStyle = "#ff7048";
+    context.fillRect(48, 36, 224, 168);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  return Buffer.from(base64, "base64");
+}
+
+test("new projects can move through the guided setup and resume after annotation", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /New project/ }).first().click();
+  await page.locator("#project-name").fill("Guided setup test");
+  await page.getByRole("button", { name: /Create project/ }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("#guided-task-type")).toHaveValue("instance-segmentation");
+  await page.locator("#guided-task-type").selectOption("semantic-segmentation");
+  await dialog.getByRole("button", { name: "Next" }).click();
+
+  await expect(dialog.getByText("Bring in your images.")).toBeVisible();
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "guided-image.png",
+    mimeType: "image/png",
+    buffer: await createTestPng(page),
+  });
+  await expect(dialog.locator(".guided-stat-row strong").first()).toHaveText("1");
+  await dialog.getByRole("button", { name: "Next" }).click();
+
+  await expect(dialog.getByText("Prepare a dataset.")).toBeVisible();
+  await dialog.locator(".guided-image-option input").check();
+  await dialog.getByRole("button", { name: "Create dataset" }).click();
+
+  await expect(dialog.getByText("Create your annotations.")).toBeVisible();
+  await dialog.getByRole("button", { name: "guided-image.png" }).click();
+  await expect(page.locator(".studio-vector-layer")).toBeVisible();
+  await page.getByRole("button", { name: "Back to dataset" }).click();
+
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Create your annotations.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("dialog").getByText("Validate and export.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Open validation & export" }).click();
+  await expect(page.locator(".dataset-workspace")).toBeVisible();
+});
