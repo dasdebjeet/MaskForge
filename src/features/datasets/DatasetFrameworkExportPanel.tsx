@@ -101,10 +101,50 @@ async function prepareSemanticSegmentationExport(
       if (mask.length !== image.width * image.height) { blockers.push({ imageName: image.name, message: "Raster mask dimensions do not match source image." }); continue; }
       const unknown = mask.find(value => value !== 0 && !classByValue.has(value));
       if (unknown !== undefined) { blockers.push({ imageName: image.name, message: "Raster mask contains unknown class ID " + unknown + "." }); continue; }
+    } else if (record?.mask instanceof Blob) {
+      try {
+        const bitmap = await createImageBitmap(record.mask);
+        if (bitmap.width !== image.width || bitmap.height !== image.height) {
+          bitmap.close();
+          throw new Error("Legacy raster-mask dimensions do not match the source image.");
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) { bitmap.close(); throw new Error("Could not read the legacy raster mask."); }
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const pixels = context.getImageData(0, 0, image.width, image.height).data;
+        const palette = classes.map(cls => ({
+          value: cls.value,
+          rgb: cls.color.replace("#", "").match(/../g)?.map(channel => parseInt(channel, 16)) ?? [],
+        }));
+        mask = new Uint8Array(image.width * image.height);
+        let unknownPixels = 0;
+        for (let index = 0; index < mask.length; index += 1) {
+          const offset = index * 4;
+          if (pixels[offset + 3] <= 96) continue;
+          let nearest: typeof palette[number] | undefined;
+          let distance = Infinity;
+          for (const candidate of palette) {
+            if (candidate.rgb.length !== 3) continue;
+            const candidateDistance = (pixels[offset] - candidate.rgb[0]) ** 2
+              + (pixels[offset + 1] - candidate.rgb[1]) ** 2
+              + (pixels[offset + 2] - candidate.rgb[2]) ** 2;
+            if (candidateDistance < distance) { nearest = candidate; distance = candidateDistance; }
+          }
+          if (!nearest || distance > 90 * 90 * 3) { unknownPixels += 1; continue; }
+          mask[index] = nearest.value;
+        }
+        if (unknownPixels) throw new Error(unknownPixels + " opaque pixels could not be matched confidently to the project class palette.");
+      } catch (cause) {
+        blockers.push({ imageName: image.name, message: cause instanceof Error ? cause.message : "Could not convert the legacy raster mask." });
+        continue;
+      }
     } else {
       mask = new Uint8Array(image.width * image.height);
-      if (!record?.mask) warnings.push({ imageName: image.name, message: "No semantic labels found; exported as a background-only image." });
-      else { blockers.push({ imageName: image.name, message: "Legacy colour masks must be opened and saved in Annotation Studio before export." }); continue; }
+      warnings.push({ imageName: image.name, message: "No semantic labels found; exported as a background-only image." });
     }
     semanticImages.push({ id: image.id, name: image.name, width: image.width, height: image.height, mimeType: image.mimeType,
       original, split: split as Exclude<DatasetSplit, "unassigned">, semanticMask: mask,
