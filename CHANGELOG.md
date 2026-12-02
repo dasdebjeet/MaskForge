@@ -12,6 +12,9 @@
 
 
 ### Added
+- Add project-scoped YOLO and COCO dataset ZIP exports from the reusable Dataset workspace. Exports use saved Train/Validation/Test assignments, preserve project-specific class palettes, write split-specific image/label or COCO annotation files, include SHA-256 metadata, and block unsupported task types, missing originals, invalid geometry/class references, out-of-bounds objects, raster-only masks and missing instance IDs.
+
+### Added
 - Add immutable MaskForge Dataset Snapshot v1 exports with embedded original images, SHA-256 checksums, dataset-scoped split assignments, linked-project class palettes and project-isolated annotations. Persist snapshot bundles in IndexedDB export history and allow prior snapshots to be downloaded again. Block export while images remain unassigned and stop packaging if any original is missing.
 
 

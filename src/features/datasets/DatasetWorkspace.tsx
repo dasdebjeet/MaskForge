@@ -6,6 +6,7 @@ import type { DatasetRecord, DatasetSplit, DatasetSplitConfig, ImportedImage, Pr
 import { DatasetHealthPanel } from "./DatasetHealthPanel";
 import { DatasetReadinessPanel } from "./DatasetReadinessPanel";
 import { DatasetExportPanel } from "./DatasetExportPanel";
+import { DatasetFrameworkExportPanel } from "./DatasetFrameworkExportPanel";
 
 type Props = {
   datasets: DatasetRecord[];
@@ -295,6 +296,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
           </section>
           <DatasetReadinessPanel datasetId={activeDataset.id} images={datasetImages} projects={linkedProjects} />
           <DatasetExportPanel dataset={activeDataset} images={datasetImages} projects={linkedProjects} onNotice={onNotice} />
+          <DatasetFrameworkExportPanel dataset={activeDataset} images={datasetImages} projects={linkedProjects} onNotice={onNotice} />
           <DatasetHealthPanel images={datasetImages} datasetId={activeDataset.id} onUpdateSplit={async (imageId, split) => { await updateDatasetImageSplit(activeDataset.id, imageId, split); await onRefresh(); }} />
 
         </div> : null}
