@@ -3621,7 +3621,6 @@ body {
 }
 .content-wrap {
   width: 100%;
-  max-width: 1760px;
   margin-inline: auto;
 }
 .dataset-workspace,
