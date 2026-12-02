@@ -3204,3 +3204,146 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
     height:54px;
   }
 }
+
+
+/* Dataset gallery: compact image cards, matching the main Dataset Contents grid. */
+.dataset-page .dataset-gallery-modal .dataset-gallery-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));
+  align-content:start;
+  align-items:start;
+  gap:9px;
+  min-height:0;
+  overflow:auto;
+  padding:9px;
+  border:1px solid #30343b;
+  border-radius:4px;
+  background:#1a1d22;
+  scrollbar-gutter:stable;
+}
+.dataset-page .dataset-gallery-modal .dataset-gallery-grid > .dataset-studio-image-row {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:0;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  padding:7px;
+  border:1px solid #343a42;
+  border-radius:6px;
+  background:#202329;
+  transform:none;
+}
+.dataset-page .dataset-gallery-modal .dataset-gallery-grid > .dataset-studio-image-row:hover {
+  border-color:#655044;
+  background:#24272d;
+  transform:translateY(-1px);
+}
+.dataset-page .dataset-gallery-modal .dataset-studio-image-preview {
+  width:100%;
+  height:auto;
+  aspect-ratio:4 / 3;
+  overflow:hidden;
+  border:1px solid #343941;
+  border-radius:4px;
+}
+.dataset-page .dataset-gallery-modal .dataset-studio-image-preview > img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+.dataset-page .dataset-gallery-modal .dataset-v2-image-meta {
+  display:grid;
+  gap:4px;
+  min-width:0;
+  margin:0;
+  padding:8px 2px 7px;
+}
+.dataset-page .dataset-gallery-modal .dataset-v2-image-meta strong {
+  display:block;
+  overflow:hidden;
+  color:#e8e4dd;
+  font-size:10px;
+  line-height:1.4;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.dataset-page .dataset-gallery-modal .dataset-v2-image-meta small {
+  display:block;
+  color:#858b94;
+  font-size:8px;
+  line-height:1.4;
+  white-space:nowrap;
+}
+.dataset-page .dataset-gallery-modal .dataset-studio-image-actions {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  min-width:0;
+  padding:6px 0 0;
+  border-top:1px solid #30343b;
+}
+.dataset-page .dataset-gallery-modal .dataset-studio-image-actions .dataset-image-split-picker {
+  flex:1 1 auto;
+  width:auto;
+  min-width:0;
+  max-width:none;
+}
+.dataset-page .dataset-gallery-modal .dataset-studio-image-actions .dataset-image-split-picker .pil-dropdown-trigger {
+  width:100%;
+  min-height:28px;
+  padding-inline:7px;
+  font-size:8px;
+}
+.dataset-page .dataset-gallery-modal .dataset-studio-image-actions .dataset-row-action {
+  flex:0 0 28px;
+  width:28px;
+  height:28px;
+}
+.dataset-page .dataset-gallery-modal .dataset-studio-image-actions .dataset-v2-link-required {
+  flex:1;
+  min-width:0;
+  font-size:8px;
+}
+@media (max-width:680px) {
+  .dataset-page .dataset-gallery-modal .dataset-gallery-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+    padding:7px;
+  }
+  .dataset-page .dataset-gallery-modal .dataset-studio-image-preview {
+    aspect-ratio:1 / 1;
+  }
+}
+@media (max-width:360px) {
+  .dataset-page .dataset-gallery-modal .dataset-gallery-grid {
+    grid-template-columns:1fr;
+  }
+}
+
+/* Consistent MaskForge scrollbar treatment across the application. */
+* {
+  scrollbar-width:thin;
+  scrollbar-color:#555b65 #202329;
+}
+*::-webkit-scrollbar {
+  width:7px;
+  height:7px;
+}
+*::-webkit-scrollbar-track {
+  border-radius:6px;
+  background:#202329;
+}
+*::-webkit-scrollbar-thumb {
+  border:1px solid #202329;
+  border-radius:6px;
+  background:#555b65;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background:#ff7048;
+}
+*::-webkit-scrollbar-corner {
+  background:#202329;
+}
