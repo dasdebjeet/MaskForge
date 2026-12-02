@@ -61,7 +61,7 @@ function cocoBundle(images:DatasetImage[], includeSegmentation = true, classPale
   }));
   return {info:{year:new Date().getFullYear(),version:"1.0",description:"maskforge vector annotation dataset",contributor:"maskforge",url:"https://github.com/dasdebjeet/maskforge",date_created:new Date().toISOString()},
     licenses:[{id:0,name:"Unknown License",url:""}],
-    images:images.map((image,index)=>({id:index+1,file_name:image.name,width:image.width,height:image.height,license:0,date_captured:""})),
+    images:images.map((image,index)=>({id:index+1,file_name:baseName(image.name),width:image.width,height:image.height,license:0,date_captured:""})),
     categories,annotations};
 }
 function vocXml(image:DatasetImage) {
@@ -256,7 +256,7 @@ export async function createSplitAwareDatasetArchive(
     for (const split of splitNames) {
       const splitImages = images.filter(image => image.split === split);
       if (!splitImages.length) continue;
-      addText("annotations/instances_" + split + ".json", json(cocoBundle(splitImages, taskType === "instance-segmentation", classes)));
+      addText("annotations/instances_" + split + ".json", json(cocoBundle(splitImages.map(image => ({ ...image, name: "images/" + split + "/" + baseName(image.name) })), taskType === "instance-segmentation", classes)));
       for (const image of splitImages) await addBlob("images/" + split + "/" + baseName(image.name), image.original);
     }
   }
