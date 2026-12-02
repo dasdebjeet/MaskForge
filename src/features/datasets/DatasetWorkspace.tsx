@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Check, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
+// CI validation touch: keep dataset gallery changes covered by push checks.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, Check, CircleHelp, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
 import { CustomDropdown } from "../../components/CustomDropdown";
 import { addImagesToDataset, applyDatasetSplitAssignments, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
 import type { DatasetRecord, DatasetSplit, DatasetSplitConfig, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
@@ -64,10 +65,16 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const [showAddImages, setShowAddImages] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAutoSplitModal, setShowAutoSplitModal] = useState(false);
+  const [showAllImages, setShowAllImages] = useState(false);
+  const [showDatasetHelp, setShowDatasetHelp] = useState(false);
+  const [galleryQuery, setGalleryQuery] = useState("");
+  const [gallerySplit, setGallerySplit] = useState<DatasetSplit | "all">("all");
   const [splitRatios, setSplitRatios] = useState({ train: 80, validation: 10, test: 10 });
   const [shuffleBeforeSplit, setShuffleBeforeSplit] = useState(true);
   const [splitSeed, setSplitSeed] = useState(() => Math.floor(Math.random() * 2_147_483_647));
   const [busy, setBusy] = useState(false);
+  const datasetPreviewRef = useRef<HTMLDivElement>(null);
+  const [previewColumnCount, setPreviewColumnCount] = useState(4);
 
   const activeDataset = datasets.find(dataset => dataset.id === activeId) ?? datasets[0];
   const activeLinks = links.filter(link => link.datasetId === activeDataset?.id);
@@ -83,6 +90,34 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     counts[split] += 1;
     return counts;
   }, { unassigned: 0, train: 0, validation: 0, test: 0 }), [datasetImages, activeDataset?.id]);
+  const previewImages = datasetImages.slice(0, previewColumnCount * 2);
+  const galleryImages = useMemo(() => {
+    const term = galleryQuery.trim().toLowerCase();
+    return datasetImages.filter(image => {
+      const split = image.splitByDataset?.[activeDataset?.id ?? ""] ?? "unassigned";
+      return (!term || image.name.toLowerCase().includes(term)) && (gallerySplit === "all" || split === gallerySplit);
+    });
+  }, [datasetImages, galleryQuery, gallerySplit, activeDataset?.id]);
+  useEffect(() => {
+    const container = datasetPreviewRef.current;
+    if (!container) return;
+    const updateColumns = () => {
+      const compact = window.matchMedia("(max-width: 680px)").matches;
+      const padding = compact ? 14 : 16;
+      const gap = compact ? 7 : 8;
+      const minCardWidth = compact ? 136 : 156;
+      const availableWidth = container.clientWidth - padding;
+      if (availableWidth <= 0) return;
+      const fittedColumns = Math.max(1, Math.floor((availableWidth + gap) / (minCardWidth + gap)));
+      const columns = compact ? Math.min(2, fittedColumns) : fittedColumns;
+      setPreviewColumnCount(current => current === columns ? current : columns);
+    };
+    updateColumns();
+    const observer = new ResizeObserver(updateColumns);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [activeDataset?.id, datasetImages.length]);
+
   const totalBytes = datasetImages.reduce((total, image) => total + image.size, 0);
   const assignedCount = splitCounts.train + splitCounts.validation + splitCounts.test;
   const assignedPercent = datasetImages.length ? Math.round(assignedCount / datasetImages.length * 100) : 0;
@@ -116,7 +151,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     const dataset: DatasetRecord = { id: crypto.randomUUID(), name: cleanName, description: description.trim(), imageCount: 0, createdAt: now, updatedAt: now };
     try {
       await saveDataset(dataset);
-      setName(""); setDescription(""); setActiveId(dataset.id); setShowCreateModal(false);
+      setName(""); setDescription(""); setActiveId(dataset.id); setShowCreateModal(false); setShowAllImages(false);
       await onRefresh();
       onNotice("Dataset “" + cleanName + "” created. It is ready to be linked to projects and populated from the Image Library.");
     } catch (error) {
@@ -222,7 +257,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       <div className="date-line"><span className="date-rule" /> WORKSPACE / DATASETS <span className="date-dot">•</span> COLLECTION LIBRARY</div>
       <div className="dataset-page-title-row">
         <div><h1>Datasets,<br /><em>in good order.</em></h1><p>Build reusable image collections for computer-vision work. Keep assets organised, splits balanced, and project access clear.</p></div>
-        <div className="dataset-total-pill"><Database size={14}/><strong>{datasets.length.toString().padStart(2, "0")}</strong><span>COLLECTIONS</span></div>
+        <div className="dataset-header-actions"><button className="dataset-help-button" type="button" onClick={() => setShowDatasetHelp(true)} aria-haspopup="dialog"><CircleHelp size={15}/> Help</button><div className="dataset-total-pill"><Database size={14}/><strong>{datasets.length.toString().padStart(2, "0")}</strong><span>COLLECTIONS</span></div></div>
       </div>
 
     </header>
@@ -286,13 +321,13 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             {visibleLibraryImages.length ? <div className="dataset-v2-library-grid">{visibleLibraryImages.map(image => <label key={image.id} className={"dataset-v2-library-image" + (selectedImages.includes(image.id) ? " selected" : "")}><input type="checkbox" checked={selectedImages.includes(image.id)} onChange={() => setSelectedImages(current => current.includes(image.id) ? current.filter(id => id !== image.id) : [...current, image.id])}/><img src={image.thumbnailUrl} alt=""/><span title={image.name}>{image.name}</span>{selectedImages.includes(image.id) && <i className="dataset-library-check"><Check size={11}/></i>}</label>)}</div> : <p className="dataset-v2-empty-note">No unassigned library images match this search.</p>}
             <div className="dataset-v2-library-actions"><span>{selectedImages.length} selected</span><button className="dataset-primary-button" disabled={!selectedImages.length || busy} onClick={() => void addSelectedImages()}><Plus size={14}/> Add selected images</button></div>
           </section>}
-            <div className="dataset-contents-heading"><div><span className="section-kicker">DATASET CONTENTS</span><p>Manage split assignments and open images in the annotation studio.</p></div><div className="dataset-contents-tools"><span className="dataset-contents-count">{datasetImages.length} {datasetImages.length === 1 ? "image" : "images"}</span><button className="dataset-secondary-button dataset-auto-split-trigger" type="button" disabled={!datasetImages.length || busy} onClick={() => { setSplitSeed(Math.floor(Math.random() * 2_147_483_647)); setShowAutoSplitModal(true); }}><Check size={14}/> Auto split</button></div></div>
-            {datasetImages.length ? <div className="dataset-v2-image-list dataset-studio-image-list">{datasetImages.map(image => {
+            <div className="dataset-contents-heading"><div><span className="section-kicker">DATASET CONTENTS</span><p>Manage split assignments and open images in the annotation studio.</p></div><div className="dataset-contents-tools"><span className="dataset-contents-count">{datasetImages.length} {datasetImages.length === 1 ? "image" : "images"}</span></div></div>
+            {datasetImages.length ? <><div ref={datasetPreviewRef} className="dataset-v2-image-list dataset-studio-image-list">{previewImages.map(image => {
               const split = image.splitByDataset?.[activeDataset.id] ?? "unassigned";
               const linkedProjectId = linkedProjects[0]?.id;
               const scopedImage = linkedProjectId ? { ...image, projectId: linkedProjectId, datasetId: activeDataset.id } : image;
               return <article className="dataset-v2-image-row dataset-studio-image-row" key={image.id}><div className="dataset-studio-image-preview"><img src={image.thumbnailUrl} alt={image.name}/><span className={"dataset-split-tag " + split}>{splitLabels[split]}</span></div><div className="dataset-v2-image-meta"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} <i>·</i> {formatBytes(image.size)}</small></div><div className="dataset-studio-image-actions"><CustomDropdown className="dataset-image-split-picker" ariaLabel={"Split for " + image.name} value={split} onChange={value => void setSplit(image.id, value as DatasetSplit)} options={Object.entries(splitLabels).map(([value,label]) => ({ value, label }))}/>{linkedProjectId ? <button className="dataset-row-action" aria-label={"Annotate " + image.name} title="Open in annotation studio" onClick={() => onOpenImage(scopedImage, linkedProjectId)}><ArrowUpRight size={15}/></button> : <span className="dataset-v2-link-required">Link a project to annotate</span>}<button className="dataset-row-action dataset-v2-remove-image" type="button" title="Remove from this dataset" aria-label={"Remove " + image.name + " from this dataset"} disabled={busy} onClick={() => void removeImage(image.id)}><X size={14}/></button></div></article>;
-            })}</div> : <div className="dataset-contents-empty"><div><ImagePlus size={22}/></div><h3>No images in this collection yet</h3><p>Add existing assets from the Image Library to start assigning training splits.</p><button className="dataset-secondary-button" onClick={() => setShowAddImages(true)}><FolderPlus size={14}/> Browse Image Library</button></div>}
+            })}</div>{datasetImages.length > previewImages.length && <div className="dataset-contents-view-more"><span>Showing {previewImages.length.toLocaleString()} of {datasetImages.length.toLocaleString()} images · two-row preview</span><button className="dataset-secondary-button" type="button" onClick={() => setShowAllImages(true)}>View all images <ArrowUpRight size={13}/></button></div>}</> : <div className="dataset-contents-empty"><div><ImagePlus size={22}/></div><h3>No images in this collection yet</h3><p>Add existing assets from the Image Library to start assigning training splits.</p><button className="dataset-secondary-button" onClick={() => setShowAddImages(true)}><FolderPlus size={14}/> Browse Image Library</button></div>}
           </section>
           <DatasetHealthPanel images={datasetImages} datasetId={activeDataset.id} onUpdateSplit={async (imageId, split) => { await updateDatasetImageSplit(activeDataset.id, imageId, split); await onRefresh(); }} />
           <DatasetReadinessPanel datasetId={activeDataset.id} images={datasetImages} projects={linkedProjects} />
@@ -316,7 +351,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             const count = images.filter(image => (image.datasetIds ?? [image.datasetId]).includes(dataset.id)).length;
             const projectCount = links.filter(link => link.datasetId === dataset.id).length;
             const active = dataset.id === activeDataset?.id;
-            return <button key={dataset.id} className={"dataset-collection-card" + (active ? " active" : "")} aria-current={active ? "true" : undefined} onClick={() => { setActiveId(dataset.id); setSelectedImages([]); setShowAddImages(false); setLinkProjectId(""); }}>
+            return <button key={dataset.id} className={"dataset-collection-card" + (active ? " active" : "")} aria-current={active ? "true" : undefined} onClick={() => { setActiveId(dataset.id); setSelectedImages([]); setShowAddImages(false); setLinkProjectId(""); setShowAllImages(false); setGalleryQuery(""); setGallerySplit("all"); }}>
               <span className="dataset-collection-card-main"><strong>{dataset.name}</strong><small>{dataset.description || "Reusable image collection"}</small></span>
               <span className="dataset-collection-card-stats"><span><b>{count.toLocaleString()}</b><small>{count === 1 ? "image" : "images"}</small></span><span><b>{projectCount.toLocaleString()}</b><small>{projectCount === 1 ? "project" : "projects"}</small></span></span>
               <span className="dataset-collection-card-state">{active ? "Selected" : "Open collection"}</span>
@@ -336,6 +371,65 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       </div>
     </div>
 
+    {showDatasetHelp && <div className="dataset-create-modal-backdrop dataset-help-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowDatasetHelp(false); }}>
+      <section className="dataset-create-modal dataset-help-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-help-title">
+        <div className="dataset-create-modal-heading">
+          <div><span className="section-kicker">QUICK START GUIDE</span><h2 id="dataset-help-title">Prepare and export a dataset</h2><p>Follow these steps to turn your image collection into a reliable training dataset.</p></div>
+          <button className="dataset-row-action" type="button" aria-label="Close dataset guide" onClick={() => setShowDatasetHelp(false)}><X size={16}/></button>
+        </div>
+        <div className="dataset-help-content">
+          <section className="dataset-help-step"><span className="dataset-help-step-number"><small>STEP</small><strong>01</strong></span><div><h3>Create or select a collection</h3><p>Use <strong>Create dataset</strong> in the sidebar to make a reusable collection, or select an existing collection from Dataset Library. A dataset is a collection of image assets; it can be linked to more than one project.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number"><small>STEP</small><strong>02</strong></span><div><h3>Add your source images</h3><p>Choose <strong>Add images</strong> and select assets from the global Image Library. MaskForge references the original files rather than making duplicate copies. Use View all images to search the collection, filter by split, change assignments, open images in Annotation Studio, or remove them from this dataset.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number"><small>STEP</small><strong>03</strong></span><div><h3>Link the project you will annotate</h3><p>In Project Access, select a project and choose <strong>Link project</strong>. This connects the collection to that project's annotation workflow. If several projects use the same images, their annotations remain separate.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number"><small>STEP</small><strong>04</strong></span><div><h3>Assign Train, Validation and Test splits</h3><p>Assign each image with its split dropdown, or use <strong>Auto split</strong> in the image gallery. Set ratios that total 100%, and keep the random seed if you need to reproduce the same shuffled assignment. Review the split counts and make sure the Train split is not empty.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number"><small>STEP</small><strong>05</strong></span><div><h3>Run Dataset Health Check</h3><p>Start with <strong>Dataset Health</strong>. It checks that original files and thumbnails are available and readable, and looks for exact duplicates and visually similar images. Review any cross-split duplicate warnings carefully: similar images across Train, Validation and Test can cause data leakage and make evaluation look better than it really is. Correct the split assignments where needed, then rerun the check.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number"><small>STEP</small><strong>06</strong></span><div><h3>Check Annotation Readiness</h3><p>Run <strong>Annotation Readiness</strong> for the linked project. It checks saved labels against the project's task type, including missing labels, invalid class references, geometry problems and task-specific requirements. Open Annotation Studio to fix issues, save the annotations, and rerun readiness. Classification export is not available until image-level classification labels are supported.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number"><small>STEP</small><strong>07</strong></span><div><h3>Choose an export format</h3><p><strong>Reproducible Snapshot</strong> creates a MaskForge JSON snapshot containing the dataset manifest, source images and available project annotations. Assign every image to a split before exporting.</p><p><strong>Training Dataset Exports</strong> creates framework-ready YOLO or COCO packages for supported detection and instance-segmentation tasks. Semantic-segmentation projects can export source images with matching pixel masks. The export validator checks files, dimensions, classes, splits and annotation geometry before it builds the package.</p></div></section>
+          <section className="dataset-help-step dataset-help-final-step"><span className="dataset-help-step-number"><small>STEP</small><strong>08</strong></span><div><h3>Review warnings before using the export</h3><p>Fix blocking errors before exporting. Read warnings too: for example, images without annotations may be valid negative examples for detection, but you should confirm that this is intentional. After export, keep the snapshot or training package as the version you used for an experiment.</p></div></section>
+        </div>
+        <div className="dataset-create-modal-actions"><button className="dataset-primary-button" type="button" onClick={() => setShowDatasetHelp(false)}>Got it</button></div>
+      </section>
+    </div>}
+    {showAllImages && activeDataset && <div className="dataset-create-modal-backdrop dataset-gallery-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowAllImages(false); }}>
+      <section className="dataset-create-modal dataset-gallery-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-gallery-title">
+        <div className="dataset-create-modal-heading">
+          <div><span className="section-kicker">DATASET CONTENTS</span><h2 id="dataset-gallery-title">{activeDataset.name}</h2><p>{datasetImages.length.toLocaleString()} images · {assignedCount.toLocaleString()} assigned to splits</p></div>
+          <button className="dataset-row-action" type="button" aria-label="Close image gallery" onClick={() => setShowAllImages(false)}><X size={16}/></button>
+        </div>
+        <div className="dataset-gallery-summary">
+          <span className="all"><b>{datasetImages.length}</b> All</span>
+          <span className="train"><b>{splitCounts.train}</b> Train</span>
+          <span className="validation"><b>{splitCounts.validation}</b> Validation</span>
+          <span className="test"><b>{splitCounts.test}</b> Test</span>
+          <span className="unassigned"><b>{splitCounts.unassigned}</b> Unassigned</span>
+        </div>
+        <div className="dataset-gallery-toolbar">
+          <label className="search-field"><Search size={14}/><input value={galleryQuery} onChange={event => setGalleryQuery(event.target.value)} placeholder="Search dataset images…"/></label>
+          <button className="dataset-secondary-button dataset-auto-split-trigger" type="button" disabled={!datasetImages.length || busy} onClick={() => { setSplitSeed(Math.floor(Math.random() * 2_147_483_647)); setShowAutoSplitModal(true); }}><Check size={14}/> Auto split</button>
+          <div className="dataset-gallery-filters" aria-label="Filter images by split">
+            {(["all", "train", "validation", "test", "unassigned"] as const).map(split => <button key={split} type="button" className={gallerySplit === split ? "active" : ""} onClick={() => setGallerySplit(split)}>{split === "all" ? "All" : splitLabels[split]}</button>)}
+          </div>
+        </div>
+        <div className="dataset-gallery-grid">
+          {galleryImages.map(image => {
+            const split = image.splitByDataset?.[activeDataset.id] ?? "unassigned";
+            const linkedProjectId = linkedProjects[0]?.id;
+            const scopedImage = linkedProjectId ? { ...image, projectId: linkedProjectId, datasetId: activeDataset.id } : image;
+            return <article className="dataset-v2-image-row dataset-studio-image-row" key={image.id}>
+              <div className="dataset-studio-image-preview"><img src={image.thumbnailUrl} alt={image.name} loading="lazy"/><span className={"dataset-split-tag " + split}>{splitLabels[split]}</span></div>
+              <div className="dataset-v2-image-meta"><strong title={image.name}>{image.name}</strong><small>{image.width} × {image.height} <i>·</i> {formatBytes(image.size)}</small></div>
+              <div className="dataset-studio-image-actions">
+                <CustomDropdown className="dataset-image-split-picker" ariaLabel={"Split for " + image.name} value={split} onChange={value => void setSplit(image.id, value as DatasetSplit)} options={Object.entries(splitLabels).map(([value,label]) => ({ value, label }))}/>
+                {linkedProjectId ? <button className="dataset-row-action" aria-label={"Annotate " + image.name} title="Open in annotation studio" onClick={() => onOpenImage(scopedImage, linkedProjectId)}><ArrowUpRight size={15}/></button> : <span className="dataset-v2-link-required">Link a project to annotate</span>}
+                <button className="dataset-row-action dataset-v2-remove-image" type="button" title="Remove from this dataset" aria-label={"Remove " + image.name + " from this dataset"} disabled={busy} onClick={() => void removeImage(image.id)}><X size={14}/></button>
+              </div>
+            </article>;
+          })}
+          {!galleryImages.length && <div className="dataset-gallery-empty">No images match this search and split filter.</div>}
+        </div>
+        <div className="dataset-gallery-footer"><span>{galleryImages.length.toLocaleString()} of {datasetImages.length.toLocaleString()} images</span><button className="dataset-secondary-button" type="button" onClick={() => setShowAllImages(false)}>Close</button></div>
+      </section>
+    </div>}
     {showAutoSplitModal && activeDataset && <div className="dataset-create-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setShowAutoSplitModal(false); }}>
       <form className="dataset-create-modal dataset-auto-split-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-auto-split-title" onSubmit={event => { event.preventDefault(); void autoAssignSplits(); }}>
         <div className="dataset-create-modal-heading">
@@ -351,8 +445,10 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
           <div className="dataset-auto-split-preview-bar"><i className="train" style={{ width: (splitRatiosValid ? splitRatios.train : 0) + "%" }}/><i className="validation" style={{ width: (splitRatiosValid ? splitRatios.validation : 0) + "%" }}/><i className="test" style={{ width: (splitRatiosValid ? splitRatios.test : 0) + "%" }}/></div>
           <div className="dataset-auto-split-preview-counts"><span>Train <b>{splitPreviewCounts?.train ?? "—"}</b></span><span>Validation <b>{splitPreviewCounts?.validation ?? "—"}</b></span><span>Test <b>{splitPreviewCounts?.test ?? "—"}</b></span></div>
         </div>
-        <label className="dataset-auto-split-shuffle"><input type="checkbox" checked={shuffleBeforeSplit} onChange={event => setShuffleBeforeSplit(event.target.checked)}/><span><strong>Shuffle before splitting</strong><small>Randomize image order using a reproducible seed.</small></span></label>
-        {shuffleBeforeSplit && <label className="dataset-create-modal-field dataset-auto-split-seed">Random seed<input type="number" min="0" max="2147483647" step="1" value={splitSeed} onChange={event => setSplitSeed(Math.max(0, Math.min(2147483647, Number(event.target.value) || 0)))}/></label>}
+        <div className="dataset-auto-split-options">
+          <label className="dataset-auto-split-shuffle"><input type="checkbox" checked={shuffleBeforeSplit} onChange={event => setShuffleBeforeSplit(event.target.checked)}/><span><strong>Shuffle before splitting</strong><small>Randomize image order using a reproducible seed.</small></span></label>
+          {shuffleBeforeSplit && <label className="dataset-create-modal-field dataset-auto-split-seed">Random seed<input type="number" min="0" max="2147483647" step="1" value={splitSeed} onChange={event => setSplitSeed(Math.max(0, Math.min(2147483647, Number(event.target.value) || 0)))}/></label>}
+        </div>
         <p className="dataset-auto-split-warning">Applying this will replace the current split assignment for every image in this dataset. Other datasets using the same images are not affected.</p>
         <div className="dataset-create-modal-actions">
           <button className="dataset-secondary-button" type="button" disabled={busy} onClick={() => setShowAutoSplitModal(false)}>Cancel</button>
