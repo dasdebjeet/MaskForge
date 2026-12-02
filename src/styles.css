@@ -4763,6 +4763,11 @@ body {
 .guided-existing-dataset > span { color: #aeb5bd; font: 600 8px var(--mono); white-space: nowrap; }
 .guided-library-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .guided-library-heading small { color: #9ba3ad; font-size: 9px; }
+.guided-library-selection { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.guided-library-selection button { padding: 5px 9px; color: #f0a087; background: #302925; border: 1px solid #65483f; border-radius: 5px; font-size: 9px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.guided-library-selection button:hover:not(:disabled) { background: #3a302b; border-color: #9b6858; }
+.guided-library-selection button:focus-visible { outline: 2px solid var(--wizard-accent); outline-offset: 2px; }
+.guided-library-selection button:disabled { opacity: .45; cursor: not-allowed; }
 .guided-image-picker {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

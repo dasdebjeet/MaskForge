@@ -40,7 +40,13 @@ test("new projects can move through the guided setup and resume after annotation
   await dialog.getByRole("button", { name: "Next" }).click();
 
   await expect(dialog.getByText("Prepare a dataset.")).toBeVisible();
-  await dialog.locator(".guided-image-option input").check();
+  const imageCheckboxes = dialog.locator(".guided-image-option input");
+  await dialog.getByRole("button", { name: "Select all" }).click();
+  await expect(imageCheckboxes).toHaveCount(1);
+  await expect(imageCheckboxes.first()).toBeChecked();
+  await dialog.getByRole("button", { name: "Clear selection" }).click();
+  await expect(imageCheckboxes.first()).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Select all" }).click();
   await dialog.getByRole("button", { name: "Create dataset" }).click();
 
   await expect(dialog.getByText("Create your annotations.")).toBeVisible();
