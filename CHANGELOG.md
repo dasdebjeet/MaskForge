@@ -7,6 +7,7 @@
 ## Unreleased
 
 ### Improved
+- Refine the guided annotation step with a clear workspace call-to-action, aligned dataset summary, and consistent image rows without scattered navigation arrows.
 - Add a prominent Open Annotation Studio action to guided project setup and concise per-image Annotate actions, both opening the existing project- and dataset-scoped annotation flow.
 
 ### Improved

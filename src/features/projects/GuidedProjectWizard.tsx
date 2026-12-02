@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronRight, Database, FileImage,
+  ArrowLeft, ArrowRight, Check, ChevronRight, Database, FileImage,
   FolderPlus, Layers3, Upload, X,
 } from "lucide-react";
 import { addImagesToDataset, saveDataset, saveProject } from "../../storage/database";
@@ -192,11 +192,34 @@ export function GuidedProjectWizard({
             {linkedDataset && <p className="guided-field-hint">New selections will be added to the existing linked collection. Existing memberships are preserved.</p>}
           </div>}
 
-          {step === 4 && <div className="guided-wizard-panel">
-            <div className="guided-annotation-summary"><div><span>PROJECT TASK</span><strong>{taskLabel}</strong></div><div><span>DATASET IMAGES</span><strong>{datasetImages.length}</strong></div></div>
-            <button className="guided-open-studio" type="button" onClick={() => startAnnotating(datasetImages[0])} disabled={!datasetImages.length}><span><Layers3 size={16}/><span><strong>Open Annotation Studio</strong><small>Start working through this dataset</small></span></span><ArrowUpRight size={17}/></button>
-            {datasetImages.length ? <div className="guided-annotation-list">{datasetImages.slice(0, 8).map(image => <button key={image.id} type="button" onClick={() => startAnnotating(image)}><img src={image.thumbnailUrl} alt=""/><span>{image.name}</span><span className="guided-annotate-action">Annotate <ArrowRight size={13}/></span></button>)}</div> : <div className="guided-no-images"><FileImage size={20}/><span>Add images to your linked dataset to begin annotating.</span></div>}
-            <button className="guided-inline-link" type="button" onClick={() => goToPage("Images")}>Manage images in Image Library <ChevronRight size={14}/></button>
+          {step === 4 && <div className="guided-wizard-panel guided-annotation-panel">
+            <div className="guided-annotation-summary">
+              <div><span className="guided-summary-label">PROJECT TASK</span><strong>{taskLabel}</strong></div>
+              <div><span className="guided-summary-label">DATASET IMAGES</span><strong>{datasetImages.length}</strong></div>
+            </div>
+            <div className="guided-studio-card">
+              <div className="guided-studio-card-copy">
+                <span className="guided-studio-eyebrow">ANNOTATION WORKSPACE</span>
+                <strong>Ready to label your images?</strong>
+                <small>Open the project workspace and start annotating this dataset.</small>
+              </div>
+              <button className="guided-studio-action" type="button" onClick={() => startAnnotating(datasetImages[0])} disabled={!datasetImages.length}>
+                <Layers3 size={15}/> Open Studio
+              </button>
+            </div>
+            {datasetImages.length ? <div className="guided-image-section">
+              <div className="guided-image-section-heading">
+                <div><strong>Images in this dataset</strong><small>Choose an image to start annotating</small></div>
+                <span>{datasetImages.length} total</span>
+              </div>
+              <div className="guided-annotation-list">{datasetImages.slice(0, 8).map(image => <button key={image.id} type="button" onClick={() => startAnnotating(image)} aria-label={"Annotate " + image.name}>
+                <img src={image.thumbnailUrl} alt=""/>
+                <span className="guided-image-name" title={image.name}>{image.name}</span>
+                <span className="guided-annotate-action">Annotate</span>
+              </button>)}</div>
+              {datasetImages.length > 8 && <p className="guided-image-list-note">Showing 8 of {datasetImages.length} images. Open the Image Library to manage the full collection.</p>}
+            </div> : <div className="guided-no-images"><FileImage size={20}/><span>Add images to your linked dataset to begin annotating.</span></div>}
+            <button className="guided-inline-link" type="button" onClick={() => goToPage("Images")}>Manage Image Library</button>
           </div>}
 
           {step === 5 && <div className="guided-wizard-panel">
@@ -216,7 +239,7 @@ export function GuidedProjectWizard({
             {step === 1 && <button className="create-button" type="button" onClick={() => void saveTaskAndContinue()} disabled={busy}>{busy ? "Saving…" : "Next"} <ArrowRight size={14}/></button>}
             {step === 2 && <button className="create-button" type="button" onClick={() => onStepChange(3)} disabled={busy || images.length === 0}>Next <ArrowRight size={14}/></button>}
             {step === 3 && <button className="create-button" type="button" onClick={() => void prepareDataset()} disabled={busy || (!linkedDataset && !datasetName.trim()) || (!selectedImageIds.length && !linkedDataset)}>{busy ? "Preparing…" : linkedDataset ? "Continue" : "Create dataset"} <ArrowRight size={14}/></button>}
-            {step === 4 && <button className="create-button" type="button" onClick={() => onStepChange(5)} disabled={!datasetImages.length}>Next <ArrowRight size={14}/></button>}
+            {step === 4 && <button className="create-button" type="button" onClick={() => onStepChange(5)} disabled={!datasetImages.length}>Review dataset</button>}
             {step === 5 && <button className="create-button" type="button" onClick={() => goToPage("Datasets")}>Open validation & export <ArrowRight size={14}/></button>}
           </div>
         </footer>
