@@ -16,3 +16,5 @@ export type LegacyAnnotationRecord = Omit<AnnotationRecord, "mask"> & { mask: Bl
 export type StoredAnnotationRecord = AnnotationRecord | LegacyAnnotationRecord;
 export type RejectedFile = { name: string; reason: string };
 export type ImportResult = { imported: ImageRecord[]; rejected: RejectedFile[] };
+
+export type DatasetExportRecord = { id: string; datasetId: string; datasetName: string; createdAt: number; fileName: string; size: number; blob: Blob; imageCount: number; projectCount: number; unassignedCount: number };

@@ -5,6 +5,7 @@ import { addImagesToDataset, applyDatasetSplitAssignments, getDatasetProjectAnno
 import type { DatasetRecord, DatasetSplit, DatasetSplitConfig, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
 import { DatasetHealthPanel } from "./DatasetHealthPanel";
 import { DatasetReadinessPanel } from "./DatasetReadinessPanel";
+import { DatasetExportPanel } from "./DatasetExportPanel";
 
 type Props = {
   datasets: DatasetRecord[];
@@ -293,6 +294,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             })}</div> : <div className="dataset-contents-empty"><div><ImagePlus size={22}/></div><h3>No images in this collection yet</h3><p>Add existing assets from the Image Library to start assigning training splits.</p><button className="dataset-secondary-button" onClick={() => setShowAddImages(true)}><FolderPlus size={14}/> Browse Image Library</button></div>}
           </section>
           <DatasetReadinessPanel datasetId={activeDataset.id} images={datasetImages} projects={linkedProjects} />
+          <DatasetExportPanel dataset={activeDataset} images={datasetImages} projects={linkedProjects} onNotice={onNotice} />
           <DatasetHealthPanel images={datasetImages} datasetId={activeDataset.id} onUpdateSplit={async (imageId, split) => { await updateDatasetImageSplit(activeDataset.id, imageId, split); await onRefresh(); }} />
 
         </div> : null}

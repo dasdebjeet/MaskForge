@@ -24,7 +24,9 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Validate project-scoped annotation presence, vector/polygon geometry and class references before dataset export.
 - [x] Detect exact SHA-256 duplicate images assigned across train/validation/test splits.
 - [x] Detect visually near-duplicate images with a thumbnail perceptual hash and surface cross-split leakage with per-image split correction.
-- [ ] Add export manifests and reproducible dataset snapshots.
+- [x] Create immutable MaskForge dataset snapshots containing original image bytes, SHA-256 checksums, dataset-scoped splits, linked-project class palettes and isolated annotation records.
+- [x] Persist local export history and allow earlier snapshot bundles to be downloaded again.
+- [ ] Add framework-specific YOLO/COCO exports with format-specific annotation conversion and validation.
 
 ## Project management v1
 
