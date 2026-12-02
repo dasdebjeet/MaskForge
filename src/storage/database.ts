@@ -719,7 +719,7 @@ export async function getDatasetProjectAnnotationAnalytics(
         request.onerror = () => reject(request.error ?? new Error("Could not read project class metadata."));
       });
     })),
-  ]).finally(() => db.close());
+  ]);
   const allowedImages = new Set(imageIds);
   return projectIds.map((projectId, index) => {
     const classNames = new Map((projects[index]?.classes ?? []).map(item => [item.value, item.name]));
