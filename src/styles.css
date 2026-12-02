@@ -3518,16 +3518,30 @@ body.modal-open {
 }
 .dataset-help-step-number {
   display:flex;
+  flex-direction:column;
   align-items:center;
   justify-content:center;
-  width:27px;
-  height:27px;
+  gap:1px;
+  width:34px;
+  min-width:34px;
+  height:40px;
   border:1px solid #48413d;
-  border-radius:50%;
-  background:#292522;
+  border-radius:4px;
+  background:linear-gradient(180deg,#302925 0%,#242326 100%);
   color:#ff9877;
   font-family:var(--mono,monospace);
-  font-size:10px;
+  line-height:1;
+}
+.dataset-help-step-number small {
+  color:#a49a91;
+  font-size:7px;
+  font-weight:700;
+  letter-spacing:1px;
+}
+.dataset-help-step-number strong {
+  color:#ff9877;
+  font-size:13px;
+  font-weight:600;
 }
 .dataset-help-step h3 {
   margin:1px 0 5px;
@@ -3560,6 +3574,6 @@ body.modal-open {
     padding:13px;
     gap:8px;
   }
-  .dataset-help-step { grid-template-columns:26px minmax(0,1fr); gap:9px; padding:11px 2px; }
-  .dataset-help-step-number { width:24px; height:24px; }
+  .dataset-help-step { grid-template-columns:34px minmax(0,1fr); gap:9px; padding:11px 2px; }
+  .dataset-help-step-number { width:32px; min-width:32px; height:38px; }
 }
