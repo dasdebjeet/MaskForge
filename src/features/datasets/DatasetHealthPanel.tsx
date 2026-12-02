@@ -129,7 +129,7 @@ export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) 
               {report.nearDuplicates.map(group => (
                 <div className="dataset-health-duplicate dataset-health-near-duplicate" key={group.id}>
                   <div>{group.images.map(image => <span key={image.id}>{image.name} <small>({image.split})</small></span>)}</div>
-                  <small>{group.similarity}% visual similarity · review before export</small>
+                  <small>{group.similarity}% dHash similarity · {group.crossSplitLeakage ? "cross-split leakage risk" : "review for redundant samples"}</small>
                   {group.images.map(image => <div className="dataset-health-correction" key={image.id}><span>{image.name} · {image.split}</span><CustomDropdown value={image.split} options={splitOptions} ariaLabel={"Change split for " + image.name} disabled={!!updatingImageId} onChange={value => void correctSplit(image.id, value)} /></div>)}
                 </div>
               ))}
