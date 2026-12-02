@@ -80,6 +80,8 @@ flowchart TD
 - Remove an image from one dataset while keeping the global original asset.
 - Assign per-dataset train, validation, test or unassigned splits.
 - View collection image totals, storage size, split distribution and assignment percentage.
+- View annotation coverage separately for each linked project, including labelled image counts, remaining unlabelled images and vector-object class distribution.
+- Keep project annotation analytics isolated even when projects share the same dataset.
 - Link a dataset to multiple projects and unlink a project without deleting the dataset.
 - Open collection images in the project-specific Annotation Studio context.
 - Run a cancellable dataset health scan with progress.
@@ -87,11 +89,11 @@ flowchart TD
 
 ### Not yet implemented on this page
 
-- Annotation coverage and class distribution as first-class dataset analytics.
 - Annotation-readiness validation (for example, missing labels, invalid geometry or task/class mismatch).
 - Train/validation/test leakage checks across duplicate or near-duplicate images.
 - Immutable dataset versions and reproducible snapshots.
-- A complete export-readiness gate and export manifest directly from the Dataset workspace.\n- Raster-only class distribution; raster masks currently contribute to annotation coverage but not vector class totals.
+- A complete export-readiness gate and export manifest directly from the Dataset workspace.
+- Raster-only class distribution; raster masks currently contribute to annotation coverage but not vector class totals.
 - Dataset deletion/archive lifecycle controls.
 
 Dataset-wide format-specific archive export/import exists in the annotation/export workflow; it is not yet a complete Dataset-page readiness workflow. See [Annotation Studio](../annotation-studio/README.md).
@@ -105,6 +107,7 @@ The current Dataset page produces and maintains:
 - Per-dataset split assignments.
 - Dataset-to-project access links.
 - Collection counts and split summaries.
+- Per-linked-project annotation coverage and vector class counts, calculated from project-scoped annotation records.
 - A health report for the selected collection.
 
 The intended final output is a validated, reproducible training dataset containing source images, labels, class metadata, split definitions and an export manifest.
@@ -130,9 +133,9 @@ The intended final output is a validated, reproducible training dataset containi
 
 ## Current status
 
-- **Implemented:** reusable collections, membership, split assignment, project access and basic asset health checks.
-- **Partial:** preparation analytics and annotation readiness are not yet complete.
-- **Planned:** leakage checks, class/annotation analytics, dataset versioning and export readiness.
+- **Implemented:** reusable collections, membership, split assignment, project access, basic asset health checks and project-scoped annotation coverage/class counts.
+- **Partial:** class distribution currently counts vector objects; raster-only annotations contribute to coverage but not class totals. Annotation geometry validation and task-specific readiness are not yet complete.
+- **Planned:** leakage checks, dataset versioning and export readiness.
 - **Needs QA:** shared membership, project linking/unlinking, split isolation, migrations and scan cancellation need browser verification.
 
 ## Product rule
