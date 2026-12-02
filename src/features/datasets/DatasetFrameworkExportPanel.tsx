@@ -165,9 +165,7 @@ async function prepareFrameworkExport(
   if (taskType !== "object-detection" && taskType !== "instance-segmentation") {
     return { blockers: [{ message: taskType === "classification"
       ? "Classification export is unavailable until image-level class labels are added to MaskForge."
-      : taskType === "semantic-segmentation"
-        ? "Semantic segmentation export is unavailable until pixel-mask conversion and class-ID validation are supported."
-        : "Set this project's task type to Object Detection or Instance Segmentation before exporting." }] };
+      : "Set this project's task type to Object Detection or Instance Segmentation before exporting." }] };
   }
   const unassigned = images.filter(image => (image.splitByDataset?.[dataset.id] ?? "unassigned") === "unassigned");
   const blockers: Finding[] = unassigned.map(image => ({ imageName: image.name, message: "Assign this image to Train, Validation or Test." }));
@@ -298,7 +296,11 @@ export function DatasetFrameworkExportPanel({ dataset, images, projects, onNotic
     ], [selectedProject?.taskType]);
 
   useEffect(() => {
-    if (!projects.some(project => project.id === projectId)) setProjectId(projects[0]?.id ?? "");
+    if (!projects.some(project => project.id === projectId)) {
+      const firstProject = projects[0];
+      setProjectId(firstProject?.id ?? "");
+      setFormat(firstProject?.taskType === "semantic-segmentation" ? "semantic-png" : "yolo");
+    }
   }, [projects, projectId]);
 
   async function exportDataset() {
@@ -347,6 +349,6 @@ export function DatasetFrameworkExportPanel({ dataset, images, projects, onNotic
     {ready && <p className="dataset-framework-export-ready"><CheckCircle2 size={13}/> Export passed validation and was downloaded.</p>}
     {!!blockers.length && <div className="dataset-framework-export-findings" role="alert"><strong><AlertTriangle size={14}/> Export blocked · {blockers.length} issue(s)</strong><ul>{blockers.slice(0, 12).map((item, index) => <li key={index}>{item.imageName ? <b>{item.imageName}: </b> : null}{item.message}</li>)}</ul>{blockers.length > 12 && <small>And {blockers.length - 12} more issue(s).</small>}</div>}
     {!!warnings.length && <div className="dataset-framework-export-warnings"><strong>Review notes · {warnings.length}</strong><ul>{warnings.slice(0, 8).map((item, index) => <li key={index}>{item.imageName ? <b>{item.imageName}: </b> : null}{item.message}</li>)}</ul></div>}
-    <p className="dataset-framework-export-footnote"><ShieldCheck size={12}/> Uses saved dataset splits, a single project's class palette and annotations. COCO writes separate annotation files per split; YOLO writes matching images/labels folders and data.yaml. Semantic Segmentation writes class-ID PNG masks; Classification remains unavailable until image-level labels are modeled.</p>
+    <p className="dataset-framework-export-footnote"><ShieldCheck size={12}/> Uses saved dataset splits, a single project's class palette and annotations. COCO writes separate annotation files per split; YOLO writes matching images/labels folders and data.yaml. Semantic Segmentation writes true 8-bit grayscale class-ID PNG masks (0 = background); Classification remains unavailable until image-level labels are modeled.</p>
   </section>;
 }
