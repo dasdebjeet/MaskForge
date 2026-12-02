@@ -731,7 +731,9 @@ export async function getDatasetProjectAnnotationAnalytics(
       const vectors = annotation.vectorObjects ?? [];
       const polygons = annotation.polygons ?? [];
       const objectCount = vectors.length + polygons.length;
-      const hasRaster = Boolean(annotation.mask || annotation.instanceMask);
+      const hasRaster = [annotation.mask, annotation.instanceMask].some(value =>
+        value instanceof Blob ? value.size > 0 : value instanceof ArrayBuffer ? value.byteLength > 0 : false,
+      );
       if (!objectCount && !hasRaster) return;
       annotatedImages += 1;
       annotationObjects += objectCount;
