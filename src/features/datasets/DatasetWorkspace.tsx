@@ -35,6 +35,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const [linkProjectId, setLinkProjectId] = useState("");
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [showAddImages, setShowAddImages] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const activeDataset = datasets.find(dataset => dataset.id === activeId) ?? datasets[0];
@@ -81,7 +82,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     const dataset: DatasetRecord = { id: crypto.randomUUID(), name: cleanName, description: description.trim(), imageCount: 0, createdAt: now, updatedAt: now };
     try {
       await saveDataset(dataset);
-      setName(""); setDescription(""); setActiveId(dataset.id);
+      setName(""); setDescription(""); setActiveId(dataset.id); setShowCreateModal(false);
       await onRefresh();
       onNotice("Dataset “" + cleanName + "” created. It is ready to be linked to projects and populated from the Image Library.");
     } catch (error) {
@@ -163,40 +164,15 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       </div>
     </header>
 
-    <section className="dataset-create-card">
-      <div className="dataset-create-icon"><Plus size={19}/></div>
-      <div className="dataset-create-intro"><span className="section-kicker">START A COLLECTION</span><h2>Create a dataset</h2><p>Give your collection a clear purpose. Add images from the global library next.</p></div>
-      <div className="dataset-create-fields">
-        <input aria-label="Dataset name" value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Road damage detection" />
-        <input aria-label="Dataset description" value={description} onChange={event => setDescription(event.target.value)} placeholder="Short description (optional)" />
-        <button className="dataset-primary-button" disabled={!name.trim() || busy} onClick={() => void createDataset()}><Plus size={15}/> Create dataset</button>
+
+    <div className="dataset-page-layout">
+      <div className="dataset-page-main">
+      <div className="dataset-page-summary">
+        <div><span>IMAGE ASSETS</span><strong>{images.length.toLocaleString()}</strong><small>Available in your global library</small></div>
+        <div><span>DATASETS</span><strong>{datasets.length.toLocaleString()}</strong><small>Reusable collections</small></div>
+        <div><span>PROJECT LINKS</span><strong>{links.length.toLocaleString()}</strong><small>Dataset access connections</small></div>
       </div>
-    </section>
-
-    {!datasets.length ? <div className="dataset-first-empty"><div className="dataset-empty-symbol"><Database size={25}/></div><h2>Your dataset workspace starts here</h2><p>Create a collection above, then bring in images from the Image Library. Your original files stay in one place.</p></div> : <>
-      <section className="dataset-collection-browser" aria-label="Your dataset collections">
-        <div className="dataset-collection-browser-head">
-          <div><span className="section-kicker">DATASET LIBRARY</span><h2>Your collections</h2><p>Select a collection to manage its images, splits and project access.</p></div>
-          <span className="dataset-collection-total">{datasets.length} {datasets.length === 1 ? "collection" : "collections"}</span>
-        </div>
-        <div className="dataset-collection-grid">
-          {datasets.map(dataset => {
-            const count = images.filter(image => (image.datasetIds ?? [image.datasetId]).includes(dataset.id)).length;
-            const projectCount = links.filter(link => link.datasetId === dataset.id).length;
-            const active = dataset.id === activeDataset?.id;
-            return <button key={dataset.id} className={"dataset-collection-card" + (active ? " active" : "")} aria-current={active ? "true" : undefined} onClick={() => { setActiveId(dataset.id); setSelectedImages([]); setShowAddImages(false); setLinkProjectId(""); }}>
-              <span className="dataset-collection-card-icon"><Database size={18}/></span>
-              <span className="dataset-collection-card-main"><strong>{dataset.name}</strong><small>{dataset.description || "Reusable image collection"}</small></span>
-              <span className="dataset-collection-card-stats"><span><b>{count.toLocaleString()}</b><small>{count === 1 ? "image" : "images"}</small></span><i/><span><b>{projectCount.toLocaleString()}</b><small>{projectCount === 1 ? "project" : "projects"}</small></span></span>
-              <span className="dataset-collection-card-state">{active ? <><i/> Selected</> : "Open collection"}</span>
-              <ArrowUpRight size={15} className="dataset-collection-card-arrow"/>
-            </button>;
-          })}
-        </div>
-        <p className="dataset-collection-browser-note"><ImagePlus size={13}/> Images are referenced from your global library — never duplicated.</p>
-      </section>
-
-      {activeDataset && <div className="dataset-v2-detail dataset-studio-detail">
+        {!datasets.length ? <div className="dataset-first-empty"><div className="dataset-empty-symbol"><Database size={25}/></div><h2>Your dataset workspace starts here</h2><p>Create a collection, then bring in images from the Image Library. Your original files stay in one place.</p><button className="dataset-secondary-button" onClick={() => setShowCreateModal(true)}><Plus size={14}/> Create your first dataset</button></div> : activeDataset ? <div className="dataset-v2-detail dataset-studio-detail">
           <div className="dataset-detail-topline"><span>COLLECTION OVERVIEW</span><span className="dataset-detail-id">ID / {activeDataset.id.slice(0, 8).toUpperCase()}</span></div>
           <div className="dataset-v2-detail-head dataset-studio-detail-head">
             <div><h2>{activeDataset.name}</h2><p>{activeDataset.description || "A reusable image collection for computer-vision workflows."}</p></div>
@@ -237,21 +213,16 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             <p className="dataset-analytics-note">Coverage counts images with saved vector or raster annotation data. Class counts include vector objects only; each project's annotations remain isolated.</p>
           </section>
 
-          <section className="dataset-project-access">
-            <div className="dataset-section-heading"><div><span className="section-kicker">PROJECT ACCESS</span><p>Choose which projects can use this dataset. Annotations stay project-specific.</p></div></div>
-            <div className="dataset-project-access-content">
-              <div className="dataset-access-list">{linkedProjects.length ? linkedProjects.map(project => <article className="dataset-access-project" key={project.id}><span className="dataset-access-project-mark">{project.name.slice(0, 2).toUpperCase()}</span><span className="dataset-access-project-copy"><strong>{project.name}</strong><small>{project.taskType ? project.taskType.replaceAll("-", " ") : "Computer vision project"}</small></span><span className="dataset-access-connected"><i/> Connected</span><button className="dataset-access-unlink" type="button" title={"Unlink " + project.name} aria-label={"Unlink dataset from " + project.name} disabled={busy} onClick={() => void detachProject(project.id)}><Unlink size={13}/><span>Unlink</span></button></article>) : <div className="dataset-access-empty"><span className="dataset-access-empty-icon"><FolderPlus size={17}/></span><div><strong>No project access yet</strong><p>Link a project to make this dataset available for annotation. The collection itself stays reusable.</p></div></div>}</div>
-              <div className="dataset-access-add"><CustomDropdown className="dataset-project-picker" ariaLabel="Choose project to link" value={linkProjectId} onChange={setLinkProjectId} placeholder="Select a project…" disabled={busy || !projects.some(project => !activeLinks.some(link => link.projectId === project.id))} options={projects.filter(project => !activeLinks.some(link => link.projectId === project.id)).map(project => ({ value: project.id, label: project.name }))}/><button className="dataset-secondary-button" disabled={!linkProjectId || busy} onClick={() => void attachProject()}><Link2 size={14}/> Link project</button></div>
-            </div>
-          </section>
 
+
+
+
+          <section className="dataset-contents-section">
           {showAddImages && <section className="dataset-v2-library dataset-library-panel">
             <div className="dataset-v2-library-head"><div><span className="section-kicker">IMAGE LIBRARY</span><p>Choose existing assets to include. Source files are not copied.</p></div><label className="search-field"><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search library…"/></label></div>
             {visibleLibraryImages.length ? <div className="dataset-v2-library-grid">{visibleLibraryImages.map(image => <label key={image.id} className={"dataset-v2-library-image" + (selectedImages.includes(image.id) ? " selected" : "")}><input type="checkbox" checked={selectedImages.includes(image.id)} onChange={() => setSelectedImages(current => current.includes(image.id) ? current.filter(id => id !== image.id) : [...current, image.id])}/><img src={image.thumbnailUrl} alt=""/><span title={image.name}>{image.name}</span>{selectedImages.includes(image.id) && <i className="dataset-library-check"><Check size={11}/></i>}</label>)}</div> : <p className="dataset-v2-empty-note">No unassigned library images match this search.</p>}
             <div className="dataset-v2-library-actions"><span>{selectedImages.length} selected</span><button className="dataset-primary-button" disabled={!selectedImages.length || busy} onClick={() => void addSelectedImages()}><Plus size={14}/> Add selected images</button></div>
           </section>}
-
-          <section className="dataset-contents-section">
             <div className="dataset-contents-heading"><div><span className="section-kicker">DATASET CONTENTS</span><p>Manage split assignments and open images in the annotation studio.</p></div><span className="dataset-contents-count">{datasetImages.length} {datasetImages.length === 1 ? "image" : "images"}</span></div>
             {datasetImages.length ? <div className="dataset-v2-image-list dataset-studio-image-list">{datasetImages.map(image => {
               const split = image.splitByDataset?.[activeDataset.id] ?? "unassigned";
@@ -262,8 +233,59 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
           </section>
           <DatasetReadinessPanel datasetId={activeDataset.id} images={datasetImages} projects={linkedProjects} />
           <DatasetHealthPanel images={datasetImages} datasetId={activeDataset.id} />
-        </div>}
 
-    </>}
+        </div> : null}
+      </div>
+      <aside className="dataset-page-sidebar" aria-label="Dataset collections and project access">
+      <section className="dataset-create-card dataset-create-sidebar">
+        <div className="dataset-create-icon"><Plus size={19}/></div>
+        <div className="dataset-create-intro"><span className="section-kicker">START A COLLECTION</span><h2>Create a dataset</h2><p>Start a reusable image collection.</p></div>
+        <button className="dataset-primary-button" type="button" onClick={() => setShowCreateModal(true)}><Plus size={15}/> Create dataset</button>
+      </section>
+      <section className="dataset-collection-browser" aria-label="Your dataset collections">
+        <div className="dataset-collection-browser-head">
+          <div><span className="section-kicker">DATASET LIBRARY</span><h2>Your collections</h2><p>Select a collection to manage its images, splits and project access.</p></div>
+          <span className="dataset-collection-total">{datasets.length} {datasets.length === 1 ? "collection" : "collections"}</span>
+        </div>
+        {datasets.length ? <div className="dataset-collection-grid">
+          {datasets.map(dataset => {
+            const count = images.filter(image => (image.datasetIds ?? [image.datasetId]).includes(dataset.id)).length;
+            const projectCount = links.filter(link => link.datasetId === dataset.id).length;
+            const active = dataset.id === activeDataset?.id;
+            return <button key={dataset.id} className={"dataset-collection-card" + (active ? " active" : "")} aria-current={active ? "true" : undefined} onClick={() => { setActiveId(dataset.id); setSelectedImages([]); setShowAddImages(false); setLinkProjectId(""); }}>
+              <span className="dataset-collection-card-icon"><Database size={18}/></span>
+              <span className="dataset-collection-card-main"><strong>{dataset.name}</strong><small>{dataset.description || "Reusable image collection"}</small></span>
+              <span className="dataset-collection-card-stats"><span><b>{count.toLocaleString()}</b><small>{count === 1 ? "image" : "images"}</small></span><i/><span><b>{projectCount.toLocaleString()}</b><small>{projectCount === 1 ? "project" : "projects"}</small></span></span>
+              <span className="dataset-collection-card-state">{active ? <><i/> Selected</> : "Open collection"}</span>
+              <ArrowUpRight size={15} className="dataset-collection-card-arrow"/>
+            </button>;
+          })}
+        </div> : <p className="dataset-collection-empty">No collections yet. Create your first dataset above.</p>}
+        <p className="dataset-collection-browser-note"><ImagePlus size={13}/> Images are referenced from your global library — never duplicated.</p>
+      </section>
+        {activeDataset ?           <section className="dataset-project-access">
+            <div className="dataset-section-heading"><div><span className="section-kicker">PROJECT ACCESS</span><p>Choose which projects can use this dataset. Annotations stay project-specific.</p></div></div>
+            <div className="dataset-project-access-content">
+              <div className="dataset-access-list">{linkedProjects.length ? linkedProjects.map(project => <article className="dataset-access-project" key={project.id}><span className="dataset-access-project-mark">{project.name.slice(0, 2).toUpperCase()}</span><span className="dataset-access-project-copy"><strong>{project.name}</strong><small>{project.taskType ? project.taskType.replaceAll("-", " ") : "Computer vision project"}</small></span><span className="dataset-access-connected"><i/> Connected</span><button className="dataset-access-unlink" type="button" title={"Unlink " + project.name} aria-label={"Unlink dataset from " + project.name} disabled={busy} onClick={() => void detachProject(project.id)}><Unlink size={13}/><span>Unlink</span></button></article>) : <div className="dataset-access-empty"><span className="dataset-access-empty-icon"><FolderPlus size={17}/></span><div><strong>No project access yet</strong><p>Link a project to make this dataset available for annotation. The collection itself stays reusable.</p></div></div>}</div>
+              <div className="dataset-access-add"><CustomDropdown className="dataset-project-picker" ariaLabel="Choose project to link" value={linkProjectId} onChange={setLinkProjectId} placeholder="Select a project…" disabled={busy || !projects.some(project => !activeLinks.some(link => link.projectId === project.id))} options={projects.filter(project => !activeLinks.some(link => link.projectId === project.id)).map(project => ({ value: project.id, label: project.name }))}/><button className="dataset-secondary-button" disabled={!linkProjectId || busy} onClick={() => void attachProject()}><Link2 size={14}/> Link project</button></div>
+            </div>
+          </section> : <section className="dataset-project-access"><div className="dataset-section-heading"><div><span className="section-kicker">PROJECT ACCESS</span><p>Select a collection to manage its connected projects.</p></div></div><div className="dataset-access-empty"><span className="dataset-access-empty-icon"><FolderPlus size={17}/></span><div><strong>No collection selected</strong><p>Create or select a dataset to manage project access.</p></div></div></section>}
+      </aside>
+    </div>
+
+    {showCreateModal && <div className="dataset-create-modal-backdrop">
+      <form className="dataset-create-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-create-modal-title" onSubmit={event => { event.preventDefault(); void createDataset(); }}>
+        <div className="dataset-create-modal-heading">
+          <div><span className="section-kicker">START A COLLECTION</span><h2 id="dataset-create-modal-title">Create a dataset</h2><p>Give this collection a name and an optional description.</p></div>
+          <button className="dataset-row-action" type="button" aria-label="Close create dataset dialog" onClick={() => setShowCreateModal(false)}><X size={16}/></button>
+        </div>
+        <label className="dataset-create-modal-field">Dataset name<input autoFocus value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Road damage detection" required maxLength={100}/></label>
+        <label className="dataset-create-modal-field">Description <span>Optional</span><textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="What images will this collection contain?" rows={3} maxLength={500}/></label>
+        <div className="dataset-create-modal-actions">
+          <button className="dataset-secondary-button" type="button" onClick={() => { setShowCreateModal(false); setName(""); setDescription(""); }}>Cancel</button>
+          <button className="dataset-primary-button" type="submit" disabled={!name.trim() || busy}>{busy ? "Creating…" : "Create dataset"}</button>
+        </div>
+      </form>
+    </div>}
   </section>;
 }
