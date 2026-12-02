@@ -2925,6 +2925,18 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   line-height:1.5;
 }
 
+/* Dataset leakage findings and explicit split correction controls. */
+.dataset-health-correction { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:7px 0 2px; border-top:1px solid rgba(255,255,255,.045); }
+.dataset-health-correction > span { min-width:0; overflow-wrap:anywhere; color:#aeb2b8; font-size:10px; }
+.dataset-health-correction .pil-dropdown { flex:0 0 132px; }
+.dataset-health-near-duplicate { padding:11px 0; }
+.dataset-health-near-duplicate > div:first-child { display:flex; flex-direction:column; gap:5px; }
+.dataset-health-near-duplicate > small { text-align:left; }
+@media (max-width:640px) {
+  .dataset-health-correction { align-items:stretch; flex-direction:column; gap:6px; }
+  .dataset-health-correction .pil-dropdown { width:100%; flex-basis:auto; }
+}
+
 
 
 

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Copy, LoaderCircle, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
-import type { ImportedImage } from "./types";
+import { Activity, AlertTriangle, CheckCircle2, Copy, LoaderCircle, RefreshCw, ShieldCheck, XCircle, ScanSearch } from "lucide-react";
+import { CustomDropdown, type DropdownOption } from "../../components/CustomDropdown";
+import type { DatasetSplit, ImportedImage } from "./types";
 import { scanDatasetHealth, type DatasetHealthReport } from "./datasetHealth";
 
-type Props = { images: ImportedImage[]; datasetId: string };
+type Props = { images: ImportedImage[]; datasetId: string; onUpdateSplit: (imageId: string, split: DatasetSplit) => Promise<void> };
 
 const issueLabels: Record<string, string> = {
   "missing-original": "Missing original",
@@ -14,10 +15,12 @@ const issueLabels: Record<string, string> = {
   "storage-read-error": "Storage read error",
 };
 
-export function DatasetHealthPanel({ images, datasetId }: Props) {
+export function DatasetHealthPanel({ images, datasetId, onUpdateSplit }: Props) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [report, setReport] = useState<DatasetHealthReport | null>(null);
+  const [updatingImageId, setUpdatingImageId] = useState("");
+  const [correctionError, setCorrectionError] = useState("");
   const cancelled = useRef(false);
 
   async function runScan() {
@@ -40,8 +43,17 @@ export function DatasetHealthPanel({ images, datasetId }: Props) {
 
   const issueCount = report?.issues.length ?? 0;
   const duplicateCount = report?.duplicates.reduce((total, group) => total + group.images.length - 1, 0) ?? 0;
-  const leakageCount = report?.splitLeakage.length ?? 0;
-  const hasFindings = issueCount > 0 || duplicateCount > 0 || leakageCount > 0;
+  const leakageCount = (report?.splitLeakage.length ?? 0) + (report?.nearDuplicateLeakage.length ?? 0);
+  const nearDuplicateCount = report?.nearDuplicates.length ?? 0;
+  const hasFindings = issueCount > 0 || duplicateCount > 0 || nearDuplicateCount > 0 || leakageCount > 0;
+  const splitOptions: DropdownOption[] = [{ value: "train", label: "Train" }, { value: "validation", label: "Validation" }, { value: "test", label: "Test" }, { value: "unassigned", label: "Unassigned" }];
+  async function correctSplit(imageId: string, split: string) {
+    setUpdatingImageId(imageId);
+    setCorrectionError("");
+    try { await onUpdateSplit(imageId, split as DatasetSplit); setReport(null); }
+    catch (error) { setCorrectionError(error instanceof Error ? error.message : "Could not update the split assignment."); }
+    finally { setUpdatingImageId(""); }
+  }
 
   return (
     <section className="dataset-health-panel" aria-labelledby="dataset-health-title">
@@ -49,7 +61,7 @@ export function DatasetHealthPanel({ images, datasetId }: Props) {
         <div className="dataset-health-heading-copy">
           <span className="section-kicker"><Activity size={12} /> DATASET INTEGRITY</span>
           <h2 id="dataset-health-title">Health check</h2>
-          <p>Verify source files, previews, dimensions and exact duplicates before you annotate or export.</p>
+          <p>Verify source files, previews, exact duplicates and visually similar images before export.</p>
         </div>
         <div className="dataset-health-actions">
           {running ? (
@@ -84,9 +96,10 @@ export function DatasetHealthPanel({ images, datasetId }: Props) {
             <div className="dataset-health-stat"><strong>{issueCount}</strong><span>file issues</span></div>
             <div className="dataset-health-stat"><strong>{report.duplicates.length}</strong><span>duplicate groups</span></div>
             <div className="dataset-health-stat"><strong>{leakageCount}</strong><span>split leakage groups</span></div>
+            <div className="dataset-health-stat"><strong>{nearDuplicateCount}</strong><span>near-duplicate groups</span></div>
           </div>
 
-          {report.hashingUnavailable && <p className="dataset-health-note">SHA-256 duplicate detection was unavailable for some files in this browser. File integrity checks still completed.</p>}
+          {report.hashingUnavailable && <p className="dataset-health-note">Some fingerprint checks were unavailable in this browser. File integrity checks still completed.</p>}
 
           {issueCount > 0 && (
             <div className="dataset-health-findings">
@@ -107,6 +120,20 @@ export function DatasetHealthPanel({ images, datasetId }: Props) {
                 <div className="dataset-health-duplicate" key={group.fingerprint}>
                   <div>{group.images.map(image => <span key={image.id}>{image.name} <small>({image.split})</small></span>)}</div>
                   <small>Same source content assigned to different splits</small>
+                  {group.images.map(image => <div className="dataset-health-correction" key={image.id}><span>{image.name} · {image.split}</span><CustomDropdown value={image.split} options={splitOptions} ariaLabel={"Change split for " + image.name} disabled={!!updatingImageId} onChange={value => void correctSplit(image.id, value)} /></div>)}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {report.nearDuplicates.length > 0 && (
+            <div className="dataset-health-findings">
+              <h3><ScanSearch size={14} /> Near-duplicate images</h3>
+              {report.nearDuplicates.map(group => (
+                <div className="dataset-health-duplicate dataset-health-near-duplicate" key={group.id}>
+                  <div>{group.images.map(image => <span key={image.id}>{image.name} <small>({image.split})</small></span>)}</div>
+                  <small>{group.similarity}% dHash similarity · {group.crossSplitLeakage ? "cross-split leakage risk" : "review for redundant samples"}</small>
+                  {group.images.map(image => <div className="dataset-health-correction" key={image.id}><span>{image.name} · {image.split}</span><CustomDropdown value={image.split} options={splitOptions} ariaLabel={"Change split for " + image.name} disabled={!!updatingImageId} onChange={value => void correctSplit(image.id, value)} /></div>)}
                 </div>
               ))}
             </div>
@@ -124,8 +151,10 @@ export function DatasetHealthPanel({ images, datasetId }: Props) {
             </div>
           )}
 
-          {!hasFindings && !report.cancelled && <p className="dataset-health-clean">No missing originals, unreadable files, preview errors, dimension mismatches or exact duplicate files were detected.</p>}
+          {!hasFindings && !report.cancelled && <p className="dataset-health-clean">No missing originals, unreadable files, preview errors, dimension mismatches, exact duplicates or near-duplicate images were detected.</p>}
           {report.cancelled && <p className="dataset-health-note">Partial results only. Run the scan again to check the remaining images.</p>}
+          {updatingImageId && <p className="dataset-health-note">Updating split assignment…</p>}
+          {correctionError && <p className="dataset-health-note" role="alert">{correctionError}</p>}
         </div>
       )}
     </section>
