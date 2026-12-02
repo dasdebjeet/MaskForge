@@ -12,7 +12,6 @@ type ExportFormat = "yolo" | "coco";
 type Finding = { imageName?: string; message: string };
 type Prepared = { images: SplitDatasetImage[]; format: "yolo-detection" | "yolo-segmentation" | "coco"; taskType: "object-detection" | "instance-segmentation"; warnings: Finding[] };
 
-const splitNames: Exclude<DatasetSplit, "unassigned">[] = ["train", "validation", "test"];
 const areaGeometry = (annotation: VectorAnnotation) => ["rectangle", "circle", "ellipse", "polygon"].includes(annotation.geometry.type);
 const inBounds = (annotation: VectorAnnotation, image: ImportedImage) => {
   const bounds = getVectorBounds(annotation.geometry), epsilon = 0.5;
@@ -71,8 +70,23 @@ async function prepareFrameworkExport(
       blockers.push({ imageName: image.name, message: "Original image file is missing from local storage." });
       continue;
     }
+    if (original.size !== image.size) {
+      blockers.push({ imageName: image.name, message: "Original file size does not match the image metadata. Run Dataset Integrity before exporting." });
+    }
+    try {
+      const bitmap = await createImageBitmap(original);
+      if (bitmap.width !== image.width || bitmap.height !== image.height) {
+        blockers.push({ imageName: image.name, message: "Original image dimensions do not match the stored metadata." });
+      }
+      bitmap.close();
+    } catch {
+      blockers.push({ imageName: image.name, message: "The original file exists but cannot be decoded as an image." });
+    }
     const record = annotationsByImage.get(image.id);
     const rawVectors = record?.vectorObjects;
+    if (rawVectors != null && !Array.isArray(rawVectors)) {
+      blockers.push({ imageName: image.name, message: "The stored vector annotation collection is malformed." });
+    }
     let vectors: VectorAnnotation[] = Array.isArray(rawVectors) ? rawVectors as VectorAnnotation[] : [];
     if (!vectors.length && record?.polygons?.length) {
       vectors = record.polygons.map(polygon => {
