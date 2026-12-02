@@ -176,7 +176,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
           </div>
 
           <div className="dataset-overview-metrics">
-            <div className="dataset-overview-main"><span>IMAGES IN COLLECTION</span><strong>{datasetImages.length.toLocaleString()}</strong><small>{formatBytes(totalBytes)} of original image data</small></div>
+            <div className="dataset-overview-main"><span>SOURCE IMAGES</span><strong>{datasetImages.length.toLocaleString()}</strong><small>{formatBytes(totalBytes)} of original image data</small></div>
             <div><span>ASSIGNED TO SPLITS</span><strong>{assignedPercent}%</strong><small>{assignedCount} of {datasetImages.length} images</small></div>
             <div><span>PROJECT ACCESS</span><strong>{linkedProjects.length}</strong><small>{linkedProjects.length === 1 ? "Linked project" : "Linked projects"}</small></div>
           </div>
