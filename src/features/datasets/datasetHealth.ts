@@ -8,7 +8,7 @@ export type DatasetHealthIssueKind =
 export type DatasetHealthIssue = { imageId: string; imageName: string; kind: DatasetHealthIssueKind; detail: string };
 export type DatasetDuplicateGroup = { fingerprint: string; images: Array<{ id: string; name: string }> };
 export type DatasetSplitLeakageGroup = { fingerprint: string; images: Array<{ id: string; name: string; split: string }> };
-export type DatasetNearDuplicateGroup = { id: string; images: Array<{ id: string; name: string; split: string }>; similarity: number; maxDistance: number };
+export type DatasetNearDuplicateGroup = { id: string; images: Array<{ id: string; name: string; split: string }>; similarity: number; maxDistance: number; crossSplitLeakage: boolean };
 export type DatasetHealthReport = {
   checked: number; total: number; issues: DatasetHealthIssue[];
   duplicates: DatasetDuplicateGroup[]; splitLeakage: DatasetSplitLeakageGroup[];
@@ -97,7 +97,7 @@ function buildNearDuplicateGroups(
       id: members.map(item => item.id).sort().join(":"),
       images: members.map(({ id, name, split }) => ({ id, name, split })),
       maxDistance: Math.max(...distances),
-      similarity: Math.round((1 - Math.max(...distances) / 64) * 100),
+      similarity: Math.round((1 - Math.max(...distances) / 64) * 100),\n      crossSplitLeakage: new Set(members.map(item => item.split).filter(split => split !== "unassigned")).size > 1,
     };
   }).sort((a, b) => b.images.length - a.images.length);
 }
