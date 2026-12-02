@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- Add project-scoped Dataset readiness validation for missing labels, invalid vector/polygon geometry and invalid class references, with per-project findings.
+- Detect exact SHA-256 duplicate images assigned across different train/validation/test splits and surface split-leakage findings in the dataset integrity report.
+
 ### Documentation
 - Added a documentation index with the end-to-end MaskForge workflow and the image/dataset/project/annotation relationship diagram.
 - Added page-level READMEs for Overview, Projects, Images, Datasets, Annotation Studio and Experiments.
