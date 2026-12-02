@@ -762,3 +762,36 @@ export async function getDatasetsForProject(projectId: string): Promise<DatasetR
   const ids = new Set(links.filter(link => link.projectId === projectId).map(link => link.datasetId));
   return datasets.filter(dataset => ids.has(dataset.id));
 }
+
+
+/** Load project-scoped annotation records and class palettes for dataset readiness validation. */
+export type DatasetProjectAnnotationSource = {
+  projectId: string;
+  classes: AnnotationClass[];
+  annotations: StoredAnnotationRecord[];
+};
+export async function getDatasetProjectAnnotationSources(
+  imageIds: string[],
+  projectIds: string[],
+): Promise<DatasetProjectAnnotationSource[]> {
+  if (!projectIds.length) return [];
+  const db = await openDatabase();
+  const [annotations, projects] = await Promise.all([
+    new Promise<StoredAnnotationRecord[]>((resolve, reject) => {
+      const request = db.transaction("projectAnnotations", "readonly").objectStore("projectAnnotations").getAll();
+      request.onsuccess = () => resolve(request.result as StoredAnnotationRecord[]);
+      request.onerror = () => reject(request.error ?? new Error("Could not read project annotations."));
+    }),
+    Promise.all(projectIds.map(projectId => new Promise<ProjectRecord | undefined>((resolve, reject) => {
+      const request = db.transaction("projects", "readonly").objectStore("projects").get(projectId);
+      request.onsuccess = () => resolve(request.result as ProjectRecord | undefined);
+      request.onerror = () => reject(request.error ?? new Error("Could not read project class metadata."));
+    }))),
+  ]);
+  const allowedImages = new Set(imageIds);
+  return projectIds.map((projectId, index) => ({
+    projectId,
+    classes: projects[index]?.classes ?? [],
+    annotations: annotations.filter(annotation => annotation.projectId === projectId && allowedImages.has(annotation.imageId)),
+  }));
+}
