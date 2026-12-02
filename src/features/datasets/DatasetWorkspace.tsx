@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Check, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
 import { CustomDropdown } from "../../components/CustomDropdown";
-import { addImagesToDataset, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
-import type { DatasetRecord, DatasetSplit, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
+import { addImagesToDataset, applyDatasetSplitAssignments, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
+import type { DatasetRecord, DatasetSplit, DatasetSplitConfig, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
 import { DatasetHealthPanel } from "./DatasetHealthPanel";
 import { DatasetReadinessPanel } from "./DatasetReadinessPanel";
 
@@ -23,6 +23,31 @@ const splitLabels: Record<DatasetSplit, string> = {
   test: "Test",
 };
 
+function getSplitAllocation(total: number, ratios: { train: number; validation: number; test: number }) {
+  const raw = [
+    { split: "train" as const, value: total * ratios.train / 100 },
+    { split: "validation" as const, value: total * ratios.validation / 100 },
+    { split: "test" as const, value: total * ratios.test / 100 },
+  ];
+  const counts = raw.map(item => Math.floor(item.value));
+  let remaining = total - counts.reduce((sum, count) => sum + count, 0);
+  const priority = raw.map((item, index) => ({ index, fraction: item.value - counts[index] }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let i = 0; i < remaining; i++) counts[priority[i].index] += 1;
+  return { train: counts[0], validation: counts[1], test: counts[2] };
+}
+
+function seededRandom(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state += 0x6D2B79F5;
+    let value = state;
+    value = Math.imul(value ^ value >>> 15, value | 1);
+    value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+  };
+}
+
 const formatBytes = (bytes: number) => bytes >= 1024 * 1024 * 1024
   ? (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB"
   : bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(1) + " MB" : (bytes / 1024).toFixed(0) + " KB";
@@ -36,6 +61,10 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [showAddImages, setShowAddImages] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showAutoSplitModal, setShowAutoSplitModal] = useState(false);
+  const [splitRatios, setSplitRatios] = useState({ train: 80, validation: 10, test: 10 });
+  const [shuffleBeforeSplit, setShuffleBeforeSplit] = useState(true);
+  const [splitSeed, setSplitSeed] = useState(() => Math.floor(Math.random() * 2_147_483_647));
   const [busy, setBusy] = useState(false);
 
   const activeDataset = datasets.find(dataset => dataset.id === activeId) ?? datasets[0];
@@ -124,6 +153,39 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "Could not update the image split.");
     }
+  }
+
+  async function autoAssignSplits() {
+    if (!activeDataset || !datasetImages.length || busy) return;
+    const totalRatio = splitRatios.train + splitRatios.validation + splitRatios.test;
+    if (totalRatio !== 100 || Object.values(splitRatios).some(value => !Number.isInteger(value) || value < 0 || value > 100)) {
+      onNotice("Split ratios must be whole numbers that add up to 100%.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const counts = getSplitAllocation(datasetImages.length, splitRatios);
+      const ordered = [...datasetImages];
+      if (shuffleBeforeSplit) {
+        const random = seededRandom(splitSeed);
+        for (let index = ordered.length - 1; index > 0; index--) {
+          const swapIndex = Math.floor(random() * (index + 1));
+          [ordered[index], ordered[swapIndex]] = [ordered[swapIndex], ordered[index]];
+        }
+      }
+      const assignments = ordered.map((image, index) => ({
+        imageId: image.id,
+        split: index < counts.train ? "train" as const
+          : index < counts.train + counts.validation ? "validation" as const : "test" as const,
+      }));
+      const config: DatasetSplitConfig = { ...splitRatios, shuffle: shuffleBeforeSplit, seed: splitSeed, assignedAt: Date.now() };
+      await applyDatasetSplitAssignments(activeDataset.id, assignments, config);
+      await onRefresh();
+      setShowAutoSplitModal(false);
+      onNotice(`Assigned ${counts.train} train, ${counts.validation} validation and ${counts.test} test images. Seed: ${splitSeed}.`);
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not automatically assign dataset splits.");
+    } finally { setBusy(false); }
   }
 
   async function removeImage(imageId: string) {
@@ -219,7 +281,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
             {visibleLibraryImages.length ? <div className="dataset-v2-library-grid">{visibleLibraryImages.map(image => <label key={image.id} className={"dataset-v2-library-image" + (selectedImages.includes(image.id) ? " selected" : "")}><input type="checkbox" checked={selectedImages.includes(image.id)} onChange={() => setSelectedImages(current => current.includes(image.id) ? current.filter(id => id !== image.id) : [...current, image.id])}/><img src={image.thumbnailUrl} alt=""/><span title={image.name}>{image.name}</span>{selectedImages.includes(image.id) && <i className="dataset-library-check"><Check size={11}/></i>}</label>)}</div> : <p className="dataset-v2-empty-note">No unassigned library images match this search.</p>}
             <div className="dataset-v2-library-actions"><span>{selectedImages.length} selected</span><button className="dataset-primary-button" disabled={!selectedImages.length || busy} onClick={() => void addSelectedImages()}><Plus size={14}/> Add selected images</button></div>
           </section>}
-            <div className="dataset-contents-heading"><div><span className="section-kicker">DATASET CONTENTS</span><p>Manage split assignments and open images in the annotation studio.</p></div><span className="dataset-contents-count">{datasetImages.length} {datasetImages.length === 1 ? "image" : "images"}</span></div>
+            <div className="dataset-contents-heading"><div><span className="section-kicker">DATASET CONTENTS</span><p>Manage split assignments and open images in the annotation studio.</p></div><div className="dataset-contents-tools"><span className="dataset-contents-count">{datasetImages.length} {datasetImages.length === 1 ? "image" : "images"}</span><button className="dataset-secondary-button dataset-auto-split-trigger" type="button" disabled={!datasetImages.length || busy} onClick={() => { setSplitSeed(Math.floor(Math.random() * 2_147_483_647)); setShowAutoSplitModal(true); }}><Check size={14}/> Auto split</button></div></div>
             {datasetImages.length ? <div className="dataset-v2-image-list dataset-studio-image-list">{datasetImages.map(image => {
               const split = image.splitByDataset?.[activeDataset.id] ?? "unassigned";
               const linkedProjectId = linkedProjects[0]?.id;
@@ -267,6 +329,30 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       </div>
     </div>
 
+    {showAutoSplitModal && activeDataset && <div className="dataset-create-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setShowAutoSplitModal(false); }}>
+      <form className="dataset-create-modal dataset-auto-split-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-auto-split-title" onSubmit={event => { event.preventDefault(); void autoAssignSplits(); }}>
+        <div className="dataset-create-modal-heading">
+          <div><span className="section-kicker">DATASET PREPARATION</span><h2 id="dataset-auto-split-title">Automatically split images</h2><p>Distribute all {datasetImages.length.toLocaleString()} images in “{activeDataset.name}” across the three splits.</p></div>
+          <button className="dataset-row-action" type="button" aria-label="Close auto split dialog" disabled={busy} onClick={() => setShowAutoSplitModal(false)}><X size={16}/></button>
+        </div>
+        <div className="dataset-auto-split-ratios">
+          {(["train", "validation", "test"] as const).map(split => <label key={split} className="dataset-create-modal-field"><span>{splitLabels[split]} (%)</span><input type="number" min="0" max="100" step="1" value={splitRatios[split]} onChange={event => setSplitRatios(current => ({ ...current, [split]: event.target.value === "" ? 0 : Number(event.target.value) }))}/></label>)}
+        </div>
+        <div className={"dataset-auto-split-total" + (splitRatios.train + splitRatios.validation + splitRatios.test === 100 ? " valid" : " invalid")}><span>Total ratio</span><strong>{splitRatios.train + splitRatios.validation + splitRatios.test}% {splitRatios.train + splitRatios.validation + splitRatios.test === 100 ? "· Valid" : "· Must equal 100%"}</strong></div>
+        <div className="dataset-auto-split-preview">
+          <div className="dataset-auto-split-preview-head"><strong>Allocation preview</strong><span>{datasetImages.length.toLocaleString()} images</span></div>
+          <div className="dataset-auto-split-preview-bar"><i className="train" style={{ width: splitRatios.train + "%" }}/><i className="validation" style={{ width: splitRatios.validation + "%" }}/><i className="test" style={{ width: splitRatios.test + "%" }}/></div>
+          <div className="dataset-auto-split-preview-counts"><span>Train <b>{getSplitAllocation(datasetImages.length, splitRatios).train}</b></span><span>Validation <b>{getSplitAllocation(datasetImages.length, splitRatios).validation}</b></span><span>Test <b>{getSplitAllocation(datasetImages.length, splitRatios).test}</b></span></div>
+        </div>
+        <label className="dataset-auto-split-shuffle"><input type="checkbox" checked={shuffleBeforeSplit} onChange={event => setShuffleBeforeSplit(event.target.checked)}/><span><strong>Shuffle before splitting</strong><small>Randomize image order using a reproducible seed.</small></span></label>
+        {shuffleBeforeSplit && <label className="dataset-create-modal-field dataset-auto-split-seed">Random seed<input type="number" min="0" max="2147483647" step="1" value={splitSeed} onChange={event => setSplitSeed(Math.max(0, Math.min(2147483647, Number(event.target.value) || 0)))}/></label>}
+        <p className="dataset-auto-split-warning">Applying this will replace the current split assignment for every image in this dataset. Other datasets using the same images are not affected.</p>
+        <div className="dataset-create-modal-actions">
+          <button className="dataset-secondary-button" type="button" disabled={busy} onClick={() => setShowAutoSplitModal(false)}>Cancel</button>
+          <button className="dataset-primary-button" type="submit" disabled={busy || !datasetImages.length || splitRatios.train + splitRatios.validation + splitRatios.test !== 100 || Object.values(splitRatios).some(value => !Number.isInteger(value) || value < 0 || value > 100)}>{busy ? "Assigning…" : "Apply split"}</button>
+        </div>
+      </form>
+    </div>}
     {showCreateModal && <div className="dataset-create-modal-backdrop">
       <form className="dataset-create-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-create-modal-title" onSubmit={event => { event.preventDefault(); void createDataset(); }}>
         <div className="dataset-create-modal-heading">
