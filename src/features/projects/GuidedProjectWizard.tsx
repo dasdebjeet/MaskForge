@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, Check, ChevronRight, Database, FileImage,
+  ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronRight, Database, FileImage,
   FolderPlus, Layers3, Upload, X,
 } from "lucide-react";
 import { addImagesToDataset, saveDataset, saveProject } from "../../storage/database";
@@ -194,7 +194,8 @@ export function GuidedProjectWizard({
 
           {step === 4 && <div className="guided-wizard-panel">
             <div className="guided-annotation-summary"><div><span>PROJECT TASK</span><strong>{taskLabel}</strong></div><div><span>DATASET IMAGES</span><strong>{datasetImages.length}</strong></div></div>
-            {datasetImages.length ? <div className="guided-annotation-list">{datasetImages.slice(0, 8).map(image => <button key={image.id} type="button" onClick={() => startAnnotating(image)}><img src={image.thumbnailUrl} alt=""/><span>{image.name}</span><ArrowRight size={14}/></button>)}</div> : <div className="guided-no-images"><FileImage size={20}/><span>Add images to your linked dataset to begin annotating.</span></div>}
+            <button className="guided-open-studio" type="button" onClick={() => startAnnotating(datasetImages[0])} disabled={!datasetImages.length}><span><Layers3 size={16}/><span><strong>Open Annotation Studio</strong><small>Start working through this dataset</small></span></span><ArrowUpRight size={17}/></button>
+            {datasetImages.length ? <div className="guided-annotation-list">{datasetImages.slice(0, 8).map(image => <button key={image.id} type="button" onClick={() => startAnnotating(image)}><img src={image.thumbnailUrl} alt=""/><span>{image.name}</span><span className="guided-annotate-action">Annotate <ArrowRight size={13}/></span></button>)}</div> : <div className="guided-no-images"><FileImage size={20}/><span>Add images to your linked dataset to begin annotating.</span></div>}
             <button className="guided-inline-link" type="button" onClick={() => goToPage("Images")}>Manage images in Image Library <ChevronRight size={14}/></button>
           </div>}
 
