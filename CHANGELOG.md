@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+### Added
+- Add a resumable five-step Guided Project Setup modal that configures the project task, imports assets into the global Image Library, prepares a linked dataset, opens Annotation Studio, and leads into dataset validation and export.
+
+
 ### Changed
 - Establish a required feature-to-release lifecycle: validate locally, pass PR checks, verify the development preview, then promote through a release PR and smoke-test production. Run Annotation Studio Chromium tests on pull requests targeting `main` or `development`.
 
