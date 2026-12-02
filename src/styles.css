@@ -196,7 +196,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .next-panel h3 { position: relative; margin: 29px 0 8px; color: var(--bone); font: 500 23px/1.08 var(--display); letter-spacing: -.8px; }
 .next-panel > p { position: relative; max-width: 250px; color: #9a958c; font-size: 9px; line-height: 1.6; margin-bottom: 12px; }
 .next-link { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 0; color: #e4a08b; font-size: 10px; }
-.footer { display: flex; justify-content: space-between; gap: 12px; color: #5f646c; font-size: 8px; letter-spacing: .8px; margin-top: auto; padding-top: 20px; border-top: 1px solid #2a2e34; }
+.footer { display: flex; justify-content: space-between; gap: 12px; color: #5f646c; font-size: 8px; letter-spacing: .8px; margin-top: 50px; padding-top: 20px; border-top: 1px solid #2a2e34; }
 .footer i { font-style: normal; }
 .footer-star { color: var(--orange); padding-left: 3px; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: #090a0bcc; backdrop-filter: blur(5px); }
