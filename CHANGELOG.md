@@ -1,6 +1,3 @@
-### Added
-- Add an in-page Dataset Help guide covering collection setup, image management, project linking, split assignment, health and annotation validation, and supported export workflows.
-
 - Add Playwright Chromium browser coverage for core Annotation Studio drawing, selection, deletion, undo/redo, saving and multi-image navigation.
 - Reworked the Dataset sidebar panels with a cleaner card hierarchy, readable collection rows, aligned project access controls, and consistent responsive spacing.
 - Refined all three Dataset sidebar panels (Create Dataset, Dataset Library, and Project Access) with consistent spacing, hierarchy, compact collection cards, and responsive controls.
@@ -8,6 +5,9 @@
 # Changelog
 
 ## Unreleased
+
+### Added
+- Add an in-page Dataset Help guide covering collection setup, image management, project linking, split assignment, health and annotation validation, and supported export workflows.
 
 - Lock background document scrolling whenever an accessible modal is open, preserving the previous page position when it closes.
 - Expand the Dataset gallery for large desktop displays and tune tablet sizing while retaining viewport-aware mobile and short-landscape layouts.
