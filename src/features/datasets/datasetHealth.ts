@@ -1,3 +1,4 @@
+// CI validation touch: keep split-leakage changes covered by push checks.
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "./types";
 
