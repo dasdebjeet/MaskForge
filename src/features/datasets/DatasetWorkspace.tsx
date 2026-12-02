@@ -100,8 +100,8 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     const container = datasetPreviewRef.current;
     if (!container) return;
     const updateColumns = () => {
-      const width = container.clientWidth;
-      if (!width) return;
+      const width = container.clientWidth - 16;
+      if (width <= 0) return;
       const columns = window.matchMedia("(max-width: 680px)").matches
         ? 2
         : Math.max(1, Math.floor((width + 8) / (156 + 8)));
