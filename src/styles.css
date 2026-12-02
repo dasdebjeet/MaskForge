@@ -1626,3 +1626,870 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .pm-dialog, .pm-modal { min-width: 0; }
 .pm-card-title h2, .pm-description, .pm-card-foot,
 .pil-file-name, .pil-details-dialog h2 { overflow-wrap: anywhere; }
+
+
+/* --------------------------------------------------------------------------
+   Site-wide responsive system
+   Applies to every workspace and the standalone annotation entry point.
+   Layouts are reflowed for available space rather than merely scaled down.
+   -------------------------------------------------------------------------- */
+
+html {
+  min-width: 320px;
+  overflow-x: clip;
+  scroll-padding-top: 16px;
+}
+body, #root, .app-shell {
+  width: 100%;
+  min-width: 0;
+}
+.main-area {
+  width: auto;
+  min-width: 0;
+}
+body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+:where(main, section, header, footer, aside, article, nav, form, fieldset) {
+  min-width: 0;
+}
+:where(img, video, canvas) {
+  max-width: 100%;
+}
+:where(input, select, textarea, button) {
+  max-width: 100%;
+}
+:where(input, select, textarea) {
+  min-width: 0;
+}
+:where(p, h1, h2, h3, strong, small, span, label) {
+  overflow-wrap: anywhere;
+}
+.content-wrap {
+  width: 100%;
+  max-width: 1760px;
+  margin-inline: auto;
+}
+.dataset-workspace,
+.placeholder-page,
+.project-management,
+.project-image-library,
+.standalone-annotate-shell {
+  width: 100%;
+  max-width: 100%;
+}
+.dataset-toolbar > *,
+.pm-toolbar > *,
+.pil-toolbar > *,
+.project-controls > * {
+  min-width: 0;
+}
+.dataset-toolbar select {
+  width: min(100%, 360px);
+}
+.pm-grid,
+.pil-grid,
+.image-grid,
+.project-grid,
+.standalone-image-grid,
+.metrics-grid,
+.quick-actions,
+.bottom-grid {
+  min-width: 0;
+}
+.project-grid > .project-card:last-child {
+  display: block;
+}
+.pm-card,
+.project-card,
+.image-tile,
+.pil-card,
+.metric-card,
+.quick-card,
+.activity-panel,
+.next-panel {
+  min-width: 0;
+}
+.pm-card-title h2,
+.project-title-row h3,
+.image-tile-info strong,
+.standalone-image-card strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modal-backdrop,
+.pm-dialog-backdrop,
+.studio-preview-backdrop,
+.studio-shortcuts-backdrop,
+.class-delete-backdrop {
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+}
+.create-modal,
+.pm-modal,
+.pm-dialog,
+.studio-preview-modal,
+.studio-shortcuts-modal,
+.class-delete-modal {
+  max-width: 100%;
+  max-height: calc(100dvh - 24px);
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.studio-format-options {
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: min(60dvh, 420px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.studio-preview-code,
+.studio-preview-table-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+.studio-preview-code pre {
+  max-width: 100%;
+  overflow: auto;
+}
+.studio-preview-table-wrap {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.studio-preview-table {
+  min-width: 640px;
+}
+.annotation-studio,
+.annotation-studio .studio-editor-body,
+.annotation-studio .studio-viewport,
+.annotation-studio .class-panel {
+  min-width: 0;
+}
+.annotation-studio .studio-editor-body {
+  flex: 1 1 auto;
+}
+.annotation-studio .studio-viewport {
+  width: 100%;
+  min-width: 0;
+}
+.annotation-studio .studio-commandbar,
+.annotation-studio .studio-command-group {
+  min-width: 0;
+}
+.annotation-studio .studio-commandbar {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.annotation-studio .studio-command-group {
+  flex-wrap: wrap;
+}
+.annotation-studio .studio-tool-button,
+.annotation-studio .studio-format-menu > summary {
+  max-width: 100%;
+}
+.annotation-studio .class-panel {
+  overflow-x: hidden;
+}
+.annotation-studio .class-list,
+.annotation-studio .instance-list,
+.annotation-studio .instance-list-items {
+  min-width: 0;
+}
+.standalone-annotate-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.standalone-annotate-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.standalone-annotate-editor {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: clip;
+}
+.standalone-annotate-editor .annotation-studio {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Large desktop and wide workstations */
+@media (min-width: 1440px) {
+  .content-wrap {
+    padding-left: clamp(48px, 4vw, 88px);
+    padding-right: clamp(48px, 4vw, 88px);
+  }
+  .project-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .image-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .pm-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  }
+  .pil-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  }
+}
+
+/* Desktop annotation: give the canvas the main column and keep classes beside it. */
+@media (min-width: 900px) {
+  .annotation-studio .studio-editor-body {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .annotation-studio .studio-editor-body > .studio-viewport {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 520px;
+  }
+  .annotation-studio .class-panel {
+    width: 250px;
+    flex: 0 0 250px;
+    max-height: none;
+    overflow-y: auto;
+    border-top: 0;
+    border-left: 1px solid #30343b;
+  }
+  .annotation-studio .class-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .annotation-studio .instance-list-items {
+    max-height: min(28vh, 260px);
+  }
+}
+
+/* Compact desktop and tablet */
+@media (max-width: 1100px) {
+  .content-wrap {
+    padding-left: clamp(20px, 3vw, 32px);
+    padding-right: clamp(20px, 3vw, 32px);
+  }
+  .quick-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .quick-card:last-child {
+    grid-column: 1 / -1;
+  }
+  .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .project-grid > .project-card:last-child {
+    display: block;
+  }
+  .dataset-workspace,
+  .project-management,
+  .project-image-library {
+    min-width: 0;
+  }
+  .annotation-studio .studio-header {
+    gap: 8px;
+  }
+  .annotation-studio .studio-header-navigation {
+    gap: 5px;
+  }
+  .annotation-studio .studio-commandbar {
+    gap: 7px;
+  }
+}
+
+/* Tablet portrait and narrow tablet */
+@media (max-width: 899px) {
+  .annotation-studio .studio-editor-body {
+    flex-direction: column;
+  }
+  .annotation-studio .studio-editor-body > .studio-viewport {
+    flex: 1 1 auto;
+    min-height: clamp(340px, 52dvh, 560px);
+  }
+  .annotation-studio .class-panel {
+    width: 100%;
+    flex: 0 0 auto;
+    max-height: 34dvh;
+    overflow-y: auto;
+    border-top: 1px solid #30343b;
+    border-left: 0;
+  }
+  .annotation-studio .class-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .annotation-studio .instance-list-items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 132px;
+  }
+  .annotation-studio .studio-tool-dock {
+    top: 10px;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    width: max-content;
+    max-width: calc(100% - 16px);
+    max-height: 54px;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 5px 7px;
+    transform: translateX(-50%);
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+  .annotation-studio .studio-tool-dock .studio-dock-button {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .annotation-studio .studio-dock-divider {
+    width: 1px;
+    height: 24px;
+    flex: 0 0 1px;
+    margin: 0 2px;
+  }
+  .annotation-studio .studio-dock-brush {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 0 0 0 8px;
+    border-top: 0;
+    border-left: 1px solid #353a42;
+  }
+  .annotation-studio .studio-dock-brush input {
+    width: 76px;
+    height: 22px;
+    margin: 0;
+    transform: none;
+  }
+  .annotation-studio .studio-viewport > .studio-zoom-controls {
+    right: 9px;
+    bottom: 9px;
+  }
+  .dataset-heading {
+    align-items: flex-start;
+  }
+  .dataset-toolbar {
+    align-items: stretch;
+  }
+  .dataset-toolbar > div:first-child {
+    min-width: 0;
+  }
+  .dataset-toolbar select {
+    width: 100%;
+    min-width: 0;
+  }
+  .image-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Mobile: one-column page flow, reachable controls and a compact annotation dock. */
+@media (max-width: 760px) {
+  .content-wrap {
+    padding-top: 26px;
+    padding-bottom: 24px;
+  }
+  .welcome-row,
+  .dataset-heading,
+  .pm-heading,
+  .pil-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .welcome-row {
+    align-items: flex-start;
+  }
+  .welcome-copy,
+  .dataset-heading .welcome-copy,
+  .pm-heading .welcome-copy,
+  .pil-heading .welcome-copy {
+    max-width: 100%;
+  }
+  .welcome-stamp {
+    display: none;
+  }
+  .quick-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quick-card:last-child {
+    grid-column: auto;
+  }
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .project-grid,
+  .pm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .project-grid > .project-card:last-child {
+    display: block;
+  }
+  .bottom-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .section-heading,
+  .panel-heading {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .project-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .project-controls .search-field {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .dataset-toolbar {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .dataset-stats {
+    gap: 8px 14px;
+  }
+  .image-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .rejected-panel > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .rejected-panel small {
+    text-align: left;
+  }
+  .placeholder-page {
+    min-height: 0;
+    padding-bottom: 36px;
+  }
+  .placeholder-note {
+    width: 100%;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .pm-toolbar,
+  .pil-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .pm-toolbar .search-field,
+  .pil-toolbar .search-field {
+    width: 100%;
+    max-width: none;
+  }
+  .pm-filters {
+    align-self: stretch;
+  }
+  .pm-filters button {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .pm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pm-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .pm-secondary-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .pil-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pil-filter-dropdown,
+  .pil-sort-dropdown {
+    width: 100%;
+  }
+  .pil-status-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: thin;
+  }
+  .pil-status-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .pil-bulk {
+    align-items: stretch;
+  }
+  .pil-bulk button {
+    min-height: 38px;
+  }
+  .studio-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 9px;
+  }
+  .studio-header-navigation {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .studio-image-navigation {
+    max-width: 100%;
+  }
+  .studio-file {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .studio-file strong {
+    max-width: 100%;
+  }
+  .studio-header-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+  .studio-commandbar {
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 8px;
+  }
+  .studio-command-group {
+    flex: 1 1 100%;
+    gap: 5px;
+  }
+  .studio-commandbar .studio-tool-button {
+    min-height: 34px;
+    padding: 7px 8px;
+    font-size: 8px;
+  }
+  .studio-commandbar .studio-mask-format {
+    margin-left: 0;
+    text-align: left;
+    font-size: 7px;
+  }
+  .studio-viewport {
+    min-height: clamp(300px, 48dvh, 520px);
+  }
+  .studio-editor-body .studio-viewport {
+    min-height: clamp(300px, 48dvh, 520px);
+  }
+  .studio-statusbar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .studio-next-step {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .studio-primary-shortcuts {
+    width: 100%;
+  }
+  .studio-preview-modal,
+  .studio-data-preview,
+  .studio-shortcuts-modal {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+  }
+  .studio-preview-modal > header,
+  .studio-preview-modal > footer {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 9px;
+    padding: 12px;
+  }
+  .studio-preview-table {
+    min-width: 600px;
+  }
+  .standalone-annotate-page {
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+  }
+  .standalone-annotate-header {
+    align-items: center;
+    gap: 12px;
+  }
+  .standalone-local-note {
+    max-width: 42%;
+    text-align: right;
+  }
+  .standalone-annotate-intro {
+    margin-top: clamp(34px, 8vh, 64px);
+  }
+  .standalone-annotate-intro h1 {
+    font-size: clamp(38px, 9vw, 54px);
+    line-height: 1.02;
+    letter-spacing: -2px;
+  }
+  .standalone-upload-panel {
+    width: 100%;
+    max-width: 100%;
+  }
+  .standalone-image-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .standalone-annotate-footer {
+    flex-wrap: wrap;
+    line-height: 1.6;
+  }
+}
+
+/* Small phones */
+@media (max-width: 560px) {
+  .topbar {
+    min-width: 0;
+  }
+  .breadcrumb {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  .topbar-actions {
+    flex: 0 0 auto;
+  }
+  .project-grid,
+  .pm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .image-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pil-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pil-card-actions {
+    flex-wrap: wrap;
+  }
+  .pil-status-dropdown {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .pil-details-dialog {
+    width: 100%;
+    padding: 14px;
+  }
+  .pil-details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .modal-actions,
+  .pm-dialog-actions,
+  .class-delete-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  .modal-actions > button,
+  .pm-dialog-actions > button,
+  .class-delete-actions > button {
+    width: 100%;
+    justify-content: center;
+  }
+  .annotation-studio {
+    min-height: 0;
+    border-radius: 4px;
+  }
+  .annotation-studio .studio-tool-dock {
+    top: 8px;
+    max-width: calc(100% - 12px);
+    max-height: 50px;
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .annotation-studio .studio-tool-dock .studio-dock-button {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+  }
+  .annotation-studio .studio-dock-brush input {
+    width: 58px;
+  }
+  .annotation-studio .studio-editor-body > .studio-viewport {
+    min-height: clamp(280px, 46dvh, 440px);
+  }
+  .annotation-studio .class-panel {
+    max-height: 32dvh;
+    padding: 11px 10px;
+  }
+  .annotation-studio .class-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .annotation-studio .class-item {
+    min-width: 0;
+    padding: 8px 6px;
+  }
+  .annotation-studio .class-panel-hint,
+  .annotation-studio .class-panel-footer {
+    font-size: 8px;
+  }
+  .studio-format-options {
+    position: fixed;
+    left: auto;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    top: auto;
+    width: min(320px, calc(100vw - 20px));
+    max-width: calc(100vw - 20px);
+    max-height: min(62dvh, 440px);
+  }
+  .studio-shortcuts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Very narrow phones */
+@media (max-width: 380px) {
+  .content-wrap {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .topbar {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+  .nav-section nav {
+    gap: 0;
+  }
+  .nav-link,
+  .nav-link:hover,
+  .nav-link.active {
+    padding-inline: 0;
+    font-size: 7px;
+  }
+  .metrics-grid {
+    gap: 6px;
+  }
+  .metric-card {
+    padding: 10px 8px;
+  }
+  .metric-value {
+    font-size: clamp(18px, 6vw, 23px);
+  }
+  .image-grid,
+  .pil-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pil-thumb {
+    aspect-ratio: 16 / 10;
+  }
+  .pil-details-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .studio-header-navigation {
+    flex-wrap: wrap;
+  }
+  .studio-image-nav-button {
+    min-width: 40px;
+    padding-inline: 5px;
+  }
+  .studio-commandbar .studio-tool-button {
+    padding-inline: 6px;
+    font-size: 7px;
+  }
+  .annotation-studio .studio-tool-dock {
+    max-width: calc(100% - 8px);
+    left: 50%;
+  }
+  .annotation-studio .studio-dock-brush {
+    display: none;
+  }
+  .standalone-annotate-page {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .standalone-annotate-intro h1 {
+    font-size: clamp(34px, 10vw, 42px);
+  }
+  .create-modal,
+  .pm-modal,
+  .pm-dialog,
+  .class-delete-modal {
+    padding: 14px;
+  }
+}
+
+/* Landscape phones and compact-height tablets: protect usable canvas height. */
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .main-area {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  .annotation-studio .studio-editor-body > .studio-viewport {
+    min-height: 240px;
+  }
+  .annotation-studio .class-panel {
+    max-height: 26dvh;
+  }
+  .annotation-studio .studio-tool-dock {
+    top: 7px;
+    max-height: 46px;
+  }
+  .standalone-annotate-intro {
+    margin-top: 24px;
+  }
+  .standalone-annotate-page {
+    padding-bottom: 20px;
+  }
+}
+
+/* Touch devices: generous hit areas without changing desktop mouse layouts. */
+@media (hover: none) and (pointer: coarse) {
+  .nav-link,
+  .icon-button,
+  .create-button,
+  .cancel-button,
+  .text-button,
+  .pm-filter,
+  .pil-status-tabs button,
+  .pil-dropdown-trigger,
+  .pil-bulk button,
+  .pil-open,
+  .studio-back,
+  .studio-image-nav-button,
+  .studio-save,
+  .studio-tool-button,
+  .studio-dock-button,
+  .studio-format-menu > summary,
+  .studio-shortcuts-trigger,
+  .class-action-button,
+  .class-name-edit button {
+    min-height: 40px;
+  }
+  .icon-button {
+    min-width: 40px;
+  }
+  .annotation-studio .studio-tool-dock .studio-dock-button {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Honour system motion preferences throughout the interface. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
