@@ -52,7 +52,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add dataset-level exact duplicate detection and source/preview integrity checks.
 - [x] Show project-scoped annotation coverage and vector class counts in the Dataset workspace.
 - [x] Add annotation geometry/class-reference readiness validation and exact-duplicate split-leakage checks.
-- [ ] Add task-specific readiness rules, near-duplicate leakage checks and export manifests.
+- [x] Add task-specific readiness rules for object detection and segmentation; explicitly report classification as unsupported until image-level labels are modeled.
+- [ ] Add near-duplicate leakage checks and export manifests.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
