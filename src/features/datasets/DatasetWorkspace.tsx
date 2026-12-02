@@ -234,7 +234,6 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       </div>
       <div className="dataset-page-sidebar" role="complementary" aria-label="Dataset collections and project access">
       <section className="dataset-create-card dataset-create-sidebar">
-        <div className="dataset-create-icon"><Database size={19}/></div>
         <div className="dataset-create-intro"><span className="section-kicker">START A COLLECTION</span><h2>Build a reusable collection</h2><p>Bring your image assets together for a project.</p></div>
         <button className="dataset-primary-button" type="button" onClick={() => setShowCreateModal(true)}><Plus size={15}/> Create dataset</button>
       </section>
