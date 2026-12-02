@@ -52,13 +52,22 @@ export function buildDatasetReadinessReport(
       if (!annotation) return;
       let hasValidLabel = false;
 
-      (annotation.vectorObjects ?? []).forEach(item => {
-        const classRecord = classById.get(item.classId);
-        if (!classRecord || classRecord.value !== item.classValue || classByValue.get(item.classValue)?.id !== item.classId) {
+      const rawVectors: unknown = annotation.vectorObjects;
+      const vectors = Array.isArray(rawVectors) ? rawVectors : [];
+      if (rawVectors != null && !Array.isArray(rawVectors)) invalidGeometries += 1;
+      vectors.forEach(item => {
+        if (!item || typeof item !== "object") {
+          invalidGeometries += 1;
+          invalidClassReferences += 1;
+          return;
+        }
+        const candidate = item as VectorAnnotation;
+        const classRecord = classById.get(candidate.classId);
+        if (!classRecord || classRecord.value !== candidate.classValue || classByValue.get(candidate.classValue)?.id !== candidate.classId) {
           invalidClassReferences += 1;
         }
         let valid = false;
-        try { valid = validateVectorAnnotation(item as VectorAnnotation); } catch { valid = false; }
+        try { valid = validateVectorAnnotation(candidate); } catch { valid = false; }
         if (!valid) invalidGeometries += 1;
         else {
           validVectorObjects += 1;
@@ -66,7 +75,15 @@ export function buildDatasetReadinessReport(
         }
       });
 
-      (annotation.polygons ?? []).forEach(item => {
+      const rawPolygons: unknown = annotation.polygons;
+      const polygons = Array.isArray(rawPolygons) ? rawPolygons : [];
+      if (rawPolygons != null && !Array.isArray(rawPolygons)) invalidGeometries += 1;
+      polygons.forEach(item => {
+        if (!item || typeof item !== "object") {
+          invalidGeometries += 1;
+          invalidClassReferences += 1;
+          return;
+        }
         if (!classByValue.has(item.classValue)) invalidClassReferences += 1;
         if (!validPolygon(item.points)) invalidGeometries += 1;
         else hasValidLabel = true;
