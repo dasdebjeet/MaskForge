@@ -8,6 +8,7 @@
 
 - Display the full Dataset gallery as compact image cards and apply the shared theme-matched scrollbar styling across the application.
 - Make the Dataset gallery modal adapt to narrow, short, and landscape viewports. Render only the number of Dataset image cards that fit in two measured rows, with the remaining images available in the full gallery.
+- Fit Dataset preview and gallery card columns to the available container width, including narrow mobile layouts and larger tablet/desktop viewports.
 
 ### Added
 - Limit Dataset Contents to a four-image preview and add a scrollable full-gallery modal with image search and split filters. Reuse the existing Dataset image-row layout and controls in the modal, including split assignment, opening an image in Annotation Studio, and removing an image from the dataset.
