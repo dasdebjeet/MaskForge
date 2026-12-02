@@ -4,8 +4,7 @@ name: GitHub Pages Deployment
 
 on:
   push:
-    branches-ignore:
-      - gh-pages
+    branches: [main, development]
     paths-ignore:
       - "docs/**"
       - "**.md"
