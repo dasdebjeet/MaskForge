@@ -3307,7 +3307,6 @@ html.modal-open,
 body.modal-open {
   overflow:hidden;
   overscroll-behavior:none;
-  touch-action:none;
 }
 
 /* Modal sizing follows the visual viewport, including short landscape screens. */
