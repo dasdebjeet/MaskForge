@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Check, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
+import { ArrowUpRight, Check, CircleHelp, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
 import { CustomDropdown } from "../../components/CustomDropdown";
 import { addImagesToDataset, applyDatasetSplitAssignments, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
 import type { DatasetRecord, DatasetSplit, DatasetSplitConfig, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
@@ -64,7 +64,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const [showAddImages, setShowAddImages] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAutoSplitModal, setShowAutoSplitModal] = useState(false);
-  const [showAllImages, setShowAllImages] = useState(false);
+  const [showAllImages, setShowAllImages] = useState(false);\n  const [showDatasetHelp, setShowDatasetHelp] = useState(false);
   const [galleryQuery, setGalleryQuery] = useState("");
   const [gallerySplit, setGallerySplit] = useState<DatasetSplit | "all">("all");
   const [splitRatios, setSplitRatios] = useState({ train: 80, validation: 10, test: 10 });
@@ -255,7 +255,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       <div className="date-line"><span className="date-rule" /> WORKSPACE / DATASETS <span className="date-dot">•</span> COLLECTION LIBRARY</div>
       <div className="dataset-page-title-row">
         <div><h1>Datasets,<br /><em>in good order.</em></h1><p>Build reusable image collections for computer-vision work. Keep assets organised, splits balanced, and project access clear.</p></div>
-        <div className="dataset-total-pill"><Database size={14}/><strong>{datasets.length.toString().padStart(2, "0")}</strong><span>COLLECTIONS</span></div>
+        <div className="dataset-header-actions"><button className="dataset-help-button" type="button" onClick={() => setShowDatasetHelp(true)} aria-haspopup="dialog"><CircleHelp size={15}/> Help</button><div className="dataset-total-pill"><Database size={14}/><strong>{datasets.length.toString().padStart(2, "0")}</strong><span>COLLECTIONS</span></div></div>
       </div>
 
     </header>
@@ -369,6 +369,25 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       </div>
     </div>
 
+    {showDatasetHelp && <div className="dataset-create-modal-backdrop dataset-help-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowDatasetHelp(false); }}>
+      <section className="dataset-create-modal dataset-help-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-help-title">
+        <div className="dataset-create-modal-heading">
+          <div><span className="section-kicker">QUICK START GUIDE</span><h2 id="dataset-help-title">Prepare and export a dataset</h2><p>Follow these steps to turn your image collection into a reliable training dataset.</p></div>
+          <button className="dataset-row-action" type="button" aria-label="Close dataset guide" onClick={() => setShowDatasetHelp(false)}><X size={16}/></button>
+        </div>
+        <div className="dataset-help-content">
+          <section className="dataset-help-step"><span className="dataset-help-step-number">01</span><div><h3>Create or select a collection</h3><p>Use <strong>Create dataset</strong> in the sidebar to make a reusable collection, or select an existing collection from Dataset Library. A dataset is a collection of image assets; it can be linked to more than one project.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number">02</span><div><h3>Add your source images</h3><p>Choose <strong>Add images</strong> and select assets from the global Image Library. MaskForge references the original files rather than making duplicate copies. Use View all images to search the collection, filter by split, change assignments, open images in Annotation Studio, or remove them from this dataset.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number">03</span><div><h3>Link the project you will annotate</h3><p>In Project Access, select a project and choose <strong>Link project</strong>. This connects the collection to that project's annotation workflow. If several projects use the same images, their annotations remain separate.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number">04</span><div><h3>Assign Train, Validation and Test splits</h3><p>Assign each image with its split dropdown, or use <strong>Auto split</strong> in the image gallery. Set ratios that total 100%, and keep the random seed if you need to reproduce the same shuffled assignment. Review the split counts and make sure the Train split is not empty.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number">05</span><div><h3>Run Dataset Health Check</h3><p>Start with <strong>Dataset Health</strong>. It checks that original files and thumbnails are available and readable, and looks for exact duplicates and visually similar images. Review any cross-split duplicate warnings carefully: similar images across Train, Validation and Test can cause data leakage and make evaluation look better than it really is. Correct the split assignments where needed, then rerun the check.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number">06</span><div><h3>Check Annotation Readiness</h3><p>Run <strong>Annotation Readiness</strong> for the linked project. It checks saved labels against the project's task type, including missing labels, invalid class references, geometry problems and task-specific requirements. Open Annotation Studio to fix issues, save the annotations, and rerun readiness. Classification export is not available until image-level classification labels are supported.</p></div></section>
+          <section className="dataset-help-step"><span className="dataset-help-step-number">07</span><div><h3>Choose an export format</h3><p><strong>Reproducible Snapshot</strong> creates a MaskForge JSON snapshot containing the dataset manifest, source images and available project annotations. Assign every image to a split before exporting.</p><p><strong>Training Dataset Exports</strong> creates framework-ready YOLO or COCO packages for supported detection and instance-segmentation tasks. Semantic-segmentation projects can export source images with matching pixel masks. The export validator checks files, dimensions, classes, splits and annotation geometry before it builds the package.</p></div></section>
+          <section className="dataset-help-step dataset-help-final-step"><span className="dataset-help-step-number"><Check size={15}/></span><div><h3>Review warnings before using the export</h3><p>Fix blocking errors before exporting. Read warnings too: for example, images without annotations may be valid negative examples for detection, but you should confirm that this is intentional. After export, keep the snapshot or training package as the version you used for an experiment.</p></div></section>
+        </div>
+        <div className="dataset-create-modal-actions"><button className="dataset-primary-button" type="button" onClick={() => setShowDatasetHelp(false)}>Got it</button></div>
+      </section>
+    </div>}
     {showAllImages && activeDataset && <div className="dataset-create-modal-backdrop dataset-gallery-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowAllImages(false); }}>
       <section className="dataset-create-modal dataset-gallery-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-gallery-title">
         <div className="dataset-create-modal-heading">
