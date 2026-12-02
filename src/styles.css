@@ -2401,7 +2401,6 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   min-height:62px;
   padding:10px;
   border:1px solid #373d45;
-  border-left:2px solid #a66b50;
   border-radius:6px;
   background:#22262c;
 }
@@ -2441,33 +2440,11 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   white-space:nowrap;
   text-transform:capitalize;
 }
-.dataset-page-sidebar .dataset-access-connected {
+.dataset-page-sidebar .dataset-access-unlink {
   display:inline-flex;
   grid-column:3;
   grid-row:1;
-  align-items:center;
   justify-self:end;
-  gap:5px;
-  padding:5px 7px;
-  border:1px solid #3d5142;
-  border-radius:4px;
-  color:#b1c5b0;
-  background:#242d27;
-  font:7px var(--mono);
-  letter-spacing:.3px;
-  text-transform:uppercase;
-  white-space:nowrap;
-}
-.dataset-page-sidebar .dataset-access-connected i {
-  width:5px;
-  height:5px;
-  border-radius:50%;
-  background:#91b795;
-}
-.dataset-page-sidebar .dataset-access-unlink {
-  display:inline-flex;
-  grid-column:2 / 4;
-  grid-row:2;
   align-items:center;
   justify-self:start;
   gap:5px;
@@ -2631,11 +2608,9 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .dataset-page-sidebar .dataset-access-project {
     grid-template-columns:30px minmax(0,1fr);
   }
-  .dataset-page-sidebar .dataset-access-connected,
   .dataset-page-sidebar .dataset-access-unlink {
     grid-column:2;
+    grid-row:2;
     justify-self:start;
   }
-  .dataset-page-sidebar .dataset-access-connected { grid-row:2; }
-  .dataset-page-sidebar .dataset-access-unlink { grid-row:3; }
 }
