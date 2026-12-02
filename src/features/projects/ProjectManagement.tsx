@@ -132,8 +132,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
                 <div className="pm-actions">
                   <button className="pm-guided-action" type="button" onClick={() => onStartGuidedSetup(project.id)}>
                     <span className="pm-guided-action-icon"><FolderKanban size={16} /></span>
-                    <span className="pm-guided-action-copy"><small>PROJECT WORKFLOW</small><strong>Guided setup</strong></span>
-                    <span className="pm-guided-action-hint">Continue configuring this project</span>
+                    <span className="pm-guided-action-copy"><small>PROJECT WORKFLOW</small><strong>Guided setup</strong><span>Continue configuring this project</span></span>
                     <ArrowRight size={15} />
                   </button>
                   <div className="pm-resource-actions" aria-label={"Project resources for " + project.name}>
