@@ -198,3 +198,5 @@
 - Tightened annotation-studio header sizing and class-sidebar bounds: filenames truncate safely, toolbar groups cannot force horizontal overflow, and long class/instance lists scroll inside a bounded panel instead of stretching the editor.
 
 - Fixed project archive restore so per-dataset train/validation/test assignments are remapped to the restored dataset IDs instead of being lost when a project is duplicated or imported.
+
+- Added project-scoped annotation coverage and vector class-distribution analytics to the Dataset workspace. Shared datasets now report saved annotation coverage independently for each linked project; raster-only masks count toward coverage but not vector-object class totals. Updated the Dataset page README and workflow diagram.
