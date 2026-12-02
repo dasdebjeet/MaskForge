@@ -178,6 +178,87 @@ export async function saveDataset(value: DatasetRecord): Promise<void> {
     tx.onabort = () => reject(tx.error ?? new Error("Dataset save was aborted."));
   });
 }
+/** Rename a collection without changing its memberships or linked projects. */
+export async function renameDataset(datasetId: string, name: string, description: string): Promise<void> {
+  const cleanName = name.trim();
+  if (!cleanName) throw new Error("Enter a name for this dataset.");
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("datasets", "readwrite");
+    const store = tx.objectStore("datasets");
+    const request = store.get(datasetId);
+    let failure: Error | undefined;
+    request.onsuccess = () => {
+      const dataset = request.result as DatasetRecord | undefined;
+      if (!dataset) { failure = new Error("The dataset could not be found."); tx.abort(); return; }
+      store.put({ ...dataset, name: cleanName, description: description.trim(), updatedAt: Date.now() });
+    };
+    request.onerror = () => { failure = request.error ?? new Error("Could not load the dataset."); tx.abort(); };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(failure ?? tx.error ?? new Error("Could not rename the dataset."));
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error("Dataset rename was cancelled."));
+  });
+}
+
+/**
+ * Delete a collection and its project links/snapshots while preserving global image
+ * originals and any memberships those images have in other collections.
+ */
+export async function deleteDataset(datasetId: string): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["datasets", "images", "projectDatasetLinks", "datasetExports"], "readwrite");
+    const datasets = tx.objectStore("datasets");
+    const datasetRequest = datasets.get(datasetId);
+    let failure: Error | undefined;
+    datasetRequest.onsuccess = () => {
+      if (!datasetRequest.result) { failure = new Error("The dataset could not be found."); tx.abort(); return; }
+      datasets.delete(datasetId);
+
+      const imageCursor = tx.objectStore("images").openCursor();
+      imageCursor.onsuccess = () => {
+        const cursor = imageCursor.result;
+        if (!cursor) return;
+        const image = cursor.value as ImagePreviewRecord;
+        const memberships = image.datasetIds ?? [image.datasetId];
+        if (memberships.includes(datasetId)) {
+          const nextMemberships = memberships.filter(id => id !== datasetId);
+          const nextSplits = { ...(image.splitByDataset ?? {}) };
+          delete nextSplits[datasetId];
+          cursor.update({
+            ...image,
+            datasetId: image.datasetId === datasetId ? (nextMemberships[0] ?? "") : image.datasetId,
+            datasetIds: nextMemberships,
+            splitByDataset: nextSplits,
+          });
+        }
+        cursor.continue();
+      };
+
+      const linkCursor = tx.objectStore("projectDatasetLinks").openCursor();
+      linkCursor.onsuccess = () => {
+        const cursor = linkCursor.result;
+        if (!cursor) return;
+        if ((cursor.value as ProjectDatasetLink).datasetId === datasetId) cursor.delete();
+        cursor.continue();
+      };
+
+      const exportIndex = tx.objectStore("datasetExports").index("datasetId");
+      const exportCursor = exportIndex.openCursor(IDBKeyRange.only(datasetId));
+      exportCursor.onsuccess = () => {
+        const cursor = exportCursor.result;
+        if (!cursor) return;
+        cursor.delete();
+        cursor.continue();
+      };
+    };
+    datasetRequest.onerror = () => { failure = datasetRequest.error ?? new Error("Could not load the dataset."); tx.abort(); };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(failure ?? tx.error ?? new Error("Could not delete the dataset."));
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error("Dataset deletion was cancelled."));
+  });
+}
+
 export const getProjects = () => readAll<ProjectRecord>("projects");
 export const getDatasets = () => readAll<DatasetRecord>("datasets");
 export const getImages = () => readAll<ImagePreviewRecord>("images");

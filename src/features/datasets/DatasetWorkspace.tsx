@@ -1,8 +1,8 @@
 // CI validation touch: keep dataset gallery changes covered by push checks.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Check, CircleHelp, Database, FolderPlus, ImagePlus, Link2, Plus, Search, Unlink, X } from "lucide-react";
+import { ArrowUpRight, Check, CircleHelp, Database, FolderPlus, ImagePlus, Link2, Pencil, Plus, Search, Trash2, Unlink, X } from "lucide-react";
 import { CustomDropdown } from "../../components/CustomDropdown";
-import { addImagesToDataset, applyDatasetSplitAssignments, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
+import { addImagesToDataset, applyDatasetSplitAssignments, deleteDataset, getDatasetProjectAnnotationAnalytics, linkDatasetToProject, removeImagesFromDataset, renameDataset, saveDataset, unlinkDatasetFromProject, updateDatasetImageSplit } from "../../storage/database";
 import type { DatasetRecord, DatasetSplit, DatasetSplitConfig, ImportedImage, ProjectDatasetLink, ProjectRecord } from "./types";
 import { DatasetHealthPanel } from "./DatasetHealthPanel";
 import { DatasetReadinessPanel } from "./DatasetReadinessPanel";
@@ -67,6 +67,10 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
   const [showAutoSplitModal, setShowAutoSplitModal] = useState(false);
   const [showAllImages, setShowAllImages] = useState(false);
   const [showDatasetHelp, setShowDatasetHelp] = useState(false);
+  const [showRenameModal, setShowRenameModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [renameName, setRenameName] = useState("");
+  const [renameDescription, setRenameDescription] = useState("");
   const [galleryQuery, setGalleryQuery] = useState("");
   const [gallerySplit, setGallerySplit] = useState<DatasetSplit | "all">("all");
   const [splitRatios, setSplitRatios] = useState({ train: 80, validation: 10, test: 10 });
@@ -240,6 +244,44 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
     } finally { setBusy(false); }
   }
 
+  function openRenameModal() {
+    if (!activeDataset) return;
+    setRenameName(activeDataset.name);
+    setRenameDescription(activeDataset.description ?? "");
+    setShowRenameModal(true);
+  }
+
+  async function renameActiveDataset() {
+    if (!activeDataset || busy || !renameName.trim()) return;
+    setBusy(true);
+    try {
+      await renameDataset(activeDataset.id, renameName, renameDescription);
+      await onRefresh();
+      setShowRenameModal(false);
+      onNotice("Dataset collection renamed.");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not rename the dataset.");
+    } finally { setBusy(false); }
+  }
+
+  async function deleteActiveDataset() {
+    if (!activeDataset || busy) return;
+    const deletedId = activeDataset.id;
+    setBusy(true);
+    try {
+      await deleteDataset(deletedId);
+      setActiveId(datasets.find(dataset => dataset.id !== deletedId)?.id ?? "");
+      setSelectedImages([]);
+      setShowAddImages(false);
+      setShowAllImages(false);
+      setShowDeleteModal(false);
+      await onRefresh();
+      onNotice("Dataset deleted. Global image originals and other collection memberships were preserved.");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not delete the dataset.");
+    } finally { setBusy(false); }
+  }
+
   async function detachProject(projectId: string) {
     if (!activeDataset || busy) return;
     setBusy(true);
@@ -274,7 +316,11 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
           <div className="dataset-detail-topline"><span>COLLECTION OVERVIEW</span><span className="dataset-detail-id">ID / {activeDataset.id.slice(0, 8).toUpperCase()}</span></div>
           <div className="dataset-v2-detail-head dataset-studio-detail-head">
             <div><h2>{activeDataset.name}</h2><p>{activeDataset.description || "A reusable image collection for computer-vision workflows."}</p></div>
-            <button className="dataset-primary-button" onClick={() => setShowAddImages(value => !value)}><ImagePlus size={15}/>{showAddImages ? "Close library" : "Add images"}</button>
+            <div className="dataset-collection-actions">
+              <button className="dataset-secondary-button" type="button" disabled={busy} onClick={openRenameModal}><Pencil size={13}/> Rename</button>
+              <button className="dataset-danger-button" type="button" disabled={busy} onClick={() => setShowDeleteModal(true)}><Trash2 size={13}/> Delete</button>
+              <button className="dataset-primary-button" type="button" onClick={() => setShowAddImages(value => !value)}><ImagePlus size={15}/>{showAddImages ? "Close library" : "Add images"}</button>
+            </div>
           </div>
 
           <div className="dataset-overview-metrics">
@@ -371,6 +417,21 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
       </div>
     </div>
 
+    {showRenameModal && activeDataset && <div className="dataset-create-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowRenameModal(false); }}>
+      <form className="dataset-create-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-rename-title" onSubmit={event => { event.preventDefault(); void renameActiveDataset(); }}>
+        <div className="dataset-create-modal-heading"><div><span className="section-kicker">COLLECTION SETTINGS</span><h2 id="dataset-rename-title">Rename collection</h2><p>Update the collection name or its description. Images, splits and project access stay unchanged.</p></div><button className="dataset-row-action" type="button" aria-label="Close rename dialog" onClick={() => setShowRenameModal(false)}><X size={16}/></button></div>
+        <label className="dataset-create-modal-field"><span>COLLECTION NAME</span><input autoFocus required maxLength={80} value={renameName} onChange={event => setRenameName(event.target.value)} placeholder="Dataset name"/></label>
+        <label className="dataset-create-modal-field"><span>DESCRIPTION</span><textarea rows={3} maxLength={300} value={renameDescription} onChange={event => setRenameDescription(event.target.value)} placeholder="Optional description"/></label>
+        <div className="dataset-create-modal-actions"><button className="dataset-secondary-button" type="button" disabled={busy} onClick={() => setShowRenameModal(false)}>Cancel</button><button className="dataset-primary-button" type="submit" disabled={busy || !renameName.trim()}>Save changes</button></div>
+      </form>
+    </div>}
+    {showDeleteModal && activeDataset && <div className="dataset-create-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowDeleteModal(false); }}>
+      <section className="dataset-create-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-delete-title">
+        <div className="dataset-create-modal-heading"><div><span className="section-kicker">PERMANENT ACTION</span><h2 id="dataset-delete-title">Delete collection?</h2><p>Delete <strong>{activeDataset.name}</strong> and its project links, split assignments and saved snapshot history.</p></div><button className="dataset-row-action" type="button" aria-label="Close delete dialog" onClick={() => setShowDeleteModal(false)}><X size={16}/></button></div>
+        <p className="dataset-delete-preserve-note">Your original images remain in the global Image Library. If an image belongs to another collection, that membership and its split assignment are kept.</p>
+        <div className="dataset-create-modal-actions"><button className="dataset-secondary-button" type="button" disabled={busy} onClick={() => setShowDeleteModal(false)}>Keep collection</button><button className="dataset-danger-button" type="button" disabled={busy} onClick={() => void deleteActiveDataset()}>{busy ? "Deleting…" : "Delete collection"}</button></div>
+      </section>
+    </div>}
     {showDatasetHelp && <div className="dataset-create-modal-backdrop dataset-help-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowDatasetHelp(false); }}>
       <section className="dataset-create-modal dataset-help-modal" role="dialog" aria-modal="true" aria-labelledby="dataset-help-title">
         <div className="dataset-create-modal-heading">
