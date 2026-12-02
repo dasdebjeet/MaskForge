@@ -6,6 +6,7 @@
 ## Unreleased
 
 ### Improved
+- Simplify the Dataset creation card by using a database icon and distinct heading/CTA copy, removing the duplicate plus icon and repeated wording.
 - Reorganize the Dataset workspace beneath the page title into a responsive 70/30 main-and-sidebar layout, reusing existing section components and styling; move collection creation into a name/description modal and keep collection cards and Project Access in the sidebar.
 - Fix Dataset Integrity status so exact duplicate split-leakage findings are reported as issues even when no other file or duplicate findings exist.
 
