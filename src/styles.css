@@ -2117,3 +2117,138 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
  .dataset-readiness-project { flex-direction:column; }
  .dataset-readiness-project-findings { justify-content:flex-start; }
 }
+
+
+/* Dataset workspace layout: reposition existing panels into an 80/20 workspace. */
+.dataset-page-layout {
+  display:grid;
+  grid-template-columns:minmax(0,4fr) minmax(220px,1fr);
+  align-items:start;
+  gap:18px;
+  min-width:0;
+}
+.dataset-page-main,.dataset-page-sidebar { min-width:0; }
+.dataset-page-main { display:grid; align-content:start; gap:16px; }
+.dataset-page-main > .dataset-page-summary { margin-top:0; }
+.dataset-page-main > .dataset-v2-detail { margin:0; }
+.dataset-page-sidebar { position:sticky; top:18px; display:grid; align-content:start; gap:12px; }
+.dataset-page-sidebar .dataset-create-card {
+  grid-template-columns:32px minmax(0,1fr);
+  gap:9px;
+  margin:0;
+  padding:12px;
+}
+.dataset-page-sidebar .dataset-create-icon { width:32px; height:32px; }
+.dataset-page-sidebar .dataset-create-intro h2 { font-size:14px; }
+.dataset-page-sidebar .dataset-create-intro p { font-size:9px; }
+.dataset-page-sidebar .dataset-create-card > .dataset-primary-button {
+  grid-column:1 / -1;
+  width:100%;
+  justify-content:center;
+}
+.dataset-page-sidebar .dataset-collection-browser {
+  margin:0;
+  padding:12px;
+}
+.dataset-page-sidebar .dataset-collection-browser-head {
+  align-items:flex-start;
+  flex-direction:column;
+  gap:8px;
+  margin-bottom:10px;
+}
+.dataset-page-sidebar .dataset-collection-browser-head h2 { font-size:16px; }
+.dataset-page-sidebar .dataset-collection-browser-head p { font-size:9px; }
+.dataset-page-sidebar .dataset-collection-grid { grid-template-columns:minmax(0,1fr); gap:7px; }
+.dataset-page-sidebar .dataset-collection-card {
+  grid-template-columns:28px minmax(0,1fr);
+  grid-template-rows:auto auto auto;
+  gap:6px 8px;
+  min-height:0;
+  padding:9px;
+}
+.dataset-page-sidebar .dataset-collection-card-icon {
+  grid-row:1 / span 3;
+  width:28px;
+  height:28px;
+}
+.dataset-page-sidebar .dataset-collection-card-icon svg { width:15px; height:15px; }
+.dataset-page-sidebar .dataset-collection-card-main { grid-column:2; }
+.dataset-page-sidebar .dataset-collection-card-main strong,
+.dataset-page-sidebar .dataset-collection-card-main small { white-space:normal; overflow-wrap:anywhere; }
+.dataset-page-sidebar .dataset-collection-card-stats { grid-column:2; gap:9px; flex-wrap:wrap; }
+.dataset-page-sidebar .dataset-collection-card-state { grid-column:2; grid-row:3; justify-self:start; }
+.dataset-page-sidebar .dataset-collection-card-arrow { display:none; }
+.dataset-page-sidebar .dataset-collection-browser-note { align-items:flex-start; font-size:8px; }
+.dataset-page-sidebar .dataset-project-access { margin:0; padding:12px; }
+.dataset-page-sidebar .dataset-project-access .dataset-section-heading p { font-size:9px; }
+.dataset-page-sidebar .dataset-access-project {
+  grid-template-columns:28px minmax(0,1fr);
+  gap:6px 8px;
+  padding:9px;
+}
+.dataset-page-sidebar .dataset-access-project-mark { grid-column:1; grid-row:1 / span 2; width:27px; height:27px; }
+.dataset-page-sidebar .dataset-access-project-copy { grid-column:2; grid-row:1; }
+.dataset-page-sidebar .dataset-access-connected { grid-column:2; grid-row:2; justify-self:start; }
+.dataset-page-sidebar .dataset-access-unlink { grid-column:2; grid-row:3; justify-self:start; }
+.dataset-page-sidebar .dataset-access-add { grid-template-columns:minmax(0,1fr); width:100%; margin:0; }
+.dataset-page-sidebar .dataset-access-add .dataset-secondary-button { width:100%; justify-content:center; }
+.dataset-collection-empty { margin:0; padding:12px; border:1px dashed #41464e; border-radius:4px; color:#9298a0; font-size:10px; line-height:1.55; }
+
+.dataset-create-modal-backdrop {
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  display:grid;
+  place-items:center;
+  padding:16px;
+  background:rgba(7,9,12,.76);
+  backdrop-filter:blur(5px);
+}
+.dataset-create-modal {
+  display:grid;
+  gap:16px;
+  width:min(100%,480px);
+  max-height:min(90vh,680px);
+  overflow-y:auto;
+  padding:20px;
+  border:1px solid #41464e;
+  border-radius:7px;
+  background:#1d2025;
+  box-shadow:0 24px 80px rgba(0,0,0,.42);
+}
+.dataset-create-modal-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.dataset-create-modal-heading > div { min-width:0; }
+.dataset-create-modal-heading h2 { margin:7px 0 5px; color:var(--bone); font:500 21px var(--display); }
+.dataset-create-modal-heading p { margin:0; color:#9298a0; font-size:11px; line-height:1.55; }
+.dataset-create-modal-field { display:grid; gap:7px; color:#c9cbd0; font-size:10px; }
+.dataset-create-modal-field > span { color:#858b94; font-size:9px; }
+.dataset-create-modal-field input,.dataset-create-modal-field textarea {
+  width:100%;
+  min-width:0;
+  padding:10px 11px;
+  border:1px solid #3a4048;
+  border-radius:4px;
+  color:var(--bone);
+  background:#171a1f;
+  font:11px var(--display);
+  resize:vertical;
+}
+.dataset-create-modal-field input { min-height:38px; }
+.dataset-create-modal-field input:focus,.dataset-create-modal-field textarea:focus { outline:1px solid var(--orange); outline-offset:1px; }
+.dataset-create-modal-field input::placeholder,.dataset-create-modal-field textarea::placeholder { color:#777c84; }
+.dataset-create-modal-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; padding-top:4px; }
+.dataset-create-modal-actions button { min-width:105px; justify-content:center; }
+@media (max-width:900px) {
+  .dataset-page-layout { grid-template-columns:minmax(0,1fr); }
+  .dataset-page-sidebar { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+  .dataset-page-sidebar .dataset-create-card { grid-column:1 / -1; }
+  .dataset-page-sidebar .dataset-project-access { min-width:0; }
+}
+@media (max-width:620px) {
+  .dataset-page-layout { gap:14px; }
+  .dataset-page-sidebar { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .dataset-page-sidebar .dataset-create-card { grid-column:auto; }
+  .dataset-create-modal { padding:16px; }
+  .dataset-create-modal-actions { display:grid; grid-template-columns:1fr 1fr; }
+  .dataset-create-modal-actions button { width:100%; }
+}
