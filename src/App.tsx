@@ -11,6 +11,7 @@ import { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
 import { ProjectManagement } from "./features/projects/ProjectManagement";
 import { ProjectImageLibrary } from "./features/projects/ProjectImageLibrary";
 import { DatasetWorkspace } from "./features/datasets/DatasetWorkspace";
+import { GuidedProjectWizard } from "./features/projects/GuidedProjectWizard";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -43,6 +44,10 @@ function DashboardApp() {
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [guidedProjectId, setGuidedProjectId] = useState(() => window.localStorage.getItem("maskforge.guidedProjectId") ?? "");
+  const [guidedStep, setGuidedStepState] = useState(() => Math.min(5, Math.max(1, Number(window.localStorage.getItem("maskforge.guidedStep") ?? "1") || 1)));
+  const [guidedOpen, setGuidedOpen] = useState(false);
+  const [resumeGuidedAfterAnnotation, setResumeGuidedAfterAnnotation] = useState(false);
   const [projectName, setProjectName] = useState("");
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
@@ -56,6 +61,19 @@ function DashboardApp() {
   const [storageQuota, setStorageQuota] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const libraryFileRef = useRef<HTMLInputElement>(null);
+  function startGuidedSetup(projectId: string, step = 1) {
+    setSelectedProjectId(projectId);
+    setGuidedProjectId(projectId);
+    setGuidedStepState(step);
+    window.localStorage.setItem("maskforge.guidedProjectId", projectId);
+    window.localStorage.setItem("maskforge.guidedStep", String(step));
+    setGuidedOpen(true);
+  }
+  function updateGuidedStep(step: number) {
+    const nextStep = Math.min(5, Math.max(1, step));
+    setGuidedStepState(nextStep);
+    window.localStorage.setItem("maskforge.guidedStep", String(nextStep));
+  }
 
   async function refreshWorkspace() {
     const [nextProjects, nextDatasets, nextImages, nextLinks, estimate] = await Promise.all([
@@ -162,7 +180,8 @@ function DashboardApp() {
       setShowCreate(false);
       setSelectedProjectId(project.id);
       await refreshWorkspace();
-      setNotice(`Workspace “${name}” saved on this device.`);
+      startGuidedSetup(project.id, 1);
+      setNotice(`Workspace “${name}” saved on this device. Continue with the guided setup.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create the project.");
     }
@@ -241,7 +260,7 @@ function DashboardApp() {
         <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div><div className="topbar-actions"><div className="system-status"><span className="status-dot" /> Browser storage ready</div><button className="icon-button" aria-label="Search" onClick={() => document.getElementById("project-search")?.focus()}><Search size={17} /></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={17} /></button><div className="topbar-divider" /><button className="help-shortcut"><Command size={13} /> <span>K</span></button></div></header>
         <div className="content-wrap">
           {activeImage ? (
-            <AnnotationCanvas image={activeImage} images={selectedImages} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} />
+            <AnnotationCanvas image={activeImage} images={selectedImages} onNavigate={setActiveImage} onClose={() => { setActiveImage(null); if (resumeGuidedAfterAnnotation) { setResumeGuidedAfterAnnotation(false); setGuidedOpen(true); } }} />
           ) : activeNav === "Projects" ? (
             <ProjectManagement
               projects={projects}
@@ -251,6 +270,7 @@ function DashboardApp() {
               onOpenDatasets={(projectId) => { setSelectedProjectId(projectId); setActiveNav("Datasets"); }}
               onOpenImages={(projectId) => { setSelectedProjectId(projectId); setActiveNav("Images"); }}
               onNotice={setNotice}
+              onStartGuidedSetup={(projectId) => startGuidedSetup(projectId, 1)}
             />
           ) : activeNav === "Images" ? (
             <ProjectImageLibrary
@@ -303,6 +323,19 @@ function DashboardApp() {
           <footer className="footer"><span>maskforge <i>©</i> 2026</span><span>BUILT FOR PIXEL-PERFECT WORK <span className="footer-star">✳</span></span><span>LOCAL-FIRST BY DESIGN</span></footer>
         </div>
       </main>
+      {guidedOpen && projects.find(project => project.id === guidedProjectId) && <GuidedProjectWizard
+        project={projects.find(project => project.id === guidedProjectId)!}
+        images={images}
+        datasets={datasets}
+        links={projectDatasetLinks}
+        step={guidedStep}
+        onStepChange={updateGuidedStep}
+        onClose={() => setGuidedOpen(false)}
+        onRefresh={refreshWorkspace}
+        onNavigate={(page) => { setSelectedProjectId(guidedProjectId); setActiveNav(page); }}
+        onOpenImage={(image) => { setResumeGuidedAfterAnnotation(true); setGuidedOpen(false); setActiveImage(image); }}
+        onNotice={setNotice}
+      />}
       {showCreate && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}><div className="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title"><div className="modal-top"><span className="section-kicker">NEW WORKSPACE / 01</span><button className="icon-button" onClick={() => setShowCreate(false)} aria-label="Close"><X size={17} /></button></div><div className="modal-symbol"><Plus size={22} /></div><h2 id="create-title">Start with a<br /><em>blank canvas.</em></h2><p>Give this project a name. You can configure classes and annotation settings next.</p><label className="field-label" htmlFor="project-name">PROJECT NAME</label><input id="project-name" autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void createProject(); }} placeholder="e.g. Aerial imagery v1" /><div className="modal-actions"><button className="cancel-button" onClick={() => setShowCreate(false)}>Cancel</button><button className="create-button" onClick={() => void createProject()} disabled={!projectName.trim()}>Create project <ArrowRight size={15} /></button></div></div></div>}
     </div>
   );
