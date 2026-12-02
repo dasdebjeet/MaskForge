@@ -86,6 +86,64 @@ function DashboardApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => () => images.forEach((image) => URL.revokeObjectURL(image.thumbnailUrl)), [images]);
+  // Lock the document behind every accessible modal, including nested dialogs.
+  useEffect(() => {
+    const body = document.body;
+    let locked = false;
+    let scrollY = 0;
+    let previousStyles: { position: string; top: string; left: string; right: string; width: string; overflow: string } | null = null;
+
+    const syncScrollLock = () => {
+      const modalOpen = Boolean(document.querySelector('[aria-modal="true"], dialog[open]'));
+      if (modalOpen && !locked) {
+        locked = true;
+        scrollY = window.scrollY;
+        previousStyles = {
+          position: body.style.position,
+          top: body.style.top,
+          left: body.style.left,
+          right: body.style.right,
+          width: body.style.width,
+          overflow: body.style.overflow,
+        };
+        document.documentElement.classList.add("modal-open");
+        body.classList.add("modal-open");
+        body.style.position = "fixed";
+        body.style.top = `-${scrollY}px`;
+        body.style.left = "0";
+        body.style.right = "0";
+        body.style.width = "100%";
+        body.style.overflow = "hidden";
+      } else if (!modalOpen && locked) {
+        locked = false;
+        document.documentElement.classList.remove("modal-open");
+        body.classList.remove("modal-open");
+        if (previousStyles) {
+          body.style.position = previousStyles.position;
+          body.style.top = previousStyles.top;
+          body.style.left = previousStyles.left;
+          body.style.right = previousStyles.right;
+          body.style.width = previousStyles.width;
+          body.style.overflow = previousStyles.overflow;
+        }
+        previousStyles = null;
+        window.scrollTo(0, scrollY);
+      }
+    };
+
+    const observer = new MutationObserver(syncScrollLock);
+    observer.observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal", "open"] });
+    syncScrollLock();
+    return () => {
+      observer.disconnect();
+      if (locked) {
+        document.documentElement.classList.remove("modal-open");
+        body.classList.remove("modal-open");
+        if (previousStyles) Object.assign(body.style, previousStyles);
+        window.scrollTo(0, scrollY);
+      }
+    };
+  }, []);
 
   const filteredProjects = useMemo(() => projects.filter((project) => project.name.toLowerCase().includes(query.toLowerCase())), [projects, query]);
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
