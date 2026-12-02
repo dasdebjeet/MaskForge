@@ -26,7 +26,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Detect visually near-duplicate images with a thumbnail perceptual hash and surface cross-split leakage with per-image split correction.
 - [x] Create immutable MaskForge dataset snapshots containing original image bytes, SHA-256 checksums, dataset-scoped splits, linked-project class palettes and isolated annotation records.
 - [x] Persist local export history and allow earlier snapshot bundles to be downloaded again.
-- [x] Add project-scoped, split-aware YOLO detection/segmentation and COCO detection/instance exports with strict geometry, class, bounds, original-file and task-compatibility validation; classification and semantic segmentation remain blocked pending their data-model work.
+- [x] Add project-scoped, split-aware YOLO detection/instance-segmentation and COCO detection/instance exports with strict geometry, class, bounds, original-file and task-compatibility validation.
+- [x] Export semantic-segmentation datasets as split-aware image/PNG-mask packages with stable 8-bit class IDs, background value 0, vector rasterization, legacy raster-mask conversion, dimension/class validation, documented overlap handling and SHA-256 metadata; classification remains blocked pending image-level labels.
 
 ## Project management v1
 
