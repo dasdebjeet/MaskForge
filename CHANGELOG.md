@@ -6,6 +6,9 @@
 
 ## Unreleased
 
+### Added
+- Limit Dataset Contents to a four-image preview and add a scrollable full-gallery modal with image search, split summaries, split filters, and per-image split controls.
+
 ### Improved
 - Reorder Dataset workspace panels into the preparation workflow: Health Check, Annotation Readiness, Reproducible Snapshot, then Training Dataset Exports.
 
