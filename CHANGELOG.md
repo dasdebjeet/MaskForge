@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Add a Dataset Manager health check that verifies original image availability and readability, thumbnail decoding, stored dimensions and file sizes, and detects byte-identical images with SHA-256 fingerprints. Scans run one image at a time, show progress, and can be cancelled.
+
 ### Changed
 - Extend responsive behaviour across the full application: dashboard, project workspace, datasets, image library, placeholder views, standalone annotation entry, annotation canvas, class panel, tool dock, export menus, and dialogs. Add large-screen layouts, tablet reflow, narrow-phone handling, landscape optimisations, safe-area support, and touch-friendly targets.
 - Keep every dashboard project card visible at tablet widths; reflow annotation classes beside the canvas on desktop and below it on tablet/mobile.
