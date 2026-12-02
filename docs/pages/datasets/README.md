@@ -34,16 +34,18 @@ flowchart TD
     D --> E
     E --> F[Add images from Image Library]
     F --> G[Store membership reference; do not copy original]
-    G --> H[Assign each image to Train / Validation / Test / Unassigned]
+    G --> H[Assign Train / Validation / Test / Unassigned splits]
     H --> I[Review split distribution and collection totals]
     I --> J[Link one or more Projects]
-    J --> K[Open collection images in Annotation Studio]
-    I --> L[Run Dataset Health Check]
-    L --> M{Integrity issues found?}
-    M -- Yes --> N[Inspect missing, unreadable, mismatched or duplicate assets]
-    N --> O[Resolve source asset or membership issue]
-    O --> L
-    M -- No --> P[Keep integrity report as a preparation result]
+    J --> K[Measure annotation coverage per linked project]
+    K --> L[Review vector class distribution per project]
+    K --> M[Open collection images in Annotation Studio]
+    I --> N[Run Dataset Health Check]
+    N --> O{Integrity issues found?}
+    O -- Yes --> P[Inspect missing, unreadable, mismatched or duplicate assets]
+    P --> Q[Resolve source asset or membership issue]
+    Q --> N
+    O -- No --> R[Keep integrity report as a preparation result]
 ```
 
 ## Intended end-to-end dataset lifecycle
