@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Constrain shared page content to a centered 1280px maximum width on wide displays while preserving responsive gutters on smaller screens.
+
 ### Added
 - Add project-scoped Dataset readiness validation for missing labels, invalid vector/polygon geometry and invalid class references, with per-project findings.
 - Detect exact SHA-256 duplicate images assigned across different train/validation/test splits and surface split-leakage findings in the dataset integrity report.
