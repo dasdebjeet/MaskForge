@@ -40,10 +40,14 @@ flowchart TD
     J --> K[Measure annotation coverage per linked project]
     K --> L[Review vector class distribution per project]
     K --> M[Open collection images in Annotation Studio]
+    J --> V[Validate annotation readiness]
+    V --> W{Missing labels or invalid annotations?}
+    W -- Yes --> X[Fix labels, geometry or class references]
+    X --> V
     I --> N[Run Dataset Health Check]
-    N --> O{Integrity issues found?}
-    O -- Yes --> P[Inspect missing, unreadable, mismatched or duplicate assets]
-    P --> Q[Resolve source asset or membership issue]
+    N --> O{Integrity or split leakage findings?}
+    O -- Yes --> P[Inspect missing files, duplicates or cross-split copies]
+    P --> Q[Resolve source, membership or split issue]
     Q --> N
     O -- No --> R[Keep integrity report as a preparation result]
 ```
@@ -86,13 +90,16 @@ flowchart TD
 - Open collection images in the project-specific Annotation Studio context.
 - Run a cancellable dataset health scan with progress.
 - Detect missing originals, unreadable originals, file-size mismatches, dimension mismatches, broken thumbnails, storage-read errors and exact SHA-256 duplicates.
+- Identify exact byte-identical images assigned to different named splits in the same dataset.
+- Validate linked-project annotations for missing labels, malformed vector/polygon geometry and class references that do not match the project's class catalogue.
+- Generate a readiness summary per linked project, including labelled images, missing labels, invalid geometry, invalid class references and unassigned split count.
 
 ### Not yet implemented on this page
 
-- Annotation-readiness validation (for example, missing labels, invalid geometry or task/class mismatch).
-- Train/validation/test leakage checks across duplicate or near-duplicate images.
+- Near-duplicate or perceptual-hash leakage checks; current leakage detection covers exact SHA-256 duplicates only.
+- Task-specific annotation rules (for example, classification versus detection/segmentation requirements).
 - Immutable dataset versions and reproducible snapshots.
-- A complete export-readiness gate and export manifest directly from the Dataset workspace.
+- A complete export-readiness gate that also requires a clean file-integrity scan, plus an export manifest directly from the Dataset workspace.
 - Raster-only class distribution; raster masks currently contribute to annotation coverage but not vector class totals.
 - Dataset deletion/archive lifecycle controls.
 
@@ -108,7 +115,8 @@ The current Dataset page produces and maintains:
 - Dataset-to-project access links.
 - Collection counts and split summaries.
 - Per-linked-project annotation coverage and vector class counts, calculated from project-scoped annotation records.
-- A health report for the selected collection.
+- A health report for the selected collection, including exact duplicate split-leakage findings.
+- An annotation-readiness report scoped to every linked project.
 
 The intended final output is a validated, reproducible training dataset containing source images, labels, class metadata, split definitions and an export manifest.
 
@@ -125,7 +133,7 @@ The intended final output is a validated, reproducible training dataset containi
 ## Quality-control principles
 
 1. Do not treat a successful file-integrity scan as proof that annotations are correct.
-2. Do not mark a dataset training-ready until annotation and split checks exist.
+2. Do not mark a dataset training-ready until annotation, split and file-integrity checks all pass; the current annotation report is not yet a complete export gate.
 3. Keep the test split isolated from training and pseudo-label selection.
 4. Detect duplicate content across splits before claiming there is no data leakage.
 5. Preserve the source image and all other dataset memberships when removing one membership.
@@ -133,9 +141,9 @@ The intended final output is a validated, reproducible training dataset containi
 
 ## Current status
 
-- **Implemented:** reusable collections, membership, split assignment, project access, basic asset health checks and project-scoped annotation coverage/class counts.
-- **Partial:** class distribution currently counts vector objects; raster-only annotations contribute to coverage but not class totals. Annotation geometry validation and task-specific readiness are not yet complete.
-- **Planned:** leakage checks, dataset versioning and export readiness.
+- **Implemented:** reusable collections, membership, split assignment, project access, basic asset health checks, project-scoped annotation coverage, vector geometry/class-reference validation and exact-duplicate split-leakage detection.
+- **Partial:** class distribution currently counts vector objects; raster-only annotations contribute to coverage but not class totals. Raster class values, task-specific readiness and near-duplicate leakage are not validated.
+- **Planned:** dataset versioning, a complete export-readiness gate and export manifest.
 - **Needs QA:** shared membership, project linking/unlinking, split isolation, migrations and scan cancellation need browser verification.
 
 ## Product rule
