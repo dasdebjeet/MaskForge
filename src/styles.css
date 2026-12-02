@@ -2394,12 +2394,12 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 }
 .dataset-page-sidebar .dataset-access-project {
   display:grid;
-  grid-template-columns:32px minmax(0,1fr) auto;
+  grid-template-columns:28px minmax(0,1fr) auto;
   align-items:center;
-  gap:8px 10px;
+  gap:10px;
   min-width:0;
-  min-height:62px;
-  padding:10px;
+  min-height:48px;
+  padding:8px 10px;
   border:1px solid #373d45;
   border-radius:6px;
   background:#22262c;
@@ -2408,23 +2408,23 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   display:grid;
   place-items:center;
   grid-column:1;
-  grid-row:1 / span 2;
-  width:32px;
-  height:32px;
+  grid-row:1;
+  width:28px;
+  height:28px;
   border:1px solid #51463f;
-  border-radius:6px;
+  border-radius:5px;
   color:#d5a184;
   background:#302925;
   font:10px var(--mono);
 }
 .dataset-page-sidebar .dataset-access-project-copy {
-  display:grid;
+  display:block;
   grid-column:2;
   grid-row:1;
-  gap:4px;
   min-width:0;
 }
 .dataset-page-sidebar .dataset-access-project-copy strong {
+  display:block;
   overflow:hidden;
   color:#e8e4dd;
   font-size:10px;
@@ -2432,21 +2432,12 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   text-overflow:ellipsis;
   white-space:nowrap;
 }
-.dataset-page-sidebar .dataset-access-project-copy small {
-  overflow:hidden;
-  color:#9298a0;
-  font-size:8px;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  text-transform:capitalize;
-}
 .dataset-page-sidebar .dataset-access-unlink {
   display:inline-flex;
   grid-column:3;
   grid-row:1;
   justify-self:end;
   align-items:center;
-  justify-self:start;
   gap:5px;
   min-height:24px;
   padding:0 10px;
@@ -2606,11 +2597,11 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
     justify-self:end;
   }
   .dataset-page-sidebar .dataset-access-project {
-    grid-template-columns:30px minmax(0,1fr);
+    grid-template-columns:28px minmax(0,1fr) auto;
   }
   .dataset-page-sidebar .dataset-access-unlink {
-    grid-column:2;
-    grid-row:2;
-    justify-self:start;
+    grid-column:3;
+    grid-row:1;
+    justify-self:end;
   }
 }
