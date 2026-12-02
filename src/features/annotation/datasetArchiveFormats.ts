@@ -534,24 +534,42 @@ export type SemanticSplitDatasetImage = SplitDatasetImage & { semanticMask: Uint
 /** Encode class IDs as opaque grayscale RGB pixels (0 = background) for broad framework compatibility. */
 async function encodeSemanticMaskPng(mask: Uint8Array, width: number, height: number): Promise<Blob> {
   if (mask.length !== width * height) throw new Error("A semantic mask does not match its source image dimensions.");
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("This browser could not create a semantic mask PNG.");
-  const pixels = context.createImageData(width, height);
-  for (let index = 0; index < mask.length; index += 1) {
-    const value = mask[index];
-    const offset = index * 4;
-    pixels.data[offset] = value;
-    pixels.data[offset + 1] = value;
-    pixels.data[offset + 2] = value;
-    pixels.data[offset + 3] = 255;
+  if (typeof CompressionStream === "undefined") {
+    throw new Error("This browser does not support PNG compression required for single-channel semantic masks.");
   }
-  context.putImageData(pixels, 0, 0);
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not encode a semantic mask PNG.")), "image/png");
-  });
+  const scanlines = new Uint8Array((width + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const rowOffset = y * (width + 1);
+    scanlines[rowOffset] = 0;
+    scanlines.set(mask.subarray(y * width, (y + 1) * width), rowOffset + 1);
+  }
+  const compressedStream = new Blob([blobPart(scanlines)]).stream().pipeThrough(new CompressionStream("deflate"));
+  const compressed = new Uint8Array(await new Response(compressedStream).arrayBuffer());
+  const chunk = (type: string, data: Uint8Array) => {
+    const typeBytes = encoder.encode(type);
+    const checksumInput = new Uint8Array(typeBytes.length + data.length);
+    checksumInput.set(typeBytes);
+    checksumInput.set(data, typeBytes.length);
+    const output = new Uint8Array(12 + data.length);
+    const view = new DataView(output.buffer);
+    view.setUint32(0, data.length, false);
+    output.set(typeBytes, 4);
+    output.set(data, 8);
+    view.setUint32(8 + data.length, crc32(checksumInput), false);
+    return output;
+  };
+  const header = new Uint8Array(13);
+  const headerView = new DataView(header.buffer);
+  headerView.setUint32(0, width, false);
+  headerView.setUint32(4, height, false);
+  header[8] = 8;
+  header[9] = 0;
+  header[10] = 0;
+  header[11] = 0;
+  header[12] = 0;
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const end = new Uint8Array(0);
+  return new Blob([blobPart(signature), blobPart(chunk("IHDR", header)), blobPart(chunk("IDAT", compressed)), blobPart(chunk("IEND", end))], { type: "image/png" });
 }
 
 /**
@@ -600,7 +618,7 @@ export async function createSemanticSegmentationDatasetArchive(
     format: "maskforge-semantic-segmentation",
     version: 1,
     background: { id: 0, name: "background" },
-    pixelEncoding: "8-bit grayscale class IDs stored as opaque PNG RGB pixels with equal R, G and B channels",
+    pixelEncoding: "8-bit single-channel grayscale PNG; each pixel stores its class ID directly",
     overlapPolicy: "Later annotation records overwrite earlier annotations.",
     classes: classOrder(classes).map(cls => ({ pixelValue: cls.value, id: cls.id, name: cls.name, color: cls.color })),
   }));
@@ -628,7 +646,7 @@ export async function createSemanticSegmentationDatasetArchive(
     "images/<split>/ contains source images.",
     "masks/<split>/ contains pixel-label PNG files with matching filename stems.",
     "classes.json maps pixel values to project classes. Pixel value 0 is background.",
-    "Mask PNGs are opaque grayscale-equivalent RGB images: R, G and B each contain the class ID.",
+    "Mask PNGs use true 8-bit single-channel grayscale encoding; each pixel stores the class ID directly.",
     "Unlabelled pixels are 0. Overlapping vector annotations use the later annotation in saved order.",
     "Train, validation and test membership is taken from the dataset's saved split assignments.",
     "",
