@@ -19,7 +19,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Isolate annotation records by project and image so a shared dataset does not share annotation edits or class palettes between projects.
 - [x] Assign train/validation/test splits independently for each dataset membership.
 - [x] Show dataset annotation coverage and vector class distribution independently for every linked project.
-- [ ] Add a first-class global image import flow and dataset membership removal controls.
+- [x] Import images directly into the global Image Library, add existing assets to reusable datasets without copying originals, remove dataset membership without deleting the global asset, and permanently delete global assets only through the explicit Image Library delete action.
 - [x] Scan a selected dataset for missing or unreadable originals, metadata mismatches, broken previews, storage errors, and exact SHA-256 duplicates with progress and cancellation.
 - [x] Validate project-scoped annotation presence, vector/polygon geometry and class references before dataset export.
 - [x] Detect exact SHA-256 duplicate images assigned across train/validation/test splits.
@@ -58,7 +58,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add annotation geometry/class-reference readiness validation and exact-duplicate split-leakage checks.
 - [x] Add task-specific readiness rules for object detection and segmentation; explicitly report classification as unsupported until image-level labels are modeled.
 - [x] Add near-duplicate leakage checks with reviewable similarity groups and split correction controls.
-- [ ] Add export manifests.
+- [x] Add immutable MaskForge dataset snapshot manifests with source bytes, SHA-256 checksums, splits, linked-project palettes and isolated annotations.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
@@ -112,7 +112,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add stable instance metadata linked to vector-created objects.
 - [x] Define instance-level selection workflows for vector annotations.
 - [x] Implement touch-pointer dragging and two-finger pinch zoom in the vector viewport. Physical-device QA remains outstanding.
-- [ ] Add automated browser-level tests for annotation interactions.
+- [x] Add Playwright Chromium browser tests for annotation drawing, selection, deletion, undo/redo, saving and image navigation.
 
 - [x] Keep pointer-based Pan dragging responsive by applying captured movement deltas to the image offset.
 
