@@ -232,7 +232,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
 
         </div> : null}
       </div>
-      <aside className="dataset-page-sidebar" aria-label="Dataset collections and project access">
+      <div className="dataset-page-sidebar" role="complementary" aria-label="Dataset collections and project access">
       <section className="dataset-create-card dataset-create-sidebar">
         <div className="dataset-create-icon"><Plus size={19}/></div>
         <div className="dataset-create-intro"><span className="section-kicker">START A COLLECTION</span><h2>Create a dataset</h2><p>Start a reusable image collection.</p></div>
@@ -266,7 +266,7 @@ export function DatasetWorkspace({ datasets, projects, images, links, onRefresh,
               <div className="dataset-access-add"><CustomDropdown className="dataset-project-picker" ariaLabel="Choose project to link" value={linkProjectId} onChange={setLinkProjectId} placeholder="Select a project…" disabled={busy || !projects.some(project => !activeLinks.some(link => link.projectId === project.id))} options={projects.filter(project => !activeLinks.some(link => link.projectId === project.id)).map(project => ({ value: project.id, label: project.name }))}/><button className="dataset-secondary-button" disabled={!linkProjectId || busy} onClick={() => void attachProject()}><Link2 size={14}/> Link project</button></div>
             </div>
           </section> : <section className="dataset-project-access"><div className="dataset-section-heading"><div><span className="section-kicker">PROJECT ACCESS</span><p>Select a collection to manage its connected projects.</p></div></div><div className="dataset-access-empty"><span className="dataset-access-empty-icon"><FolderPlus size={17}/></span><div><strong>No collection selected</strong><p>Create or select a dataset to manage project access.</p></div></div></section>}
-      </aside>
+      </div>
     </div>
 
     {showCreateModal && <div className="dataset-create-modal-backdrop">
