@@ -60,6 +60,7 @@ export function GuidedProjectWizard({
     ? images.filter(image => (image.datasetIds ?? [image.datasetId]).includes(activeDataset.id))
     : [], [images, activeDataset?.id]);
   const taskLabel = taskOptions.find(option => option.value === taskType)?.label ?? "Instance segmentation";
+  const allImagesSelected = images.length > 0 && images.every(image => selectedImageIds.includes(image.id));
 
   async function saveTaskAndContinue() {
     if (busy) return;
@@ -186,7 +187,7 @@ export function GuidedProjectWizard({
 
           {step === 3 && <div className="guided-wizard-panel">
             {linkedDataset ? <div className="guided-existing-dataset"><Database size={17}/><div><strong>{linkedDataset.name}</strong><small>Already linked to this project · {linkedDataset.imageCount} images</small></div><span>EXISTING</span></div> : <><label className="guided-field-label" htmlFor="guided-dataset-name">DATASET NAME</label><input id="guided-dataset-name" value={datasetName} onChange={event => setDatasetName(event.target.value)} maxLength={80}/></>}
-            <div className="guided-library-heading"><span>SELECT IMAGE ASSETS</span><small>{selectedImageIds.length} selected · {images.length} available</small></div>
+            <div className="guided-library-heading"><span>SELECT IMAGE ASSETS</span><div className="guided-library-selection"><small>{selectedImageIds.length} selected · {images.length} available</small><button type="button" onClick={() => setSelectedImageIds(allImagesSelected ? [] : images.map(image => image.id))} disabled={!images.length}>{allImagesSelected ? "Clear selection" : "Select all"}</button></div></div>
             {images.length ? <div className="guided-image-picker">{images.map(image => <label key={image.id} className={selectedImageIds.includes(image.id) ? "guided-image-option selected" : "guided-image-option"}><input type="checkbox" checked={selectedImageIds.includes(image.id)} onChange={() => setSelectedImageIds(current => current.includes(image.id) ? current.filter(id => id !== image.id) : [...current, image.id])}/><img src={image.thumbnailUrl} alt=""/><span title={image.name}>{image.name}</span><i><Check size={11}/></i></label>)}</div> : <div className="guided-no-images"><FileImage size={20}/><span>Upload images in the previous step before preparing your dataset.</span></div>}
             {linkedDataset && <p className="guided-field-hint">New selections will be added to the existing linked collection. Existing memberships are preserved.</p>}
           </div>}
