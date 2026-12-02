@@ -6,6 +6,9 @@
 
 ## Unreleased
 
+- Lock background document scrolling whenever an accessible modal is open, preserving the previous page position when it closes.
+- Expand the Dataset gallery for large desktop displays and tune tablet sizing while retaining viewport-aware mobile and short-landscape layouts.
+
 - Display the full Dataset gallery as compact image cards and apply the shared theme-matched scrollbar styling across the application.
 - Make the Dataset gallery modal adapt to narrow, short, and landscape viewports. Render only the number of Dataset image cards that fit in two measured rows, with the remaining images available in the full gallery.
 - Fit Dataset preview and gallery card columns to the available container width, including narrow mobile layouts and larger tablet/desktop viewports.
