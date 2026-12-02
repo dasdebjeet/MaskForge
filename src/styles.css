@@ -2264,17 +2264,6 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   background:linear-gradient(112deg,#382a24 0%,#2b2929 52%,#25282e 100%);
   box-shadow:0 5px 16px rgba(0,0,0,.16);
 }
-.dataset-page-sidebar .dataset-collection-card.active::after {
-  content:"";
-  position:absolute;
-  top:10px;
-  right:10px;
-  width:5px;
-  height:5px;
-  border-radius:50%;
-  background:#ff9876;
-  box-shadow:0 0 0 3px rgba(255,112,72,.12);
-}
 .dataset-page-sidebar .dataset-collection-card.active .dataset-collection-card-main strong {
   color:#fff0e8;
 }
@@ -2293,12 +2282,6 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   border-radius:4px;
   color:#ffb08f;
   background:rgba(255,112,72,.09);
-}
-.dataset-page-sidebar .dataset-collection-card.active .dataset-collection-card-state i {
-  width:5px;
-  height:5px;
-  background:#ff9876;
-  box-shadow:0 0 0 2px rgba(255,152,118,.13);
 }
 .dataset-page-sidebar .dataset-collection-card-main {
   display:grid;
