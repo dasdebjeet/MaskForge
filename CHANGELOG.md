@@ -1,3 +1,4 @@
+- Refined all three Dataset sidebar panels (Create Dataset, Dataset Library, and Project Access) with consistent spacing, hierarchy, compact collection cards, and responsive controls.
 - Keep the Dataset workspace's 70/30 main/sidebar split through laptop widths, stacking the sidebar only below 820px.
 # Changelog
 
