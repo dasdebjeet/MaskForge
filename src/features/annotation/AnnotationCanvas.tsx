@@ -229,7 +229,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const [showAnnotations, setShowAnnotations] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("UNSAVED CHANGES");
-  const [revision, setRevision] = useState(0);
   const [cursor, setCursor] = useState<VectorPoint | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewTab, setPreviewTab] = useState<"visual" | "json" | "csv">("visual");
@@ -341,7 +340,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     const bitmap = bitmapRef.current; if (!bitmap) return null;
     const scale = fitScale * zoom, width = bitmap.width * scale, height = bitmap.height * scale;
     return { x: (viewport.width-width)/2+offset.x, y: (viewport.height-height)/2+offset.y, width, height, scale };
-  }, [fitScale, offset, viewport, zoom, revision]);
+  }, [fitScale, offset, viewport, zoom]);
 
   useEffect(() => {
     const canvas = imageCanvasRef.current, bitmap = bitmapRef.current, rect = imageRect;
@@ -372,7 +371,12 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const finishDraft = () => {
     const current = draftRef.current; if (!current) return;
     let geometry: VectorGeometry | null = null;
-    if (current.tool === "polygon" && current.points.length >= 3) geometry = { type:"polygon", points: current.points };
+    if (current.tool === "polygon" && current.points.length >= 3) {
+      const points = current.points.filter((point, index, all) => index === 0
+        || Math.hypot(point.x - all[index - 1].x, point.y - all[index - 1].y) > 0.5);
+      if (points.length > 2 && Math.hypot(points[0].x - points[points.length - 1].x, points[0].y - points[points.length - 1].y) <= 0.5) points.pop();
+      if (points.length >= 3) geometry = { type: "polygon", points };
+    }
     if (current.tool === "polyline" && current.points.length >= 2) geometry = { type:"line", points: current.points, strokeWidth: 3 };
     if (current.tool === "rectangle" || current.tool === "circle" || current.tool === "ellipse") {
       const x=Math.min(current.start.x,current.end.x), y=Math.min(current.start.y,current.end.y), w=Math.abs(current.end.x-current.start.x), h=Math.abs(current.end.y-current.start.y);
@@ -408,6 +412,11 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     if (tool==="point") { const annotation=makeAnnotation({type:"point",center:point,radius:2}); updateAnnotations([...annotationsRef.current,annotation]); return; }
     if (tool==="polygon" || tool==="polyline") {
       const current=draftRef.current;
+      if (tool === "polygon" && current?.tool === "polygon" && current.points.length >= 3
+        && Math.hypot(current.points[0].x - point.x, current.points[0].y - point.y) <= 10 / (imageRect?.scale ?? 1)) {
+        finishDraft();
+        return;
+      }
       const next = current && current.tool===tool ? {...current,points:[...current.points,point]} as Draft : {tool,points:[point]} as Draft;
       draftRef.current=next; setDraft(next); return;
     }
