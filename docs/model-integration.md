@@ -137,3 +137,8 @@ External polygon-only formats must not silently convert a raster mask into a sin
 ## Shared-canvas AI assistance
 
 SAM 2.1 AI Assist is integrated into the Annotation Studio side panel. The prompt layer is rendered over the primary annotation viewport and maps pointer coordinates through the same image rectangle transform used by vector editing, so prompts and mask previews stay aligned while zooming and panning. Model loading, image encoding, prompt mode, candidate history, and human review remain in the side panel. Accepted predictions are saved as native raster masks using the active class; they are not converted into polygons.
+
+
+## Native raster-mask editing
+
+Accepted prediction masks are editable as source-sized raster annotations inside the single-image Annotation Canvas. Select a mask by clicking a foreground pixel, drag it to reposition it, or use the Raster Mask toolbar to paint/erase pixels with an adjustable circular brush. Delete removes only the selected raster annotation. Raster edits preserve the original prediction provenance and class/instance identity; brush, erase, move, delete, and undo/redo operate on copied pixel buffers so prior history snapshots remain intact. Save the image annotation record to persist edits. Dataset-wide batch prediction and review remain outside this single-image workflow.
