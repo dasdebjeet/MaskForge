@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
@@ -17,7 +17,6 @@ type WorkerReply = {
   totalBytes?: number;
 };
 
-const MODEL_SIZE_BYTES = 145 * 1024 * 1024;
 
 export function Sam2Lab() {
   const workerRef = useRef<Worker | null>(null);
@@ -158,7 +157,6 @@ export function Sam2Lab() {
     setStatus("Preparing image and computing its embedding…");
     try {
       const bitmap = await createImageBitmap(image);
-      send("encode", { bitmap });
       // Transfer the bitmap to avoid copying decoded pixel memory.
       workerRef.current.postMessage({ id: ++requestId.current, type: "encode", bitmap }, [bitmap]);
     } catch (cause) {
@@ -175,7 +173,7 @@ export function Sam2Lab() {
     send("decode", { points: nextPoints, box: nextBox, width: imageSize.width, height: imageSize.height });
   }
 
-  function imageCoordinates(event: React.PointerEvent<HTMLCanvasElement>) {
+  function imageCoordinates(event: PointerEvent<HTMLCanvasElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(imageSize.width, (event.clientX - bounds.left) * imageSize.width / bounds.width)),
@@ -184,7 +182,7 @@ export function Sam2Lab() {
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
-    if (phase !== "ready" || !encodeMs && !imageRef.current) return;
+    if (phase !== "ready" || encodeMs === null || !imageRef.current) return;
     if (mode === "box") {
       dragStart.current = imageCoordinates(event);
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -205,7 +203,7 @@ export function Sam2Lab() {
       return;
     }
     if (mode !== "box") {
-      const nextPoints = [...points, { ...location, label: mode === "positive" ? 1 : 0 } as PromptPoint];
+      const nextPoints = [...points, { ...location, label: event.button === 2 || mode === "negative" ? 0 : 1 } as PromptPoint];
       decode(nextPoints, box);
     }
   }
