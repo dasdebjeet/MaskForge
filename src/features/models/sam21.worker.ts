@@ -1,0 +1,252 @@
+type Backend = "webgpu" | "wasm";
+type OrtTensor = { data: Float32Array | BigInt64Array; dims: number[] };
+type OrtSession = {
+  inputNames: string[];
+  outputNames: string[];
+  run(feeds: Record<string, OrtTensor>): Promise<Record<string, OrtTensor>>;
+  release(): Promise<void>;
+};
+type OrtModule = {
+  env: { wasm: { wasmPaths: string; numThreads: number } };
+  Tensor: new (type: string, data: Float32Array | BigInt64Array, dims: number[]) => OrtTensor;
+  InferenceSession: {
+    create(model: ArrayBuffer, options: { executionProviders: Backend[]; graphOptimizationLevel?: string }): Promise<OrtSession>;
+  };
+};
+type PromptPoint = { x: number; y: number; label: 0 | 1 };
+type PromptBox = { x1: number; y1: number; x2: number; y2: number };
+type WorkerMessage =
+  | { id: number; type: "init" }
+  | { id: number; type: "encode"; bitmap: ImageBitmap }
+  | { id: number; type: "decode"; points: PromptPoint[]; box: PromptBox | null; width: number; height: number }
+  | { id: number; type: "dispose" };
+
+const ORT_VERSION = "1.22.0";
+const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const MODEL_BASE = "https://huggingface.co/Geo-IA/evo-sam2.1-onnx/resolve/main/sam2.1_hiera_tiny/";
+const MODEL_FILES = {
+  webgpu: ["vision_encoder_fp16.onnx", "prompt_encoder_mask_decoder_fp16.onnx"],
+  wasm: ["vision_encoder.onnx", "prompt_encoder_mask_decoder.onnx"],
+} as const;
+const MODEL_TOTAL_BYTES = 145 * 1024 * 1024;
+const MODEL_INPUT_SIZE = 1024;
+const MASK_SIZE = 256;
+
+let ort: OrtModule | null = null;
+let encoderSession: OrtSession | null = null;
+let decoderSession: OrtSession | null = null;
+let embeddings: Record<string, OrtTensor> | null = null;
+let backend: Backend | null = null;
+let busy = Promise.resolve();
+
+function reply(id: number, type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []) {
+  self.postMessage({ id, type, ...payload }, transfer);
+}
+
+async function loadOrt(): Promise<OrtModule> {
+  if (ort) return ort;
+  const moduleUrl = `${ORT_BASE}ort.webgpu.min.mjs`;
+  const loaded = await import(/* @vite-ignore */ moduleUrl) as OrtModule;
+  loaded.env.wasm.wasmPaths = ORT_BASE;
+  loaded.env.wasm.numThreads = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
+  ort = loaded;
+  return loaded;
+}
+
+async function fetchModel(url: string, id: number, fileIndex: number, totalFiles: number): Promise<ArrayBuffer> {
+  const response = await fetch(url, { cache: "force-cache" });
+  if (!response.ok) throw new Error(`Model download failed (${response.status}): ${url}`);
+  const reader = response.body?.getReader();
+  if (!reader) return response.arrayBuffer();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  const contentLength = Number(response.headers.get("content-length")) || 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      received += value.byteLength;
+      const estimatedTotal = contentLength || (fileIndex === 0 ? MODEL_TOTAL_BYTES * 0.89 : MODEL_TOTAL_BYTES * 0.11);
+      const overall = fileIndex === 0 ? received : MODEL_TOTAL_BYTES * 0.89 + received;
+      reply(id, "progress", {
+        bytes: Math.min(overall, MODEL_TOTAL_BYTES),
+        totalBytes: MODEL_TOTAL_BYTES,
+        message: `Downloading model assets · ${Math.min(100, Math.round(overall / MODEL_TOTAL_BYTES * 100))}%`,
+      });
+      void estimatedTotal;
+    }
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes.buffer;
+}
+
+async function createSessions(id: number, selectedBackend: Backend, files: readonly string[]) {
+  const runtime = await loadOrt();
+  const encoderBuffer = await fetchModel(MODEL_BASE + files[0], id, 0, files.length);
+  const decoderBuffer = await fetchModel(MODEL_BASE + files[1], id, 1, files.length);
+  // WebGPU sessions must be created sequentially to avoid provider initialization races.
+  const nextEncoder = await runtime.InferenceSession.create(encoderBuffer, { executionProviders: [selectedBackend] });
+  try {
+    const nextDecoder = await runtime.InferenceSession.create(decoderBuffer, { executionProviders: [selectedBackend] });
+    encoderSession = nextEncoder;
+    decoderSession = nextDecoder;
+    backend = selectedBackend;
+  } catch (error) {
+    await nextEncoder.release();
+    throw error;
+  }
+}
+
+async function initialize(id: number) {
+  await releaseSessions();
+  const gpuAvailable = typeof navigator !== "undefined" && "gpu" in navigator;
+  const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
+  let lastError: unknown;
+  for (const candidate of attempts) {
+    try {
+      const files = MODEL_FILES[candidate];
+      reply(id, "progress", { bytes: 0, totalBytes: MODEL_TOTAL_BYTES, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
+      await createSessions(id, candidate, files);
+      reply(id, "ready", { backend: candidate });
+      return;
+    } catch (error) {
+      lastError = error;
+      await releaseSessions();
+      if (candidate === "webgpu") {
+        reply(id, "progress", { bytes: 0, totalBytes: MODEL_TOTAL_BYTES, message: "WebGPU initialization failed; trying the WASM fallback…" });
+      }
+    }
+  }
+  throw new Error(`Could not initialize SAM 2.1 Tiny in this browser. ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+}
+
+function preprocess(bitmap: ImageBitmap) {
+  const scale = MODEL_INPUT_SIZE / Math.max(bitmap.width, bitmap.height);
+  const width = Math.round(bitmap.width * scale);
+  const height = Math.round(bitmap.height * scale);
+  const canvas = new OffscreenCanvas(MODEL_INPUT_SIZE, MODEL_INPUT_SIZE);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create an offscreen canvas for image preprocessing.");
+  context.drawImage(bitmap, 0, 0, width, height);
+  const pixels = context.getImageData(0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE).data;
+  const means = [0.485, 0.456, 0.406];
+  const stds = [0.229, 0.224, 0.225];
+  const plane = MODEL_INPUT_SIZE * MODEL_INPUT_SIZE;
+  const tensor = new Float32Array(3 * plane);
+  for (let i = 0; i < plane; i += 1) {
+    for (let channel = 0; channel < 3; channel += 1) {
+      const value = pixels[i * 4 + channel] / 255;
+      tensor[channel * plane + i] = (value - means[channel]) / stds[channel];
+    }
+  }
+  return { tensor, scale };
+}
+
+async function encode(id: number, bitmap: ImageBitmap) {
+  if (!encoderSession || !ort) throw new Error("Load the model before encoding an image.");
+  const started = performance.now();
+  const { tensor } = preprocess(bitmap);
+  const inputName = encoderSession.inputNames[0];
+  const output = await encoderSession.run({
+    [inputName]: new ort.Tensor("float32", tensor, [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]),
+  });
+  embeddings = output;
+  const encoderMs = performance.now() - started;
+  bitmap.close();
+  reply(id, "encoded", { encoderMs });
+}
+
+function buildPrompt(points: PromptPoint[], box: PromptBox | null, width: number, height: number) {
+  const scale = MODEL_INPUT_SIZE / Math.max(width, height);
+  const coords: number[] = [];
+  const labels: bigint[] = [];
+  for (const point of points) {
+    coords.push(point.x * scale, point.y * scale);
+    labels.push(BigInt(point.label));
+  }
+  if (box) {
+    coords.push(box.x1 * scale, box.y1 * scale, box.x2 * scale, box.y2 * scale);
+    labels.push(2n, 3n);
+  }
+  if (!coords.length) throw new Error("Add at least one point or draw a box first.");
+  return { coords: new Float32Array(coords), labels: new BigInt64Array(labels), count: labels.length };
+}
+
+function sampleBilinear(data: Float32Array, offset: number, width: number, height: number, x: number, y: number) {
+  const x0 = Math.max(0, Math.min(Math.floor(x), width - 1));
+  const y0 = Math.max(0, Math.min(Math.floor(y), height - 1));
+  const x1 = Math.min(x0 + 1, width - 1);
+  const y1 = Math.min(y0 + 1, height - 1);
+  const fx = Math.max(0, Math.min(1, x - x0));
+  const fy = Math.max(0, Math.min(1, y - y0));
+  const a = data[offset + y0 * width + x0] * (1 - fx) + data[offset + y0 * width + x1] * fx;
+  const b = data[offset + y1 * width + x0] * (1 - fx) + data[offset + y1 * width + x1] * fx;
+  return a * (1 - fy) + b * fy;
+}
+
+async function decode(id: number, points: PromptPoint[], box: PromptBox | null, width: number, height: number) {
+  if (!decoderSession || !ort || !embeddings) throw new Error("Encode an image before adding prompts.");
+  const started = performance.now();
+  const prompt = buildPrompt(points, box, width, height);
+  const feeds: Record<string, OrtTensor> = {};
+  for (const name of decoderSession.inputNames) {
+    if (name in embeddings) feeds[name] = embeddings[name];
+    else if (name === "input_points") feeds[name] = new ort.Tensor("float32", prompt.coords, [1, 1, prompt.count, 2]);
+    else if (name === "input_labels") feeds[name] = new ort.Tensor("int64", prompt.labels, [1, 1, prompt.count]);
+    else if (name === "input_masks") feeds[name] = new ort.Tensor("float32", new Float32Array(MASK_SIZE * MASK_SIZE), [1, 1, MASK_SIZE, MASK_SIZE]);
+    else if (name === "has_mask_input") feeds[name] = new ort.Tensor("float32", new Float32Array([0]), [1]);
+    else throw new Error(`Unsupported SAM 2.1 decoder input: ${name}`);
+  }
+  const result = await decoderSession.run(feeds);
+  const maskTensor = result.pred_masks;
+  const scoreTensor = result.iou_scores;
+  if (!maskTensor || !scoreTensor) throw new Error("The SAM decoder returned an unexpected output contract.");
+  const logits = maskTensor.data as Float32Array;
+  const scores = scoreTensor.data as Float32Array;
+  const dims = maskTensor.dims;
+  const maskHeight = dims[dims.length - 2];
+  const maskWidth = dims[dims.length - 1];
+  const maskCount = Math.max(1, Math.floor(logits.length / (maskWidth * maskHeight)));
+  let best = 0;
+  for (let i = 1; i < maskCount; i += 1) if ((scores[i] ?? 0) > (scores[best] ?? 0)) best = i;
+  const output = new Uint8Array(width * height);
+  const scale = MASK_SIZE / Math.max(width, height) * (maskWidth / MASK_SIZE);
+  const offset = best * maskWidth * maskHeight;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      output[y * width + x] = sampleBilinear(logits, offset, maskWidth, maskHeight, x * scale, y * scale) > 0 ? 1 : 0;
+    }
+  }
+  const inferenceMs = performance.now() - started;
+  reply(id, "mask", { mask: output, width, height, score: scores[best] ?? 0, inferenceMs }, [output.buffer]);
+}
+
+async function releaseSessions() {
+  embeddings = null;
+  const current = [encoderSession, decoderSession];
+  encoderSession = null;
+  decoderSession = null;
+  backend = null;
+  await Promise.all(current.filter((session): session is OrtSession => session !== null).map((session) => session.release()));
+}
+
+self.onmessage = (event: MessageEvent<WorkerMessage>) => {
+  const message = event.data;
+  const task = busy.then(async () => {
+    try {
+      if (message.type === "init") await initialize(message.id);
+      else if (message.type === "encode") await encode(message.id, message.bitmap);
+      else if (message.type === "decode") await decode(message.id, message.points, message.box, message.width, message.height);
+      else if (message.type === "dispose") {
+        await releaseSessions();
+        reply(message.id, "disposed");
+      }
+    } catch (error) {
+      reply(message.id, "error", { message: error instanceof Error ? error.message : String(error) });
+    }
+  });
+  busy = task.then(() => undefined, () => undefined);
+};
