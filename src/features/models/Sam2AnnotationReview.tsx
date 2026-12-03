@@ -17,7 +17,9 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
   const requestId = useRef(0);
   const imageRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const dragStart = useRef<{x:number;y:number}|null>(null);
+  const dragStart = useRef<{x:number;y:number;originX:number;originY:number}|null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const [panelOffset,setPanelOffset] = useState({x:0,y:0});
   const [internalOpen,setInternalOpen] = useState(false);
   const open = embedded ? Boolean(openProp) : internalOpen;
   const setOpen = (next: boolean | ((value: boolean) => boolean)) => { const value = typeof next === "function" ? next(open) : next; setInternalOpen(value); if (!value) onClose?.(); };
@@ -128,9 +130,9 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
     {embedded&&open&&imageUrl&&<img ref={imageRef} src={imageUrl} alt="" onLoad={e=>setSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})} style={{display:"none"}}/>}
     {embedded&&open&&<canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e=>e.preventDefault()} className="sam2-shared-canvas" style={{pointerEvents:phase==="ready"&&encoded?"auto":"none"}} aria-label="SAM 2.1 prompt layer"/>}
     {!embedded&&<div className="sam2-review-entry"><button className="studio-tool-button" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>✦ {open?"Close AI assist":"AI assist · SAM 2.1"}</button></div>}
-    {open&&<section role={embedded?"region":"dialog"} aria-label="SAM 2.1 assisted annotation" className={embedded?"sam2-side-panel":undefined} style={{...panel,margin:embedded?0:"10px 0",display:"grid",gap:12,minWidth:0,overflowY:"auto"}}>
-      <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-        <div><strong style={{fontSize:13}}>SAM 2.1 · Assisted annotation</strong><div style={{fontSize:10,color:"#9299a3",marginTop:4}}>Predictions are saved separately and require human review.</div></div>
+    {open&&<section ref={panelRef} role={embedded?"region":"dialog"} aria-label="SAM 2.1 assisted annotation" className={embedded?"sam2-floating-toolkit":undefined} style={{...panel,margin:embedded?0:"10px 0",display:"grid",gap:12,minWidth:0,overflowY:"auto",...(embedded?{transform:`translate(${panelOffset.x}px, ${panelOffset.y}px)`}:{})}}>
+      <header className={embedded?"sam2-toolkit-header":undefined} onPointerDown={embedded?event=>{if((event.target as HTMLElement).closest("button"))return;event.currentTarget.setPointerCapture(event.pointerId);dragStart.current={x:event.clientX,y:event.clientY,originX:panelOffset.x,originY:panelOffset.y};}:undefined} onPointerMove={embedded?event=>{const start=dragStart.current;if(!start)return;const parent=panelRef.current?.parentElement;if(!parent)return;const panelElement=panelRef.current;const maxX=Math.max(0,parent.clientWidth-panelElement.offsetLeft-panelElement.offsetWidth);const maxY=Math.max(0,parent.clientHeight-panelElement.offsetTop-panelElement.offsetHeight);setPanelOffset({x:Math.min(maxX,Math.max(-panelElement.offsetLeft,start.originX+event.clientX-start.x)),y:Math.min(maxY,Math.max(-panelElement.offsetTop,start.originY+event.clientY-start.y))});}:undefined} onPointerUp={embedded?()=>{dragStart.current=null;}:undefined} onPointerCancel={embedded?()=>{dragStart.current=null;}:undefined} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        <div><strong style={{fontSize:13}}>✦ AI TOOLKIT <span style={{color:"#f0a184"}}>·</span> SAM 2.1</strong><div style={{fontSize:10,color:"#9299a3",marginTop:4}}>Drag this header to reposition · prompts are drawn on the canvas</div></div>
         <button style={button} onClick={()=>setOpen(false)}>Close</button>
       </header>
       <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
@@ -150,7 +152,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
           <div style={{fontSize:10,color:"#9299a3"}}>Backend: {backend?.toUpperCase()??"not loaded"}<br/>Mask score: {score===null?"—":score.toFixed(3)}<br/>Image: {size.width?size.width+" × "+size.height:"loading"}</div>
         </aside>
       </div>}
-      {embedded&&<div style={{fontSize:10,lineHeight:1.55,color:"#9ba2ac",padding:"8px 9px",background:"#171a1f",border:"1px solid #343941",borderRadius:5}}>Prompt directly on the main canvas after encoding the image. Select a prompt type, then click or drag on the image. The mask preview follows the canvas zoom and pan.</div>}
+      {embedded&&<><div className="sam2-toolkit-section"><span className="sam2-toolkit-kicker">PROMPT OPERATION</span><div className="sam2-prompt-modes">{(["positive","negative","box"] as const).map(item=><button key={item} className={mode===item?"active":""} onClick={()=>setMode(item)}>{item==="positive"?"+ Foreground":item==="negative"?"− Background":"Box prompt"}</button>)}</div><div className="sam2-toolkit-status" role="status">{status}</div>{phase==="loading"&&<div className="sam2-toolkit-progress"><span style={{width:progress+"%"}}/></div>}<div className="sam2-toolkit-meta"><span>BACKEND <b>{backend?.toUpperCase()??"NOT LOADED"}</b></span><span>MASK SCORE <b>{score===null?"—":score.toFixed(3)}</b></span><span>IMAGE <b>{size.width?size.width+" × "+size.height:"LOADING"}</b></span></div></div><div className="sam2-toolkit-hint">Click to add a prompt point. Switch to Box prompt and drag to define an object region. The mask preview tracks canvas zoom and pan.</div></>}
       <div style={{borderTop:"1px solid #343941",paddingTop:10,display:"grid",gap:7}}>
         <strong style={{fontSize:11}}>Saved suggestions · {candidates.length}</strong>
         {candidates.length===0?<span style={{fontSize:10,color:"#858c96"}}>No suggestions saved for this image yet.</span>:candidates.map(candidate=><div key={candidate.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"8px 0",borderBottom:"1px solid #2b3037"}}>
