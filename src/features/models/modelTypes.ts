@@ -65,6 +65,30 @@ export type ModelPrediction = {
   metadata?: Record<string, string | number | boolean | null>;
 };
 
+/** Human-review lifecycle for a model suggestion; it is separate from annotation state. */
+export type PredictionReviewStatus = "pending" | "accepted" | "rejected" | "corrected";
+
+/**
+ * A source-image prediction retained losslessly until a reviewer decides what to do.
+ * Raster mask bytes stay in IndexedDB; they are not simplified into vector geometry.
+ */
+export type PredictionCandidate = {
+  id: string;
+  projectId: string;
+  imageId: string;
+  modelId: string;
+  modelName: string;
+  modelVersion: string;
+  runtime: ModelRuntime;
+  prediction: ModelPrediction;
+  prompts?: ModelPrompt[];
+  status: PredictionReviewStatus;
+  createdAt: number;
+  reviewedAt?: number;
+  /** Annotation IDs created from this suggestion, when accepted or corrected. */
+  acceptedAnnotationIds?: string[];
+};
+
 export type ModelInferenceRequest = {
   image: ImageTensor;
   task: ModelTask;
@@ -178,5 +202,25 @@ export function validatePrediction(prediction: ModelPrediction, image: ImageTens
     if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0
       || x < 0 || y < 0 || x + width > image.width || y + height > image.height) return false;
   }
+  return true;
+}
+
+
+export function validatePredictionCandidate(candidate: PredictionCandidate): boolean {
+  const statuses: PredictionReviewStatus[] = ["pending", "accepted", "rejected", "corrected"];
+  const runtimes: ModelRuntime[] = ["browser-webgpu", "browser-wasm", "external-api"];
+  const prediction = candidate.prediction;
+  if (!candidate.id || !candidate.projectId || !candidate.imageId
+    || !candidate.modelId || !candidate.modelName || !candidate.modelVersion
+    || !runtimes.includes(candidate.runtime) || !statuses.includes(candidate.status)
+    || !Number.isFinite(candidate.createdAt) || !prediction?.id || !prediction.task) return false;
+  if (prediction.score !== undefined && (!Number.isFinite(prediction.score) || prediction.score < 0 || prediction.score > 1)) return false;
+  if (prediction.mask && !validateMaskRaster(prediction.mask)) return false;
+  if (prediction.box) {
+    const { x, y, width, height } = prediction.box;
+    if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0 || x < 0 || y < 0) return false;
+  }
+  if (candidate.reviewedAt !== undefined && !Number.isFinite(candidate.reviewedAt)) return false;
+  if (candidate.acceptedAnnotationIds && !candidate.acceptedAnnotationIds.every(id => typeof id === "string" && id.length > 0)) return false;
   return true;
 }
