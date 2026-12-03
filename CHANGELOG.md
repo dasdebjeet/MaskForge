@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Add a separate IndexedDB model-prediction store and a reviewable candidate contract carrying project/image scope, model/version/runtime provenance, prompt inputs, and pending/accepted/rejected/corrected states. Preserve raster masks and original model output independently from trusted annotations.
 - Add an isolated BiSeNet face-parsing browser experiment at `/sam2-lab?mode=face-parsing`. Users supply a local ONNX checkpoint; inference runs in a worker with WebGPU/WASM fallback, square source-resolution crop selection, and a composite facial mask that excludes neck, hair, clothing and background classes. Document the upstream model and training-data licensing caveat; no weights are bundled and no annotations are persisted.
 
 ### Fixed

@@ -40,6 +40,7 @@ The model layer is isolated under src/features/models and does not depend on a s
 - ModelRegistry exposes only adapters that pass license checks and are explicitly marked available. Copyleft adapters require explicit opt-in at registration.
 - ImageTensor is a normalized transport contract (source-sized RGBA bytes); preprocessing remains the adapter's responsibility.
 - ModelPrediction carries task, class, confidence, optional box and optional mask.
+- PredictionCandidate wraps model output with image/project scope, model/version/runtime provenance, prompt inputs, and a human-review status.
 
 The production model layer does not bundle an inference engine. An isolated SAM 2.1 browser lab is being used to validate ONNX Runtime Web, WebGPU/WASM, Web Workers, preprocessing and prompt decoding before any production adapter or editor integration is approved.
 
@@ -63,6 +64,8 @@ Masks remain raster data at the model boundary. Do not immediately convert them 
 A binary mask may contain disconnected components, interior holes, thin structures or details that contour simplification would destroy. Preserve the source-sized raster mask losslessly through candidate review. Any later vector conversion must explicitly support multiple outer rings and holes, be reversible where possible, and report conversion loss. Candidate predictions must not overwrite trusted annotations.
 
 Prediction metadata must retain model ID/version, runtime, inference settings, prompt inputs, confidence, and a stable prediction ID. Review decisions must distinguish pending, accepted, rejected and human-corrected suggestions. A human correction must retain a link to the original prediction.
+
+Candidate records are stored separately from AnnotationRecord in the browser-local IndexedDB `modelPredictions` store. This keeps unreviewed suggestions from changing trusted labels or image workflow state. The candidate lifecycle supports pending, accepted, rejected and corrected states; accepted/corrected records can retain the IDs of the annotations created from them. Rejecting a candidate changes its review state but does not discard the original raster output. The current persistence layer is a foundation only: the editor review UI and model-to-editor inference bridge are still pending.
 
 ## Runtime and lifecycle
 
