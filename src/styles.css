@@ -5181,3 +5181,19 @@ body {
   .pm-utility-row { align-items: flex-start; flex-direction: column; }
   .pm-secondary-actions { width: 100%; justify-content: flex-start; }
 }
+
+
+/* Shared-canvas AI assistance */
+.studio-editor-body { position: relative; }
+.class-panel { min-width: 220px; overflow: visible; }
+.side-panel-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: -2px 0 12px; padding: 3px; background: #15181d; border: 1px solid #303640; border-radius: 5px; }
+.side-panel-tabs button { min-width: 0; padding: 8px 5px; color: #858d97; background: transparent; border: 1px solid transparent; border-radius: 3px; font: 8px var(--mono); letter-spacing: .6px; }
+.side-panel-tabs button.active { color: #f0a184; background: #30251f; border-color: #654737; }
+.sam2-shared-canvas { position: absolute; z-index: 3; inset: 0 220px 0 0; width: calc(100% - 220px); height: 100%; touch-action: none; cursor: crosshair; }
+.sam2-side-panel { width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; border: 0 !important; padding: 0 !important; background: transparent !important; }
+.sam2-side-panel > header { align-items: flex-start; }
+.sam2-side-panel button { max-width: 100%; }
+@media (max-width: 760px) {
+  .sam2-shared-canvas { inset: 0; width: 100%; height: calc(100% - 42vh); }
+  .class-panel { width: 100%; flex: 0 0 auto; max-height: 42vh; }
+}

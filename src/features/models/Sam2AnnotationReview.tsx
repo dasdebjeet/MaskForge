@@ -3,7 +3,8 @@ import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, upd
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 
-type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string> };
+type CanvasRect = { x: number; y: number; scale: number };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; embedded?: boolean; open?: boolean; onClose?: () => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number } };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
 type WorkerReply = { id: number; type: string; message?: string; backend?: "webgpu" | "wasm"; encoderMs?: number; inferenceMs?: number; mask?: Uint8Array; width?: number; height?: number; score?: number; bytes?: number; totalBytes?: number };
@@ -11,16 +12,19 @@ type Phase = "idle" | "loading" | "encoding" | "ready" | "error";
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
-export function Sam2AnnotationReview({ image, projectId, onAccept }: Props) {
+export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = false, open: openProp, onClose, canvasRect, viewport }: Props) {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const imageRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStart = useRef<{x:number;y:number}|null>(null);
-  const [open,setOpen] = useState(false);
+  const [internalOpen,setInternalOpen] = useState(false);
+  const open = embedded ? Boolean(openProp) : internalOpen;
+  const setOpen = (next: boolean | ((value: boolean) => boolean)) => { const value = typeof next === "function" ? next(open) : next; setInternalOpen(value); if (!value) onClose?.(); };
   const [imageUrl,setImageUrl] = useState("");
   const [size,setSize] = useState({width:0,height:0});
   const [phase,setPhase] = useState<Phase>("idle");
+  const [encoded,setEncoded] = useState(false);
   const [backend,setBackend] = useState<"webgpu"|"wasm"|null>(null);
   const [progress,setProgress] = useState(0);
   const [status,setStatus] = useState("Load SAM 2.1 to begin.");
@@ -54,31 +58,34 @@ export function Sam2AnnotationReview({ image, projectId, onAccept }: Props) {
         const reply=event.data;
         if(reply.type==="progress"){setProgress(reply.totalBytes?Math.round((reply.bytes??0)/reply.totalBytes*100):0);setStatus(reply.message??"Loading model…");}
         else if(reply.type==="ready"){setBackend(reply.backend??null);setPhase("ready");setProgress(100);setStatus("SAM 2.1 ready. Encode this image to start prompting.");}
-        else if(reply.type==="encoded"){setPhase("ready");setStatus("Image encoded. Add foreground/background points or a box.");}
+        else if(reply.type==="encoded"){setEncoded(true);setPhase("ready");setStatus("Image encoded. Add foreground/background points or a box.");}
         else if(reply.type==="mask"){setMask(reply.mask??null);setScore(reply.score??null);setStatus("Prediction ready. Save it as a review candidate.");}
         else if(reply.type==="error"){setError(reply.message??"SAM 2.1 inference failed.");setPhase("error");setStatus("Inference failed.");}
       };
       worker.onerror=e=>{setError(e.message||"The model worker stopped.");setPhase("error");};
-      setPhase("idle");setError("");setStatus("Original image loaded. Load the model when ready.");
+      setPhase("idle");setEncoded(false);setError("");setStatus("Original image loaded. Load the model when ready.");
     }).catch(reason=>setError(reason instanceof Error?reason.message:"Could not load the original image."));
-    return ()=>{cancelled=true;if(worker){worker.postMessage({id:++requestId.current,type:"dispose"});worker.terminate();}workerRef.current=null;if(url)URL.revokeObjectURL(url);setImageUrl("");setPhase("idle");setMask(null);};
+    return ()=>{cancelled=true;if(worker){worker.postMessage({id:++requestId.current,type:"dispose"});worker.terminate();}workerRef.current=null;if(url)URL.revokeObjectURL(url);setImageUrl("");setPhase("idle");setEncoded(false);setMask(null);};
   },[open,image.id]);
 
   useEffect(()=>{
     const canvas=canvasRef.current;
-    if(!canvas||!size.width||!size.height)return;
-    canvas.width=size.width;canvas.height=size.height;
+    if(!canvas||!embedded||!open||!viewport?.width||!viewport.height||!canvasRect||!size.width||!size.height)return;
+    const dpr=window.devicePixelRatio||1;
+    canvas.width=Math.max(1,Math.round(viewport.width*dpr));canvas.height=Math.max(1,Math.round(viewport.height*dpr));
     const ctx=canvas.getContext("2d");if(!ctx)return;
-    ctx.clearRect(0,0,size.width,size.height);
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,viewport.width,viewport.height);
+    ctx.setTransform(dpr*canvasRect.scale,0,0,dpr*canvasRect.scale,dpr*canvasRect.x,dpr*canvasRect.y);
     if(mask&&mask.length===size.width*size.height){
       const rgba=new Uint8ClampedArray(mask.length*4);
       for(let i=0;i<mask.length;i++)if(mask[i]){rgba[i*4]=255;rgba[i*4+1]=112;rgba[i*4+2]=72;rgba[i*4+3]=115;}
-      ctx.putImageData(new ImageData(rgba,size.width,size.height),0,0);
+      const maskCanvas=document.createElement("canvas");maskCanvas.width=size.width;maskCanvas.height=size.height;
+      const maskContext=maskCanvas.getContext("2d");if(maskContext){maskContext.putImageData(new ImageData(rgba,size.width,size.height),0,0);ctx.drawImage(maskCanvas,0,0);}
     }
-    ctx.lineWidth=Math.max(2,size.width/500);ctx.strokeStyle="#f4d7c9";
+    ctx.lineWidth=Math.max(2,2/canvasRect.scale);ctx.strokeStyle="#f4d7c9";
     if(box)ctx.strokeRect(box.x1,box.y1,box.x2-box.x1,box.y2-box.y1);
-    points.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(5,size.width/120),0,Math.PI*2);ctx.fillStyle=p.label?"#77d69a":"#ef7777";ctx.fill();ctx.strokeStyle="#17191d";ctx.stroke();});
-  },[mask,points,box,size]);
+    points.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(5,5/canvasRect.scale),0,Math.PI*2);ctx.fillStyle=p.label?"#77d69a":"#ef7777";ctx.fill();ctx.strokeStyle="#17191d";ctx.stroke();});
+  },[mask,points,box,size,embedded,open,canvasRect,viewport]);
 
   function send(type:string,payload:Record<string,unknown>={}){workerRef.current?.postMessage({id:++requestId.current,type,...payload});}
   function loadModel(){setError("");setPhase("loading");setStatus("Loading SAM 2.1 Tiny model assets…");send("init");}
@@ -89,10 +96,10 @@ export function Sam2AnnotationReview({ image, projectId, onAccept }: Props) {
     catch(reason){setError(reason instanceof Error?reason.message:"Could not encode the image.");setPhase("error");}
   }
   function decode(nextPoints:PromptPoint[],nextBox:PromptBox|null){setPoints(nextPoints);setBox(nextBox);setStatus("Running prompt decoder…");send("decode",{points:nextPoints,box:nextBox,width:size.width,height:size.height});}
-  function coordinates(event:PointerEvent<HTMLCanvasElement>){const bounds=event.currentTarget.getBoundingClientRect();return{x:Math.max(0,Math.min(size.width,(event.clientX-bounds.left)*size.width/bounds.width)),y:Math.max(0,Math.min(size.height,(event.clientY-bounds.top)*size.height/bounds.height))};}
-  function pointerDown(event:PointerEvent<HTMLCanvasElement>){if(phase!=="ready"||!size.width)return;if(mode==="box"){dragStart.current=coordinates(event);event.currentTarget.setPointerCapture(event.pointerId);}}
+  function coordinates(event:PointerEvent<HTMLCanvasElement>){const bounds=event.currentTarget.getBoundingClientRect();if(embedded&&canvasRect)return{x:Math.max(0,Math.min(size.width,(event.clientX-bounds.left-canvasRect.x)/canvasRect.scale)),y:Math.max(0,Math.min(size.height,(event.clientY-bounds.top-canvasRect.y)/canvasRect.scale))};return{x:Math.max(0,Math.min(size.width,(event.clientX-bounds.left)*size.width/bounds.width)),y:Math.max(0,Math.min(size.height,(event.clientY-bounds.top)*size.height/bounds.height))};}
+  function pointerDown(event:PointerEvent<HTMLCanvasElement>){if(phase!=="ready"||!encoded||!size.width)return;if(mode==="box"){dragStart.current=coordinates(event);event.currentTarget.setPointerCapture(event.pointerId);}}
   function pointerUp(event:PointerEvent<HTMLCanvasElement>){
-    if(phase!=="ready"||!size.width)return;const p=coordinates(event);
+    if(phase!=="ready"||!encoded||!size.width)return;const p=coordinates(event);
     if(mode==="box"&&dragStart.current){const s=dragStart.current;dragStart.current=null;const b={x1:Math.min(s.x,p.x),y1:Math.min(s.y,p.y),x2:Math.max(s.x,p.x),y2:Math.max(s.y,p.y)};if(b.x2-b.x1>4&&b.y2-b.y1>4)decode(points,b);return;}
     if(mode!=="box")decode([...points,{...p,label:mode==="negative"||event.button===2?0:1}],box);
   }
@@ -117,9 +124,11 @@ export function Sam2AnnotationReview({ image, projectId, onAccept }: Props) {
     finally{setBusy(false);}
   }
 
-  return <div className="sam2-review-entry">
-    <button className="studio-tool-button" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>✦ {open?"Close AI assist":"AI assist · SAM 2.1"}</button>
-    {open&&<section role="dialog" aria-label="SAM 2.1 assisted annotation" style={{...panel,margin:"10px 0",display:"grid",gap:12}}>
+  return <>
+    {embedded&&open&&imageUrl&&<img ref={imageRef} src={imageUrl} alt="" onLoad={e=>setSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})} style={{display:"none"}}/>}
+    {embedded&&open&&<canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e=>e.preventDefault()} className="sam2-shared-canvas" style={{pointerEvents:phase==="ready"&&encoded?"auto":"none"}} aria-label="SAM 2.1 prompt layer"/>}
+    {!embedded&&<div className="sam2-review-entry"><button className="studio-tool-button" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>✦ {open?"Close AI assist":"AI assist · SAM 2.1"}</button></div>}
+    {open&&<section role={embedded?"region":"dialog"} aria-label="SAM 2.1 assisted annotation" className={embedded?"sam2-side-panel":undefined} style={{...panel,margin:embedded?0:"10px 0",display:"grid",gap:12,minWidth:0,overflowY:"auto"}}>
       <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         <div><strong style={{fontSize:13}}>SAM 2.1 · Assisted annotation</strong><div style={{fontSize:10,color:"#9299a3",marginTop:4}}>Predictions are saved separately and require human review.</div></div>
         <button style={button} onClick={()=>setOpen(false)}>Close</button>
@@ -130,7 +139,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept }: Props) {
         <button style={button} onClick={clearPrompts} disabled={!points.length&&!box&&!mask}>Clear prompts</button>
         <button style={{...button,borderColor:"#8d5b4a"}} onClick={()=>void saveCandidate()} disabled={!mask||busy}>Save suggestion</button>
       </div>
-      <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 190px",gap:12,alignItems:"start"}}>
+      {!embedded&&<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 190px",gap:12,alignItems:"start"}}>
         <div style={{position:"relative",background:"#111419",borderRadius:5,overflow:"hidden",lineHeight:0,minHeight:120}}>
           {imageUrl&&<><img ref={imageRef} src={imageUrl} alt={image.name} onLoad={e=>setSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})} style={{display:"block",width:"100%",height:"auto"}}/><canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onContextMenu={e=>e.preventDefault()} style={{position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:phase==="ready"?"crosshair":"default"}}/></>}
         </div>
@@ -140,7 +149,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept }: Props) {
           {phase==="loading"&&<div style={{height:4,background:"#343941",borderRadius:4,overflow:"hidden"}}><div style={{height:"100%",width:progress+"%",background:"#ff7048"}}/></div>}
           <div style={{fontSize:10,color:"#9299a3"}}>Backend: {backend?.toUpperCase()??"not loaded"}<br/>Mask score: {score===null?"—":score.toFixed(3)}<br/>Image: {size.width?size.width+" × "+size.height:"loading"}</div>
         </aside>
-      </div>
+      </div>}
+      {embedded&&<div style={{fontSize:10,lineHeight:1.55,color:"#9ba2ac",padding:"8px 9px",background:"#171a1f",border:"1px solid #343941",borderRadius:5}}>Prompt directly on the main canvas after encoding the image. Select a prompt type, then click or drag on the image. The mask preview follows the canvas zoom and pan.</div>}
       <div style={{borderTop:"1px solid #343941",paddingTop:10,display:"grid",gap:7}}>
         <strong style={{fontSize:11}}>Saved suggestions · {candidates.length}</strong>
         {candidates.length===0?<span style={{fontSize:10,color:"#858c96"}}>No suggestions saved for this image yet.</span>:candidates.map(candidate=><div key={candidate.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"8px 0",borderBottom:"1px solid #2b3037"}}>
@@ -151,5 +161,5 @@ export function Sam2AnnotationReview({ image, projectId, onAccept }: Props) {
       <p style={{fontSize:10,color:"#818894",lineHeight:1.5,margin:0}}>Accept creates a native raster-mask annotation in the editor using the currently active class, preserving exact pixels and model provenance. The mask remains raster data; it is not polygonized. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
       {error&&<div role="alert" style={{fontSize:10,color:"#f09b8e"}}>{error}</div>}
     </section>}
-  </div>;
+  </>;
 }

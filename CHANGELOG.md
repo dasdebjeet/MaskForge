@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Integrate SAM 2.1 AI Assist into the Annotation Studio side panel and shared canvas. Prompts and mask previews now use the main canvas coordinate system, including zoom and pan.
 
 ### Added
 - Add first-class native raster-mask annotations for accepted SAM 2.1 predictions. Persist source-sized mask bytes, class/instance identity and model provenance in image annotation records; render class-coloured overlays in Annotation Studio and preserve masks across project class merge/delete operations.
