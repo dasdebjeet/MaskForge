@@ -18,9 +18,38 @@ maskforge should let a researcher or team manage the complete computer-vision da
 8. Track experiments, checkpoints, and model versions.
 9. Export datasets and models for external workflows.
 
+## Primary product objective: semi-supervised segmentation
+
+The central product goal is not simply to run pretrained models over images and collect their masks. maskforge should ultimately let users train a segmentation model from a relatively small, trusted labelled training set while also learning from a separate pool of unlabelled training images.
+
+The intended workflow is:
+
+1. Prepare a dataset and assign images to train, validation, and test splits.
+2. Within the **training split**, distinguish trusted labelled images from unlabelled images.
+3. Train an initial segmentation model using the human-labelled training subset.
+4. Use a supported semi-supervised method to learn from the unlabelled training subset. Depending on the chosen method, this may include teacher–student consistency, pseudo-label generation, confidence filtering, or iterative self-training.
+5. Evaluate checkpoints against the labelled validation split and select models without using test data.
+6. Run final evaluation against the held-out test split only after model selection is complete.
+7. Record the experiment, dataset version, model configuration, pseudo-label policy, metrics, and artifacts so the process can be reproduced.
+
+**Split isolation is mandatory:** validation and test images are not part of the unlabelled training pool. They must not contribute to gradient updates, pseudo-label selection, or iterative training. The test split remains untouched until final evaluation.
+
+The initial target is a reproducible baseline-to-semi-supervised experiment: compare a model trained only on labelled training images with one trained using the same labelled subset plus the unlabelled training pool. Report metrics on the same fixed validation/test protocol.
+
+### Supporting capability: model-assisted annotation
+
+Interactive model assistance in Annotation Studio is a useful supporting workflow, not a substitute for semi-supervised training and not a prerequisite that should indefinitely delay it. SAM-style point/box prompting, YOLO-seg instance proposals, and semantic segmentation models can help humans create or correct labels and can provide candidate pseudo-labels where appropriate. A pretrained model generating a mask for one prompted image does **not** by itself mean that the model has learned from the user's dataset.
+
+Keep the two workflows connected through shared model adapters, lossless raster masks, dataset identities, and annotation provenance, but preserve their distinct purposes:
+
+- **Assisted annotation:** a human prompts or reviews a model prediction for an image.
+- **Semi-supervised training:** a training process learns from labelled and unlabelled training data using an explicit learning objective and reproducible experiment configuration.
+
 The core learning cycle is:
 
-`Unlabelled images → model inference → candidate pseudo-labels → human review/correction → reviewed training data → model training → evaluation → next iteration`
+`Labelled training images + unlabelled training images → semi-supervised training → validation-based model selection → final test evaluation`
+
+An optional human-in-the-loop refinement cycle can then use the trained model to propose masks, collect corrections, create a new dataset version, and start another recorded experiment.
 
 ## Workspace and data model
 
@@ -200,4 +229,6 @@ The exact deployment model (external training service, self-hosted trainer, or b
 
 ## Immediate next step
 
-Dataset and annotation foundations are already substantially implemented in the current development branch. Do not reopen those completed milestones without a demonstrated defect. Continue with **Milestone 3 — Model-assisted annotation**: establish the provider contract, verify permissive licenses for exact artifacts, benchmark RF-DETR Seg and SAM 2, then integrate only the candidates that pass the technical and licensing gates. Build review/provenance and semi-supervised workflows on top of those verified predictions.
+Dataset and annotation foundations are already substantially implemented in the current development branch. Do not reopen those completed milestones without a demonstrated defect. First, finish the **native raster-mask annotation foundation** so masks from SAM, YOLO-seg, and trained segmentation models can be stored, edited, reviewed, and exported without lossy polygon conversion. Then prioritize the **semi-supervised training workflow**: define labelled and unlabelled pools inside the training split, establish a reproducible supervised baseline, add a first semi-supervised training method, and evaluate it with strict validation/test isolation.
+
+Continue model-assisted annotation as a supporting capability where it materially helps label creation and review. Do not let optional interactive-assistance polish become a blocker for the training engine. YOLO-seg and other model families remain candidates for task-appropriate detection/instance/semantic segmentation experiments; select training methods and adapters according to the task rather than assuming one architecture fits every segmentation type.
