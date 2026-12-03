@@ -87,6 +87,7 @@ const PERMISSIVE_SPDX_LICENSES = new Set([
   "ISC",
   "0BSD",
   "Zlib",
+  "CC-BY-4.0",
 ]);
 
 export type LicenseCheck = {
