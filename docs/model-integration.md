@@ -123,3 +123,12 @@ Authoritative references:
 - [Ultralytics licensing](https://www.ultralytics.com/license)
 - [Ultralytics repository](https://github.com/ultralytics/ultralytics)
 - [RF-DETR ONNX export guide](https://rfdetr.roboflow.com/latest/exports/basics/)
+
+
+## Native raster-mask annotations
+
+Accepted SAM 2.1 suggestions are now materialized as first-class `rasterMasks` on the image's annotation record. Each object stores source-sized binary mask bytes, class and instance identity, timestamps, and provenance linking it to the original prediction and model version. IndexedDB structured cloning preserves the `Uint8Array` mask data without contour conversion.
+
+The Annotation Studio renders these masks as a translucent class-coloured overlay alongside vector geometry. Native raster masks are included when saving the annotation record, and project class rename/merge/delete operations preserve or update their class references. This first increment supports accepting and displaying the native mask; direct raster selection, translation, brush/erase editing, and complete lossless native-JSON/archive round trips remain follow-up work. Do not describe those editing/export capabilities as complete until implemented and tested.
+
+External polygon-only formats must not silently convert a raster mask into a single polygon. Until a format-specific lossless representation is implemented, report the limitation and preserve the original mask in maskforge-native data.

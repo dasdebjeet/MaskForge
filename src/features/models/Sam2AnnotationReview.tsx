@@ -3,7 +3,7 @@ import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, upd
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 
-type Props = { image: ImportedImage; projectId: string };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string> };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
 type WorkerReply = { id: number; type: string; message?: string; backend?: "webgpu" | "wasm"; encoderMs?: number; inferenceMs?: number; mask?: Uint8Array; width?: number; height?: number; score?: number; bytes?: number; totalBytes?: number };
@@ -11,7 +11,7 @@ type Phase = "idle" | "loading" | "encoding" | "ready" | "error";
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
-export function Sam2AnnotationReview({ image, projectId }: Props) {
+export function Sam2AnnotationReview({ image, projectId, onAccept }: Props) {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -108,8 +108,12 @@ export function Sam2AnnotationReview({ image, projectId }: Props) {
     finally{setBusy(false);}
   }
   async function review(candidate:PredictionCandidate,status:"accepted"|"rejected"){
-    setBusy(true);try{await updatePredictionCandidateReview(candidate.id,projectId,status);await refresh();}
-    catch(reason){setError(reason instanceof Error?reason.message:"Could not update the review decision.");}
+    setBusy(true);setError("");
+    try{
+      const annotationIds = status === "accepted" ? [await onAccept(candidate)] : [];
+      await updatePredictionCandidateReview(candidate.id,projectId,status,annotationIds);
+      await refresh();
+    }catch(reason){setError(reason instanceof Error?reason.message:"Could not update the review decision.");}
     finally{setBusy(false);}
   }
 
@@ -144,7 +148,7 @@ export function Sam2AnnotationReview({ image, projectId }: Props) {
           {candidate.status==="pending"?<div style={{display:"flex",gap:5}}><button style={button} disabled={busy} onClick={()=>void review(candidate,"accepted")}>Accept</button><button style={button} disabled={busy} onClick={()=>void review(candidate,"rejected")}>Reject</button></div>:<span style={{fontSize:10,color:candidate.status==="accepted"?"#9cc9a6":"#d19b91"}}>{candidate.status.toUpperCase()}</span>}
         </div>)}
       </div>
-      <p style={{fontSize:10,color:"#818894",lineHeight:1.5,margin:0}}>Accept/reject records the human review decision. Accepted masks are retained as raster candidates; conversion into editable annotation objects is the next integration step. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
+      <p style={{fontSize:10,color:"#818894",lineHeight:1.5,margin:0}}>Accept creates a native raster-mask annotation in the editor using the currently active class, preserving exact pixels and model provenance. The mask remains raster data; it is not polygonized. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
       {error&&<div role="alert" style={{fontSize:10,color:"#f09b8e"}}>{error}</div>}
     </section>}
   </div>;

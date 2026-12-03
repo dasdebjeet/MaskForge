@@ -3,7 +3,8 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Minus, Plus, R
 import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImagesForProject, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
-import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, StoredAnnotationRecord } from "../datasets/types";
+import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, RasterMaskAnnotation, StoredAnnotationRecord } from "../datasets/types";
+import type { PredictionCandidate } from "../models/modelTypes";
 import { exportAnnotationsCsv, exportAnnotationsJson, exportAnnotationsYolo, exportAnnotationsYoloSegmentation, exportAnnotationsCoco, exportAnnotationsPascalVoc, exportAnnotationsLabelMe, exportAnnotationsCvat, exportAnnotationsSupervisely } from "./annotationFormats";
 import { createDatasetArchive, downloadArchive, hashBlob, importDatasetArchive, importSingleImageDatasetFormat, type DatasetFormat } from "./datasetArchiveFormats";
 import { Sam2AnnotationReview } from "../models/Sam2AnnotationReview";
@@ -194,6 +195,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const svgRef = useRef<SVGSVGElement>(null);
   const bitmapRef = useRef<ImageBitmap | null>(null);
   const annotationsRef = useRef<VectorAnnotation[]>([]);
+  const rasterMasksRef = useRef<RasterMaskAnnotation[]>([]);
   const dragRef = useRef<Drag | null>(null);
   const touchPointersRef = useRef(new Map<number, VectorPoint>());
   const pinchRef = useRef<{ distance: number; zoom: number; offset: VectorPoint; midpoint: VectorPoint } | null>(null);
@@ -206,6 +208,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [annotations, setAnnotations] = useState<VectorAnnotation[]>([]);
+  const [rasterMasks, setRasterMasks] = useState<RasterMaskAnnotation[]>([]);
   const [classes, setClasses] = useState<AnnotationClass[]>([DEFAULT_CLASS]);
   const [instances, setInstances] = useState<AnnotationInstance[]>([]);
   const [activeClassId, setActiveClassId] = useState(DEFAULT_CLASS.id);
@@ -274,7 +277,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     let cancelled = false;
     let source: ImageBitmap | null = null;
     setLoading(true); setError(""); setBitmapReady(false);
-    annotationsRef.current = []; setAnnotations([]); setClasses([DEFAULT_CLASS]); setInstances([]);
+    annotationsRef.current = []; setAnnotations([]); rasterMasksRef.current = []; setRasterMasks([]); setClasses([DEFAULT_CLASS]); setInstances([]);
     setSelectedId(null); setSelectedIds([]); setDraft(null); draftRef.current = null; setZoom(1); setOffset({ x: 0, y: 0 });
     undoRef.current = []; redoRef.current = []; undoInstancesRef.current = []; redoInstancesRef.current = [];
     Promise.all([getOriginalImage(image.id), getAnnotation(image.id, image.projectId), getProject(image.projectId), getImagesForProject(image.projectId)]).then(async ([blob, record, projectRecord, projectImages]) => {
@@ -319,8 +322,11 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         setSaveMessage("LEGACY MASK VECTORISED · SAVE TO UPGRADE");
       } else if (record) setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleString()}`);
       vectors = vectors.filter(validateVectorAnnotation);
+      const nextRasterMasks = (record?.rasterMasks ?? []).filter(item => item.id && item.classId && item.instanceId
+        && item.mask?.width === source!.width && item.mask?.height === source!.height
+        && item.mask.data instanceof Uint8Array && item.mask.data.length === source!.width * source!.height);
       if (cancelled) { source.close(); return; }
-      setClasses(nextClasses); setInstances(nextInstances);
+      setClasses(nextClasses); setInstances(nextInstances); rasterMasksRef.current = nextRasterMasks; setRasterMasks(nextRasterMasks);
       annotationsRef.current = vectors; setAnnotations(vectors); 
       setActiveClassId(nextClasses[0]?.id ?? DEFAULT_CLASS.id);
       setBitmapReady(true); setLoading(false);
@@ -352,13 +358,31 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,viewport.width,viewport.height);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap,rect.x,rect.y,rect.width,rect.height);
-  }, [imageRect, viewport]);
+    if (showAnnotations) {
+      for (const annotation of rasterMasks) {
+        const color = classes.find(item => item.id === annotation.classId)?.color ?? DEFAULT_CLASS.color;
+        const rgb = color.replace("#","").match(/../g)?.map(value => parseInt(value,16)) ?? [255,112,72];
+        const overlay = document.createElement("canvas");
+        overlay.width = annotation.mask.width; overlay.height = annotation.mask.height;
+        const overlayContext = overlay.getContext("2d");
+        if (!overlayContext) continue;
+        const pixels = overlayContext.createImageData(overlay.width,overlay.height);
+        for (let index=0; index<annotation.mask.data.length; index++) {
+          if (annotation.mask.data[index] === 0) continue;
+          const offset = index * 4;
+          pixels.data[offset] = rgb[0]; pixels.data[offset+1] = rgb[1]; pixels.data[offset+2] = rgb[2]; pixels.data[offset+3] = 112;
+        }
+        overlayContext.putImageData(pixels,0,0);
+        ctx.drawImage(overlay,rect.x,rect.y,rect.width,rect.height);
+      }
+    }
+  }, [imageRect, viewport, rasterMasks, classes, showAnnotations]);
 
   const selected = annotations.find(a => a.id === selectedId) ?? null;
   const selectedIdSet = new Set([...selectedIds, ...(selectedId ? [selectedId] : [])]);
   const selectedAnnotations = annotations.filter(annotation => selectedIdSet.has(annotation.id));
   const activeClass = classes.find(c => c.id === activeClassId) ?? DEFAULT_CLASS;
-  const visibleInstances = instances.filter(instance => annotations.some(annotation => annotation.instanceId === instance.id));
+  const visibleInstances = instances.filter(instance => annotations.some(annotation => annotation.instanceId === instance.id) || rasterMasks.some(annotation => annotation.instanceId === instance.id));
   const imagePoint = (event: ReactPointerEvent<SVGSVGElement>): VectorPoint => {
     const bounds = event.currentTarget.getBoundingClientRect(), rect = imageRect;
     return { x: (event.clientX-bounds.left-(rect?.x ?? 0))/(rect?.scale ?? 1), y: (event.clientY-bounds.top-(rect?.y ?? 0))/(rect?.scale ?? 1) };
@@ -508,7 +532,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   function copySelected(){const bitmap=bitmapRef.current;const selected=annotationsRef.current.filter(item=>selectedIds.includes(item.id));if(!selected.length||!bitmap)return;const classNames=Object.fromEntries(selected.map(item=>[item.classId,classes.find(cls=>cls.id===item.classId)?.name??"Foreground"]));writeVectorClipboard({annotations:selected.map(item=>structuredClone(item)),sourceWidth:bitmap.width,sourceHeight:bitmap.height,classNames});setSaveMessage(selected.length+" VECTOR"+(selected.length===1?"":"S")+" COPIED · AVAILABLE ACROSS IMAGES");}
   function pasteCopied(){const payload=readVectorClipboard(),bitmap=bitmapRef.current;if(!payload||!bitmapReady||!bitmap||saving)return;let nextValue=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const newInstances:AnnotationInstance[]=[];const now=Date.now();const copies=payload.annotations.map(annotation=>{const className=payload.classNames[annotation.classId]??"Foreground";const cls=classes.find(item=>item.id===annotation.classId)??classes.find(item=>item.name.toLocaleLowerCase()===className.toLocaleLowerCase())??activeClass;const instanceId=crypto.randomUUID();const scaled=fitClipboardVectorToImage(annotation,payload.sourceWidth,payload.sourceHeight,bitmap.width,bitmap.height);const copy:VectorAnnotation={...structuredClone(scaled),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const value=nextValue++;newInstances.push({id:instanceId,value,classValue:cls.value,name:"Object "+value});return copy;});const bounds=copies.map(item=>getVectorBounds(item.geometry));const minX=Math.min(...bounds.map(item=>item.x)),minY=Math.min(...bounds.map(item=>item.y)),maxX=Math.max(...bounds.map(item=>item.x+item.width)),maxY=Math.max(...bounds.map(item=>item.y+item.height));const deltaX=Math.max(0,Math.min(Math.max(0,bitmap.width-(maxX-minX)),minX+12))-minX;const deltaY=Math.max(0,Math.min(Math.max(0,bitmap.height-(maxY-minY)),minY+12))-minY;const pasted=copies.map(item=>translateVectorAnnotation(item,{x:deltaX,y:deltaY}));setInstances(current=>[...current,...newInstances]);updateAnnotations([...annotationsRef.current,...pasted]);setSelectedIds(pasted.map(item=>item.id));setSelectedId(pasted[pasted.length-1]?.id??null);setSaveMessage(pasted.length+" VECTOR"+(pasted.length===1?"":"S")+" PASTED · UNSAVED");}
   function deleteSelected(){if(!selectedIds.length)return;const ids=new Set(selectedIds);updateAnnotations(annotationsRef.current.filter(a=>!ids.has(a.id)));setSelectedId(null);setSelectedIds([]);}
-  function clearAll(){if(!annotationsRef.current.length)return;updateAnnotations([]);setSelectedId(null);setSelectedIds([]);}
+  function clearAll(){if(!annotationsRef.current.length&&!rasterMasksRef.current.length)return;updateAnnotations([]);rasterMasksRef.current=[];setRasterMasks([]);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
   function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
   function updateClassColor(classId:string,color:string){setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setSaveMessage("UNSAVED CHANGES");}
   function startClassEdit(item:AnnotationClass){setEditingClassId(item.id);setEditingClassName(item.name);}
@@ -534,16 +558,19 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       const remapVector=(annotation:VectorAnnotation):VectorAnnotation=>annotation.classId===source.id||annotation.classValue===source.value
         ?{...annotation,classId:target.id,classValue:target.value,updatedAt:Date.now()}:annotation;
       const nextAnnotations=annotationsRef.current.map(remapVector);
+      const remapRaster=(item:RasterMaskAnnotation):RasterMaskAnnotation=>item.classId===source.id||item.classValue===source.value?{...item,classId:target.id,classValue:target.value,updatedAt:Date.now()}:item;
+      const nextRasterMasks=rasterMasksRef.current.map(remapRaster);
       const nextInstances=instances.map(instance=>instance.classValue===source.value?{...instance,classValue:target.value}:instance);
       for(const projectImage of projectImages){
         const stored=await getAnnotation(projectImage.id, image.projectId);
         if(projectImage.id===image.id){
-          records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,updatedAt:Date.now()});
+          records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,rasterMasks:nextRasterMasks,updatedAt:Date.now()});
           continue;
         }
         if(!stored)continue;
         const record:StoredAnnotationRecord={...stored,classes:nextClasses,updatedAt:Date.now()};
         if(record.vectorObjects)record.vectorObjects=record.vectorObjects.map(remapVector);
+        if(record.rasterMasks)record.rasterMasks=record.rasterMasks.map(remapRaster);
         if(record.polygons)record.polygons=record.polygons.map(polygon=>polygon.classValue===source.value?{...polygon,classValue:target.value}:polygon);
         if(record.instances)record.instances=record.instances.map(instance=>instance.classValue===source.value?{...instance,classValue:target.value}:instance);
         if(record.mask instanceof ArrayBuffer){
@@ -570,9 +597,9 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         }
         records.push(record);
       }
-      if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,updatedAt:Date.now()});
+      if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,rasterMasks:nextRasterMasks,updatedAt:Date.now()});
       await mergeProjectClassData(image.projectId,nextClasses,records);
-      annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);setInstances(nextInstances);setClasses(nextClasses);
+      annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);rasterMasksRef.current=nextRasterMasks;setRasterMasks(nextRasterMasks);setInstances(nextInstances);setClasses(nextClasses);
       if(activeClassId===source.id)setActiveClassId(target.id);
       if(selectedId&&!nextAnnotations.some(item=>item.id===selectedId))setSelectedId(null);
       setEditingClassId(null);setEditingClassName("");setClassPendingMerge(null);
@@ -586,16 +613,18 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     const projectImages=await getImagesForProject(image.projectId);
     const records:StoredAnnotationRecord[]=[];
     const currentAnnotations=annotationsRef.current.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
+    const currentRasterMasks=rasterMasksRef.current.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
     const currentInstances=instances.filter(item=>item.classValue!==removed.value);
     for(const projectImage of projectImages){
       const stored=await getAnnotation(projectImage.id, image.projectId);
       if(projectImage.id===image.id){
-        records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,updatedAt:Date.now()});
+        records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,rasterMasks:currentRasterMasks,updatedAt:Date.now()});
         continue;
       }
       if(!stored)continue;
       const record:StoredAnnotationRecord={...stored,classes:nextClasses,updatedAt:Date.now()};
       if(record.vectorObjects)record.vectorObjects=record.vectorObjects.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
+      if(record.rasterMasks)record.rasterMasks=record.rasterMasks.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
       if(record.polygons)record.polygons=record.polygons.filter(item=>item.classValue!==removed.value);
       if(record.instances)record.instances=record.instances.filter(item=>item.classValue!==removed.value);
       if(record.mask instanceof Blob){
@@ -614,14 +643,65 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       }
       records.push(record);
     }
-    if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,updatedAt:Date.now()});
+    if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,rasterMasks:currentRasterMasks,updatedAt:Date.now()});
     await deleteProjectClassData(image.projectId,nextClasses,records);
-    annotationsRef.current=currentAnnotations;setAnnotations(currentAnnotations);setInstances(currentInstances);setClasses(nextClasses);
+    annotationsRef.current=currentAnnotations;setAnnotations(currentAnnotations);rasterMasksRef.current=currentRasterMasks;setRasterMasks(currentRasterMasks);setInstances(currentInstances);setClasses(nextClasses);
     if(selectedId&&!currentAnnotations.some(item=>item.id===selectedId))setSelectedId(null);
     if(activeClassId===removed.id)setActiveClassId(nextClasses[0].id);if(editingClassId===removed.id)cancelClassEdit();
     setSaveMessage("CLASS DELETED · PROJECT SAVED");setClassPendingDelete(null);
   }catch(reason){setError(reason instanceof Error?reason.message:"Could not delete the class and its annotations.");}finally{setClassDeleteBusy(false);}}
-  async function save(): Promise<boolean>{if(!bitmapRef.current||saving)return false;setSaving(true);try{const record:AnnotationRecord={id:image.projectId+":"+image.id,projectId:image.projectId,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances:instances.filter(i=>annotationsRef.current.some(a=>a.instanceId===i.id)),vectorObjects:annotationsRef.current,updatedAt:Date.now()};await saveAnnotation(record);await saveProjectClasses(image.projectId,classes);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);return true;}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");return false;}finally{setSaving(false);}}
+  async function acceptPrediction(candidate: PredictionCandidate): Promise<string> {
+    const bitmap = bitmapRef.current;
+    const predictionMask = candidate.prediction.mask;
+    if (!bitmap || !predictionMask || predictionMask.width !== bitmap.width || predictionMask.height !== bitmap.height
+      || predictionMask.data.length !== bitmap.width * bitmap.height) {
+      throw new Error("The prediction mask does not match the source image dimensions.");
+    }
+    const existing = rasterMasksRef.current.find(item => item.provenance.predictionId === candidate.id);
+    if (existing) return existing.id;
+    const now = Date.now();
+    const instanceId = crypto.randomUUID();
+    const instance: AnnotationInstance = {
+      id: instanceId,
+      value: instances.reduce((max,item) => Math.max(max,item.value),0) + 1,
+      classValue: activeClass.value,
+      name: "Object " + (instances.length + 1),
+    };
+    const annotationId = crypto.randomUUID();
+    const rasterAnnotation: RasterMaskAnnotation = {
+      id: annotationId,
+      classId: activeClass.id,
+      classValue: activeClass.value,
+      instanceId,
+      mask: { width: predictionMask.width, height: predictionMask.height, data: predictionMask.data.slice() },
+      provenance: {
+        predictionId: candidate.id,
+        modelId: candidate.modelId,
+        modelName: candidate.modelName,
+        modelVersion: candidate.modelVersion,
+        runtime: candidate.runtime,
+        score: candidate.prediction.score,
+        predictedAt: candidate.createdAt,
+      },
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextRasterMasks = [...rasterMasksRef.current, rasterAnnotation];
+    const nextInstances = [...instances, instance];
+    const record: AnnotationRecord = {
+      id: image.projectId + ":" + image.id, projectId: image.projectId, imageId: image.id,
+      width: bitmap.width, height: bitmap.height, classes, instances: nextInstances,
+      vectorObjects: annotationsRef.current, rasterMasks: nextRasterMasks, updatedAt: now,
+    };
+    await saveAnnotation(record);
+    await saveProjectClasses(image.projectId, classes);
+    rasterMasksRef.current = nextRasterMasks;
+    setRasterMasks(nextRasterMasks);
+    setInstances(nextInstances);
+    setSaveMessage("RASTER MASK ACCEPTED · SAVED");
+    return annotationId;
+  }
+  async function save(): Promise<boolean>{if(!bitmapRef.current||saving)return false;setSaving(true);try{const record:AnnotationRecord={id:image.projectId+":"+image.id,projectId:image.projectId,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances:instances.filter(item=>annotationsRef.current.some(annotation=>annotation.instanceId===item.id)||rasterMasksRef.current.some(annotation=>annotation.instanceId===item.id)),vectorObjects:annotationsRef.current,rasterMasks:rasterMasksRef.current,updatedAt:Date.now()};await saveAnnotation(record);await saveProjectClasses(image.projectId,classes);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);return true;}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");return false;}finally{setSaving(false);}}
    async function navigateTo(nextImage: ImportedImage){if(nextImage.id===image.id)return;if(await save())onNavigate(nextImage);}
   function exportVectors(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsJson({annotations:annotationsRef.current,classes,instances},{id:image.id,name:image.name,width:bitmap.width,height:bitmap.height});}
   function exportCsv(){exportAnnotationsCsv({annotations:annotationsRef.current,classes,instances},image.name);}
@@ -714,7 +794,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   return <section ref={studioRef} className={isFullscreen ? "annotation-studio is-fullscreen" : "annotation-studio"}>
     <header className="studio-header"><div className="studio-header-navigation"><button className="studio-back" onClick={onClose}><ArrowLeft size={16}/> {backLabel}</button><div className="studio-image-navigation" role="group" aria-label="Image navigation"><button className="studio-image-nav-button" onClick={() => hasPreviousImage && void navigateTo(images[imageIndex - 1])} disabled={!hasPreviousImage||!bitmapReady||saving} aria-label="Previous image" title="Previous image"><ChevronLeft size={16}/><span>Prev</span></button><button className="studio-image-nav-button" onClick={() => hasNextImage && void navigateTo(images[imageIndex + 1])} disabled={!hasNextImage||!bitmapReady||saving} aria-label="Next image" title="Next image"><span>Next</span><ChevronRight size={16}/></button></div></div><div className="studio-file"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} px</span></div><div className="studio-header-actions"><span className="studio-header-tag"><span/> ORIGINAL SOURCE</span><button className="studio-save" onClick={()=>void save()} disabled={!bitmapReady||saving}><Save size={14}/>{saving?"Saving…":"Save vectors"}</button></div></header>
     <div className="studio-toolbar studio-commandbar"><div className="studio-command-group"><button className="studio-tool-button" onClick={undo} disabled={!undoRef.current.length}><Undo2 size={14}/> Undo</button><button className="studio-tool-button" onClick={redo} disabled={!redoRef.current.length}><Redo2 size={14}/> Redo</button><span className="studio-command-divider"/><button className="studio-tool-button studio-vector-visibility" onClick={()=>setShowAnnotations(v=>!v)} disabled={!annotations.length} aria-pressed={!showAnnotations}>{showAnnotations?<Eye size={14}/>:<EyeOff size={14}/>} {showAnnotations?"Hide vectors":"Show vectors"}</button><button className="studio-tool-button" onClick={deleteSelected} disabled={!selectedIds.length}><Trash2 size={14}/> Delete selected</button><button className="studio-tool-button studio-clear-mask" onClick={clearAll} disabled={!annotations.length}><Trash2 size={14}/> Clear all</button><details className="studio-format-menu" onToggle={event=>{if(event.currentTarget.open){const opened=event.currentTarget;studioRef.current?.querySelectorAll<HTMLDetailsElement>(".studio-format-menu").forEach(menu=>{if(menu!==opened)menu.open=false;});}}}><summary><FileDown size={14}/> Export annotations</summary><div className="studio-format-options"><button onClick={exportCsv} disabled={!annotations.length}>Export Annotations (as CSV)</button><button onClick={exportVectors} disabled={!annotations.length}>Export Annotations (as JSON)</button><button onClick={exportYolo} disabled={!annotations.length}>Export Annotations (YOLO format)</button><button onClick={exportCoco} disabled={!annotations.length}>Export Annotations (COCO format)</button><button onClick={exportYoloSegmentation} disabled={!annotations.length}>Export Annotations (YOLO segmentation)</button><button onClick={exportPascalVoc} disabled={!annotations.length}>Export Annotations (Pascal VOC XML)</button><button onClick={exportLabelMe} disabled={!annotations.length}>Export Annotations (LabelMe JSON)</button><button onClick={exportCvat} disabled={!annotations.length}>Export Annotations (CVAT XML)</button><button onClick={exportSupervisely} disabled={!annotations.length}>Export Annotations (Supervisely JSON)</button></div></details><details className="studio-format-menu" onToggle={event=>{if(event.currentTarget.open){const opened=event.currentTarget;studioRef.current?.querySelectorAll<HTMLDetailsElement>(".studio-format-menu").forEach(menu=>{if(menu!==opened)menu.open=false;});}}}><summary><FileDown size={14}/> Export dataset (.zip)</summary><div className="studio-format-options"><button onClick={()=>void exportDataset("maskforge")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>maskforge native dataset</button><button onClick={()=>void exportDataset("csv")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>CSV dataset</button><button onClick={()=>void exportDataset("yolo-detection")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>YOLO detection dataset</button><button onClick={()=>void exportDataset("yolo-segmentation")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>YOLO segmentation dataset</button><button onClick={()=>void exportDataset("coco")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>COCO instances dataset</button><button onClick={()=>void exportDataset("pascal-voc")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>Pascal VOC dataset</button><button onClick={()=>void exportDataset("labelme")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>LabelMe dataset</button><button onClick={()=>void exportDataset("cvat")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>CVAT for images dataset</button><button onClick={()=>void exportDataset("supervisely")} disabled={archiveBusy||saving||!bitmapReady||!images.length}>Supervisely project</button></div></details><details className="studio-format-menu" onToggle={event=>{if(event.currentTarget.open){const opened=event.currentTarget;studioRef.current?.querySelectorAll<HTMLDetailsElement>(".studio-format-menu").forEach(menu=>{if(menu!==opened)menu.open=false;});}}}><summary><FileUp size={14}/> Import annotations</summary><div className="studio-format-options"><button onClick={()=>{setSingleImportFormat("csv");importFileRef.current?.click();}}>Import Annotations (as CSV)</button><button onClick={()=>{setSingleImportFormat("maskforge");importFileRef.current?.click();}}>Import Annotations (as JSON)</button><button onClick={()=>{setSingleImportFormat("yolo-detection");importFileRef.current?.click();}}>Import Annotations (YOLO format)</button><button onClick={()=>{setSingleImportFormat("coco");importFileRef.current?.click();}}>Import Annotations (COCO format)</button><button onClick={()=>{setSingleImportFormat("yolo-segmentation");importFileRef.current?.click();}}>Import Annotations (YOLO segmentation)</button><button onClick={()=>{setSingleImportFormat("pascal-voc");importFileRef.current?.click();}}>Import Annotations (Pascal VOC XML)</button><button onClick={()=>{setSingleImportFormat("labelme");importFileRef.current?.click();}}>Import Annotations (LabelMe JSON)</button><button onClick={()=>{setSingleImportFormat("cvat");importFileRef.current?.click();}}>Import Annotations (CVAT XML)</button><button onClick={()=>{setSingleImportFormat("supervisely");importFileRef.current?.click();}}>Import Annotations (Supervisely JSON)</button></div></details><details className="studio-format-menu" onToggle={event=>{if(event.currentTarget.open){const opened=event.currentTarget;studioRef.current?.querySelectorAll<HTMLDetailsElement>(".studio-format-menu").forEach(menu=>{if(menu!==opened)menu.open=false;});}}}><summary><FileUp size={14}/> Import dataset (.zip)</summary><div className="studio-format-options"><button onClick={()=>{setDatasetImportFormat("maskforge");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>maskforge native dataset</button><button onClick={()=>{setDatasetImportFormat("csv");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>CSV dataset</button><button onClick={()=>{setDatasetImportFormat("yolo-detection");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>YOLO detection dataset</button><button onClick={()=>{setDatasetImportFormat("yolo-segmentation");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>YOLO segmentation dataset</button><button onClick={()=>{setDatasetImportFormat("coco");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>COCO instances dataset</button><button onClick={()=>{setDatasetImportFormat("pascal-voc");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>Pascal VOC dataset</button><button onClick={()=>{setDatasetImportFormat("labelme");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>LabelMe dataset</button><button onClick={()=>{setDatasetImportFormat("cvat");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>CVAT for images dataset</button><button onClick={()=>{setDatasetImportFormat("supervisely");datasetImportRef.current?.click();}} disabled={archiveBusy||!bitmapReady}>Supervisely project</button></div></details><button className="studio-tool-button" onClick={()=>{studioRef.current?.querySelectorAll<HTMLDetailsElement>(".studio-format-menu").forEach(menu=>{menu.open=false;});setShowPreview(true);}} disabled={!bitmapReady}><ScanEye size={14}/> Preview Annotations</button><input ref={importFileRef} className="studio-hidden-input" type="file" accept={singleImportFormat==="csv"?".csv,text/csv":singleImportFormat==="yolo-detection"||singleImportFormat==="yolo-segmentation"?".txt,text/plain":singleImportFormat==="pascal-voc"||singleImportFormat==="cvat"?".xml,application/xml,text/xml":".json,application/json"} multiple={singleImportFormat==="yolo-detection"||singleImportFormat==="yolo-segmentation"} onChange={handleAnnotationImport}/><input ref={datasetImportRef} className="studio-hidden-input" type="file" accept=".zip,application/zip" onChange={handleDatasetImport}/><button className="studio-tool-button" onClick={exportMasks} disabled={!annotations.length}><Download size={14}/> Export masks</button></div><span className="studio-mask-format">{archiveBusy?"PROCESSING DATASET · ":""}VECTOR OBJECTS · {annotations.length} · HISTORY {undoRef.current.length}/{redoRef.current.length}</span></div>
-    <Sam2AnnotationReview image={image} projectId={image.projectId}/>
+    <Sam2AnnotationReview image={image} projectId={image.projectId} onAccept={acceptPrediction}/>
     <div className="studio-editor-body"><div className="studio-viewport" ref={viewportRef}>
       <nav className="studio-tool-dock" aria-label="Annotation tools">
         {([["select",MousePointer2,"Select (S)"],["pan",Hand,"Pan (V)"],["polyline",Spline,"Polyline (L)"],["polygon",Pentagon,"Polygon (P)"],["rectangle",Square,"Rectangle (R)"],["circle",Circle,"Circle (C)"],["ellipse",CircleDashed,"Ellipse (O)"],["point",Circle,"Point (.)"]] as const).map(([id,Icon,label])=><button key={id} className={tool===id?"studio-dock-button active":"studio-dock-button"} onClick={()=>changeTool(id)} aria-label={label} title={label} aria-pressed={tool===id}><Icon size={id==="point"?5:16} strokeWidth={id==="point"?2.5:2}/></button>)}
