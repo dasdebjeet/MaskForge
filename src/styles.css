@@ -5193,7 +5193,7 @@ body {
 .sam2-toolkit-section { display:grid; gap:9px; padding:10px; border:1px solid #343941; border-radius:5px; background:#171a1f; }
 .sam2-toolkit-kicker { color:#9b8174; font:8px var(--mono); letter-spacing:1px; }
 .sam2-prompt-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
-.sam2-prompt-modes button { min-width:0; padding:8px 5px; border:1px solid #3b414a; border-radius:4px; color:#a8adb5; background:#22262d; font-size:10px; }
+.sam2-prompt-modes button { min-width:0; min-height:34px; display:flex; align-items:center; justify-content:center; gap:6px; padding:7px 6px; border:1px solid #3b414a; border-radius:4px; color:#a8adb5; background:#22262d; font-size:9px; white-space:nowrap; }\n.sam2-prompt-modes button svg { flex:0 0 auto; color:#c49a86; }\n.sam2-prompt-modes button span { overflow:hidden; text-overflow:ellipsis; }
 .sam2-prompt-modes button:hover,.sam2-prompt-modes button.active { color:#ffd1c2; border-color:#8a5a43; background:#342721; }
 .sam2-toolkit-status { color:#c0c4ca; font-size:10px; line-height:1.5; }
 .sam2-toolkit-progress { height:4px; overflow:hidden; border-radius:4px; background:#343941; }
@@ -5207,8 +5207,8 @@ body {
 
 /* Single-image raster-mask controls live inside the floating AI toolkit */
 .sam2-raster-edit-section{gap:8px}
-.sam2-raster-edit-section .studio-raster-edit-toolbar{position:static;z-index:auto;display:flex;align-items:center;flex-wrap:wrap;gap:5px;max-width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#9b8174;font:8px var(--mono);letter-spacing:.55px}
-.studio-raster-edit-toolbar button{display:inline-flex;align-items:center;gap:4px;min-height:27px;padding:0 8px;border:1px solid #3b414a;border-radius:4px;color:#a8adb5;background:#22262d;font-size:9px;cursor:pointer}
+.sam2-raster-edit-section .studio-raster-edit-toolbar{position:static;z-index:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:6px;max-width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#9b8174;font:8px var(--mono);letter-spacing:.55px}
+.studio-raster-edit-toolbar button{min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 6px;border:1px solid #3b414a;border-radius:4px;color:#a8adb5;background:#22262d;font-size:9px;white-space:nowrap;cursor:pointer}\n.studio-raster-edit-toolbar button svg{flex:0 0 auto;color:#c49a86}\n.studio-raster-edit-toolbar button span{overflow:hidden;text-overflow:ellipsis}
 .studio-raster-edit-toolbar button:hover:not(:disabled),.studio-raster-edit-toolbar button.active{color:#ffd1c2;border-color:#8a5a43;background:#342721}
 .studio-raster-edit-toolbar button:disabled{opacity:.38;cursor:not-allowed}
 .studio-raster-edit-toolbar button.danger{color:#d98e82}
@@ -5216,4 +5216,4 @@ body {
 .studio-raster-edit-toolbar input{width:66px;accent-color:var(--orange)}
 .studio-raster-edit-toolbar output{min-width:25px;color:#c8c4bc}
 .studio-raster-selection-label{position:absolute;z-index:3;left:60px;bottom:12px;padding:6px 9px;border:1px solid #76513f;border-radius:4px;color:#e7b59e;background:#211f20d9;font:8px var(--mono);letter-spacing:.5px;pointer-events:none}
-@media(max-width:760px){.studio-raster-selection-label{left:10px;bottom:10px}}
+@media(max-width:760px){.sam2-prompt-modes{grid-template-columns:1fr}.sam2-prompt-modes button{justify-content:flex-start}.studio-raster-edit-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.studio-raster-selection-label{left:10px;bottom:10px}}
