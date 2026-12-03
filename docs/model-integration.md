@@ -11,7 +11,7 @@ Before an adapter can be marked available, review and record the exact terms for
 3. Training data and any dataset-specific restrictions that affect the intended use.
 4. Required runtime and redistributed dependencies.
 
-The initial SPDX allowlist is Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD and Zlib. This is a project policy, not a legal conclusion. Unknown, custom, research-only, non-commercial, attribution-restricted or copyleft terms remain blocked until explicitly reviewed. Keep authoritative license URLs and a verification date with every model record. Re-check terms when changing model versions or checkpoints.
+The initial SPDX allowlist is Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD and Zlib and CC-BY-4.0 for attributed content/data assets. This is a project policy, not a legal conclusion. Unknown, custom, research-only, non-commercial, attribution-restricted or copyleft terms remain blocked until explicitly reviewed. Keep authoritative license URLs and a verification date with every model record. Re-check terms when changing model versions or checkpoints.
 
 The repository's own license is a separate decision from third-party model licenses. Do not infer or change the repository license from an adapter's license.
 
@@ -33,8 +33,8 @@ These are evaluation candidates, not enabled integrations. A model family name i
 
 | Candidate | Intended workflow | Current status |
 |---|---|---|
-| RF-DETR Seg | Class-aware automatic instance masks | Candidate; verify exact checkpoint, training-data and runtime terms |
-| SAM 2 | Point/box-prompted interactive masks | Candidate; verify exact checkpoint and runtime terms |
+| RF-DETR Seg (standard sizes only) | Class-aware automatic instance masks | Code/checkpoints: Apache-2.0; COCO image rights and runtime still require review |
+| SAM 2.1 | Point/box-prompted interactive masks | Code/checkpoints: Apache-2.0; SA-V data: CC BY 4.0; browser runtime still requires validation |
 | YOLO implementations | Class-aware detection/instance masks | Evaluate only individual implementations/checkpoints that pass the permissive policy; do not assume Ultralytics licensing qualifies |
 | Semantic segmentation models | Per-pixel class predictions | Add after selecting a permissively licensed code + weights combination |
 
@@ -74,3 +74,18 @@ Before an adapter is enabled, record:
 - Failure handling, cancellation and deterministic cleanup.
 
 An adapter remains a candidate until all required gates pass.
+
+
+## Upstream license review (2026-12-03)
+
+- **RF-DETR Seg:** upstream documentation identifies the standard RF-DETR-Seg checkpoints and package as Apache-2.0. Do not include RF-DETR `plus` or NAS variants in this shortlist because their model terms differ. The pretrained checkpoints are COCO-pretrained; COCO's annotations are CC BY 4.0, but COCO does not own the underlying Flickr image copyrights. The image terms therefore remain unresolved for our strict training-data gate.
+- **SAM 2.1:** upstream states that the model code, checkpoints, demo and training code are Apache-2.0. The SA-V dataset is CC BY 4.0. Browser export/runtime compatibility is not established by those license statements and remains a separate benchmark gate.
+- Both remain catalog candidates, not registered/available adapters. No weights or third-party runtime have been added to the application.
+
+Authoritative references:
+- [RF-DETR pretrained model licensing](https://rfdetr.roboflow.com/latest/learn/pretrained/)
+- [RF-DETR repository licensing](https://github.com/roboflow/rf-detr)
+- [SAM 2 repository and checkpoint license](https://github.com/facebookresearch/sam2)
+- [SA-V dataset terms](https://ai.meta.com/datasets/segment-anything-video-downloads/)
+- [COCO terms of use](https://cocodataset.org/dataset/termsofuse.htm)
+- [RF-DETR ONNX export guide](https://rfdetr.roboflow.com/latest/exports/basics/)
