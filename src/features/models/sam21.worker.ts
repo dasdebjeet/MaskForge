@@ -61,7 +61,6 @@ async function fetchModel(url: string, id: number, fileIndex: number): Promise<A
   if (!reader) return response.arrayBuffer();
   const chunks: Uint8Array[] = [];
   let received = 0;
-  const contentLength = Number(response.headers.get("content-length")) || 0;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
