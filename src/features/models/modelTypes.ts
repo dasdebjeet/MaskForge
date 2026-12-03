@@ -1,0 +1,142 @@
+export type ModelTask =
+  | "object-detection"
+  | "instance-segmentation"
+  | "semantic-segmentation"
+  | "promptable-segmentation";
+
+export type ModelRuntime = "browser-webgpu" | "browser-wasm" | "external-api";
+
+export type LicenseEvidence = {
+  /** SPDX identifier for the model implementation code. */
+  code: string | null;
+  /** SPDX identifier for the exact checkpoint/weights being distributed or loaded. */
+  weights: string | null;
+  /** SPDX identifier or documented status for the training data. */
+  trainingData: string | null;
+  /** SPDX identifier for required runtime/dependencies, where applicable. */
+  runtime: string | null;
+  /** URLs to the authoritative license texts and model release. */
+  sources: string[];
+  verifiedAt?: string;
+};
+
+export type ModelDescriptor = {
+  id: string;
+  name: string;
+  provider: string;
+  version: string;
+  description: string;
+  tasks: ModelTask[];
+  runtimes: ModelRuntime[];
+  license: LicenseEvidence;
+  /** Candidate entries remain unavailable until every required license is verified. */
+  availability: "candidate" | "available" | "unavailable";
+};
+
+export type ImageTensor = {
+  width: number;
+  height: number;
+  /** Row-major RGBA pixels. The adapter owns preprocessing and normalization. */
+  rgba: Uint8Array;
+};
+
+export type PointPrompt = { type: "point"; x: number; y: number; label: "foreground" | "background" };
+export type BoxPrompt = { type: "box"; x: number; y: number; width: number; height: number };
+export type TextPrompt = { type: "text"; text: string };
+export type ModelPrompt = PointPrompt | BoxPrompt | TextPrompt;
+
+export type MaskRaster = {
+  width: number;
+  height: number;
+  /** One byte per pixel; 0 is background and non-zero is foreground. */
+  data: Uint8Array;
+};
+
+export type ModelPrediction = {
+  id: string;
+  task: ModelTask;
+  mask?: MaskRaster;
+  /** Optional class-aware box in source-image pixel coordinates. */
+  box?: { x: number; y: number; width: number; height: number };
+  classId?: string;
+  className?: string;
+  score?: number;
+  /** Preserve model-native output and prompts for audit/debugging. */
+  metadata?: Record<string, string | number | boolean | null>;
+};
+
+export type ModelInferenceRequest = {
+  image: ImageTensor;
+  task: ModelTask;
+  prompts?: ModelPrompt[];
+  confidenceThreshold?: number;
+};
+
+export type ModelAdapter = {
+  descriptor: ModelDescriptor;
+  initialize: (options?: Record<string, unknown>) => Promise<void>;
+  predict: (request: ModelInferenceRequest) => Promise<ModelPrediction[]>;
+  dispose: () => Promise<void>;
+};
+
+const PERMISSIVE_SPDX_LICENSES = new Set([
+  "Apache-2.0",
+  "MIT",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "0BSD",
+  "Zlib",
+]);
+
+export type LicenseCheck = {
+  eligible: boolean;
+  missing: string[];
+  incompatible: string[];
+};
+
+/**
+ * A model is eligible only when code, weights, training-data terms and runtime
+ * terms have all been explicitly reviewed. Unknown is not treated as permissive.
+ */
+export function checkModelLicense(license: LicenseEvidence): LicenseCheck {
+  const fields = [
+    ["code", license.code],
+    ["weights", license.weights],
+    ["trainingData", license.trainingData],
+    ["runtime", license.runtime],
+  ] as const;
+  const missing = fields.filter(([, value]) => !value).map(([name]) => name);
+  const incompatible = fields
+    .filter(([, value]) => value && !PERMISSIVE_SPDX_LICENSES.has(value))
+    .map(([name, value]) => `${name}:${value}`);
+  return { eligible: missing.length === 0 && incompatible.length === 0, missing, incompatible };
+}
+
+export function validateImageTensor(image: ImageTensor): boolean {
+  return Number.isInteger(image.width) && image.width > 0
+    && Number.isInteger(image.height) && image.height > 0
+    && image.rgba instanceof Uint8Array
+    && image.rgba.length === image.width * image.height * 4;
+}
+
+export function validateMaskRaster(mask: MaskRaster, expectedWidth?: number, expectedHeight?: number): boolean {
+  return Number.isInteger(mask.width) && mask.width > 0
+    && Number.isInteger(mask.height) && mask.height > 0
+    && mask.data instanceof Uint8Array
+    && mask.data.length === mask.width * mask.height
+    && (expectedWidth === undefined || mask.width === expectedWidth)
+    && (expectedHeight === undefined || mask.height === expectedHeight);
+}
+
+export function validatePrediction(prediction: ModelPrediction, image: ImageTensor): boolean {
+  if (!prediction.id || !prediction.task) return false;
+  if (prediction.score !== undefined && (!Number.isFinite(prediction.score) || prediction.score < 0 || prediction.score > 1)) return false;
+  if (prediction.mask && !validateMaskRaster(prediction.mask, image.width, image.height)) return false;
+  if (prediction.box) {
+    const { x, y, width, height } = prediction.box;
+    if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0
+      || x < 0 || y < 0 || x + width > image.width || y + height > image.height) return false;
+  }
+  return true;
+}
