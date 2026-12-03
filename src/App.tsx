@@ -472,7 +472,7 @@ function StandaloneAnnotate() {
 }
 
 function App() {
-  const pathname = window.location.pathname.replace(/\\/+$/, "");
+  const pathname = window.location.pathname.split("/").filter(Boolean).join("/");
   if (pathname.split("/").pop() === "sam2-lab") return <Sam2Lab />;
   return isStandaloneAnnotateRoute() ? <StandaloneAnnotate /> : <DashboardApp />;
 }
