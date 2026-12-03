@@ -121,6 +121,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Define an architecture-neutral model provider contract, prediction types, raster-mask transport, and adapter lifecycle.
 - [x] Add a model registry that verifies code, weights, training-data and runtime evidence; permissive adapters are the default and reviewed copyleft adapters require explicit opt-in.
 - [x] Document model licensing policy, candidate evaluation gates, runtime boundaries, and lossless mask requirements.
+- [x] Add a repeatable adapter benchmark harness for initialization and inference latency/output validation.
 - [ ] Verify exact RF-DETR Seg and SAM 2 checkpoint/data/runtime licenses before enabling either integration.
 - [ ] Benchmark RF-DETR Seg for class-aware automatic instance masks and SAM 2 for point/box-prompted interactive masks.
 - [ ] Evaluate ONNX Runtime Web, WebGPU/WASM operator coverage, worker isolation, and model memory/latency.
