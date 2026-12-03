@@ -18,9 +18,38 @@ maskforge should let a researcher or team manage the complete computer-vision da
 8. Track experiments, checkpoints, and model versions.
 9. Export datasets and models for external workflows.
 
+## Primary product objective: semi-supervised segmentation
+
+The central product goal is not simply to run pretrained models over images and collect their masks. maskforge should ultimately let users train a segmentation model from a relatively small, trusted labelled training set while also learning from a separate pool of unlabelled training images.
+
+The intended workflow is:
+
+1. Prepare a dataset and assign images to train, validation, and test splits.
+2. Within the **training split**, distinguish trusted labelled images from unlabelled images.
+3. Train an initial segmentation model using the human-labelled training subset.
+4. Use a supported semi-supervised method to learn from the unlabelled training subset. Depending on the chosen method, this may include teacher–student consistency, pseudo-label generation, confidence filtering, or iterative self-training.
+5. Evaluate checkpoints against the labelled validation split and select models without using test data.
+6. Run final evaluation against the held-out test split only after model selection is complete.
+7. Record the experiment, dataset version, model configuration, pseudo-label policy, metrics, and artifacts so the process can be reproduced.
+
+**Split isolation is mandatory:** validation and test images are not part of the unlabelled training pool. They must not contribute to gradient updates, pseudo-label selection, or iterative training. The test split remains untouched until final evaluation.
+
+The initial target is a reproducible baseline-to-semi-supervised experiment: compare a model trained only on labelled training images with one trained using the same labelled subset plus the unlabelled training pool. Report metrics on the same fixed validation/test protocol.
+
+### Supporting capability: model-assisted annotation
+
+Interactive model assistance in Annotation Studio is a useful supporting workflow, not a substitute for semi-supervised training and not a prerequisite that should indefinitely delay it. SAM-style point/box prompting, YOLO-seg instance proposals, and semantic segmentation models can help humans create or correct labels and can provide candidate pseudo-labels where appropriate. A pretrained model generating a mask for one prompted image does **not** by itself mean that the model has learned from the user's dataset.
+
+Keep the two workflows connected through shared model adapters, lossless raster masks, dataset identities, and annotation provenance, but preserve their distinct purposes:
+
+- **Assisted annotation:** a human prompts or reviews a model prediction for an image.
+- **Semi-supervised training:** a training process learns from labelled and unlabelled training data using an explicit learning objective and reproducible experiment configuration.
+
 The core learning cycle is:
 
-`Unlabelled images → model inference → candidate pseudo-labels → human review/correction → reviewed training data → model training → evaluation → next iteration`
+`Labelled training images + unlabelled training images → semi-supervised training → validation-based model selection → final test evaluation`
+
+An optional human-in-the-loop refinement cycle can then use the trained model to propose masks, collect corrections, create a new dataset version, and start another recorded experiment.
 
 ## Workspace and data model
 
@@ -96,15 +125,33 @@ Keep the test set isolated from training and pseudo-label selection to avoid eva
 
 ## Model and training architecture
 
-Separate browser inference from resource-intensive training.
+Separate browser inference from resource-intensive training. Keep the provider layer architecture-neutral so users can select among eligible model families (for example, class-aware detection/instance segmentation and promptable SAM-style segmentation) without changing the annotation workflow.
+
+### Model licensing and integration policy
+
+maskforge follows a permissively licensed core with optional, explicitly reviewed copyleft model integrations. The model registry accepts approved permissive software licenses by default; GPL/AGPL-family integrations require explicit opt-in and a documented compliance review. This does not mean AGPL models are prohibited: their obligations must be understood before deciding how the integration is packaged and distributed.
+
+Review implementation code, exact checkpoint/weights, training-data/content terms and runtime dependencies independently. Unknown, non-commercial, research-only or otherwise incompatible terms block an integration. Record SPDX identifiers where applicable, authoritative source URLs and verification dates. Content licenses such as CC BY must be evaluated as content terms, not software licenses. This policy does not select or change the repository's own license.
+
+RF-DETR Seg and SAM 2 are initial permissive evaluation candidates, not enabled dependencies. Ultralytics YOLO remains an optional AGPL candidate. Verify exact artifacts and integration boundaries before distribution or activation.
+
+### Common model provider contract
+
+The provider contract lives in `src/features/models`. It defines model descriptors, tasks, runtime capabilities, lifecycle methods, source-sized RGBA inputs, prompts, predictions, and raster masks. The registry enforces license evidence and explicit copyleft opt-in. Inference engines remain optional until an actual exported checkpoint is benchmarked in the target browser environment.
+
+Keep masks as lossless raster data at the inference/review boundary. A single polygon cannot represent every mask: disconnected components, interior holes and thin structures must survive. Any vector conversion must explicitly preserve multiple rings/holes or report conversion loss. Store model/version, runtime, prompt and inference configuration with every suggestion.
+
+### Benchmark harness
+
+`benchmarkModelAdapter` provides repeatable adapter-level measurements using a fixed image/request: initialization time, warm-up runs, per-run inference latency, median/p95 latency, prediction counts, invalid-output counts and images per second. It does not claim to measure model download time, browser/GPU memory, runtime operator coverage or segmentation quality. Those require target-browser instrumentation and a labelled validation dataset. The caller owns adapter disposal.
 
 ### Browser-side inference
 
-- Define a model-adapter interface independent of any one architecture.
-- Evaluate ONNX Runtime Web for supported inference workloads.
+- Evaluate ONNX Runtime Web for supported inference workloads, including WebGPU and WASM fallback.
+- Isolate inference in a Web Worker where supported; provide cancellation and deterministic resource cleanup.
 - Load compatible models and run inference on selected images or batches.
-- Convert model outputs into candidate geometry compatible with maskforge's vector-first annotation model.
-- Surface confidence, model version, and inference metadata to the review UI.
+- Convert outputs into lossless candidate masks and task-specific metadata before optional vector conversion.
+- Surface confidence, model version and inference provenance to the review UI.
 
 ### Training and evaluation
 
@@ -182,4 +229,6 @@ The exact deployment model (external training service, self-hosted trainer, or b
 
 ## Immediate next step
 
-Complete **Milestone 1 — Dataset management** before beginning ONNX integration or semi-supervised training. Reliable dataset identity, splits, snapshots, and annotation provenance are prerequisites for trustworthy model-assisted learning.
+Dataset and annotation foundations are already substantially implemented in the current development branch. Do not reopen those completed milestones without a demonstrated defect. First, finish the **native raster-mask annotation foundation** so masks from SAM, YOLO-seg, and trained segmentation models can be stored, edited, reviewed, and exported without lossy polygon conversion. Then prioritize the **semi-supervised training workflow**: define labelled and unlabelled pools inside the training split, establish a reproducible supervised baseline, add a first semi-supervised training method, and evaluate it with strict validation/test isolation.
+
+Continue model-assisted annotation as a supporting capability where it materially helps label creation and review. Do not let optional interactive-assistance polish become a blocker for the training engine. YOLO-seg and other model families remain candidates for task-appropriate detection/instance/semantic segmentation experiments; select training methods and adapters according to the task rather than assuming one architecture fits every segmentation type.

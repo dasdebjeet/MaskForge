@@ -1,7 +1,8 @@
 import type { AnnotationClass, AnnotationRecord, DatasetRecord, DatasetExportRecord, DatasetSplit, DatasetSplitConfig, ImagePreviewRecord, ImageRecord, ProjectDatasetLink, ProjectRecord, StoredAnnotationRecord } from "../features/datasets/types";
+import { validatePredictionCandidate, type PredictionCandidate, type PredictionReviewStatus } from "../features/models/modelTypes";
 
 const DATABASE_NAME = "maskforge-local";
-const DATABASE_VERSION = 6;
+const DATABASE_VERSION = 7;
 let databasePromise: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -42,6 +43,9 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains("projectImageWorkflow")) {
         db.createObjectStore("projectImageWorkflow", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("modelPredictions")) {
+        db.createObjectStore("modelPredictions", { keyPath: "id" });
       }
       if (!db.objectStoreNames.contains("datasetExports")) {
         const exports = db.createObjectStore("datasetExports", { keyPath: "id" });
@@ -950,5 +954,86 @@ export async function getDatasetExports(datasetId: string): Promise<DatasetExpor
     const request = db.transaction("datasetExports", "readonly").objectStore("datasetExports").index("datasetId").getAll(datasetId);
     request.onsuccess = () => resolve((request.result as DatasetExportRecord[]).sort((a, b) => b.createdAt - a.createdAt));
     request.onerror = () => reject(request.error ?? new Error("Could not load dataset export history."));
+  });
+}
+
+
+/** Persist one model suggestion without modifying the human annotation record. */
+export async function savePredictionCandidate(candidate: PredictionCandidate): Promise<void> {
+  if (!validatePredictionCandidate(candidate)) throw new Error("The model prediction candidate is invalid.");
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("modelPredictions", "readwrite");
+    tx.objectStore("modelPredictions").put(candidate);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not save the model prediction."));
+    tx.onabort = () => reject(tx.error ?? new Error("Model prediction save was aborted."));
+  });
+}
+
+/** Load suggestions for one project/image pair, newest first. */
+export async function getPredictionCandidates(imageId: string, projectId: string): Promise<PredictionCandidate[]> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("modelPredictions", "readonly").objectStore("modelPredictions").getAll();
+    request.onsuccess = () => resolve((request.result as PredictionCandidate[])
+      .filter(candidate => candidate.imageId === imageId && candidate.projectId === projectId)
+      .sort((a, b) => b.createdAt - a.createdAt));
+    request.onerror = () => reject(request.error ?? new Error("Could not load model predictions."));
+  });
+}
+
+/** Record a human review decision while retaining the original model output. */
+export async function updatePredictionCandidateReview(
+  candidateId: string,
+  projectId: string,
+  status: PredictionReviewStatus,
+  acceptedAnnotationIds: string[] = [],
+): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("modelPredictions", "readwrite");
+    const store = tx.objectStore("modelPredictions");
+    const request = store.get(candidateId);
+    let failure: Error | undefined;
+    request.onsuccess = () => {
+      const candidate = request.result as PredictionCandidate | undefined;
+      if (!candidate || candidate.projectId !== projectId) {
+        failure = new Error("The model prediction could not be found in this project.");
+        tx.abort();
+        return;
+      }
+      const reviewed = status === "pending" ? undefined : Date.now();
+      const updated: PredictionCandidate = {
+        ...candidate,
+        status,
+        reviewedAt: reviewed,
+        acceptedAnnotationIds: status === "accepted" || status === "corrected"
+          ? [...new Set(acceptedAnnotationIds)]
+          : undefined,
+      };
+      if (!validatePredictionCandidate(updated)) {
+        failure = new Error("The model prediction review update is invalid.");
+        tx.abort();
+        return;
+      }
+      store.put(updated);
+    };
+    request.onerror = () => { failure = request.error ?? new Error("Could not load the model prediction."); tx.abort(); };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(failure ?? tx.error ?? new Error("Could not update the model prediction review."));
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error("Model prediction review update was aborted."));
+  });
+}
+
+/** Remove a candidate explicitly; rejecting a suggestion should normally retain its audit record. */
+export async function deletePredictionCandidate(candidateId: string): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("modelPredictions", "readwrite");
+    tx.objectStore("modelPredictions").delete(candidateId);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not delete the model prediction."));
+    tx.onabort = () => reject(tx.error ?? new Error("Model prediction deletion was aborted."));
   });
 }

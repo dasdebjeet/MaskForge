@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { CircleMinus, CirclePlus, Scan } from "lucide-react";
+import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
+import type { ImportedImage } from "../datasets/types";
+import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
+
+type CanvasRect = { x: number; y: number; scale: number };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; embedded?: boolean; open?: boolean; onClose?: () => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; rasterToolbar?: ReactNode };
+type PromptPoint = { x: number; y: number; label: 0 | 1 };
+type PromptBox = { x1: number; y1: number; x2: number; y2: number };
+type WorkerReply = { id: number; type: string; message?: string; backend?: "webgpu" | "wasm"; encoderMs?: number; inferenceMs?: number; mask?: Uint8Array; width?: number; height?: number; score?: number; bytes?: number; totalBytes?: number };
+type Phase = "idle" | "loading" | "encoding" | "ready" | "error";
+const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
+const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
+
+export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = false, open: openProp, onClose, canvasRect, viewport, rasterToolbar }: Props) {
+  const workerRef = useRef<Worker | null>(null);
+  const requestId = useRef(0);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dragStart = useRef<{x:number;y:number}|null>(null);
+  const panelDragStart = useRef<{x:number;y:number;originX:number;originY:number}|null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const [panelOffset,setPanelOffset] = useState({x:0,y:0});
+  const [internalOpen,setInternalOpen] = useState(false);
+  const open = embedded ? Boolean(openProp) : internalOpen;
+  const setOpen = (next: boolean | ((value: boolean) => boolean)) => { const value = typeof next === "function" ? next(open) : next; setInternalOpen(value); if (!value) onClose?.(); };
+  const [imageUrl,setImageUrl] = useState("");
+  const [size,setSize] = useState({width:0,height:0});
+  const [phase,setPhase] = useState<Phase>("idle");
+  const [encoded,setEncoded] = useState(false);
+  const [backend,setBackend] = useState<"webgpu"|"wasm"|null>(null);
+  const [progress,setProgress] = useState(0);
+  const [status,setStatus] = useState("Load SAM 2.1 to begin.");
+  const [error,setError] = useState("");
+  const [points,setPoints] = useState<PromptPoint[]>([]);
+  const [box,setBox] = useState<PromptBox|null>(null);
+  const [mode,setMode] = useState<"positive"|"negative"|"box">("positive");
+  const [mask,setMask] = useState<Uint8Array|null>(null);
+  const [score,setScore] = useState<number|null>(null);
+  const [candidates,setCandidates] = useState<PredictionCandidate[]>([]);
+  const [busy,setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try { setCandidates(await getPredictionCandidates(image.id,projectId)); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load saved suggestions."); }
+  },[image.id,projectId]);
+
+  useEffect(()=>{ void refresh(); },[refresh]);
+  useEffect(()=>{
+    if(!open)return;
+    let cancelled=false;
+    let url="";
+    let worker:Worker|undefined;
+    void getOriginalImage(image.id).then(async blob=>{
+      if(!blob)throw new Error("The original image is unavailable in local storage.");
+      if(cancelled)return;
+      url=URL.createObjectURL(blob);setImageUrl(url);
+      worker=new Worker(new URL("./sam21.worker.ts",import.meta.url),{type:"module"});
+      workerRef.current=worker;
+      worker.onmessage=(event:MessageEvent<WorkerReply>)=>{
+        const reply=event.data;
+        if(reply.type==="progress"){setProgress(reply.totalBytes?Math.round((reply.bytes??0)/reply.totalBytes*100):0);setStatus(reply.message??"Loading model…");}
+        else if(reply.type==="ready"){setBackend(reply.backend??null);setPhase("ready");setProgress(100);setStatus("SAM 2.1 ready. Encode this image to start prompting.");}
+        else if(reply.type==="encoded"){setEncoded(true);setPhase("ready");setStatus("Image encoded. Add foreground/background points or a box.");}
+        else if(reply.type==="mask"){setMask(reply.mask??null);setScore(reply.score??null);setStatus("Prediction ready. Save it as a review candidate.");}
+        else if(reply.type==="error"){setError(reply.message??"SAM 2.1 inference failed.");setPhase("error");setStatus("Inference failed.");}
+      };
+      worker.onerror=e=>{setError(e.message||"The model worker stopped.");setPhase("error");};
+      setPhase("idle");setEncoded(false);setError("");setStatus("Original image loaded. Load the model when ready.");
+    }).catch(reason=>setError(reason instanceof Error?reason.message:"Could not load the original image."));
+    return ()=>{cancelled=true;if(worker){worker.postMessage({id:++requestId.current,type:"dispose"});worker.terminate();}workerRef.current=null;if(url)URL.revokeObjectURL(url);setImageUrl("");setPhase("idle");setEncoded(false);setMask(null);};
+  },[open,image.id]);
+
+  useEffect(()=>{
+    const canvas=canvasRef.current;
+    if(!canvas||!embedded||!open||!viewport?.width||!viewport.height||!canvasRect||!size.width||!size.height)return;
+    const dpr=window.devicePixelRatio||1;
+    canvas.width=Math.max(1,Math.round(viewport.width*dpr));canvas.height=Math.max(1,Math.round(viewport.height*dpr));
+    const ctx=canvas.getContext("2d");if(!ctx)return;
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,viewport.width,viewport.height);
+    ctx.setTransform(dpr*canvasRect.scale,0,0,dpr*canvasRect.scale,dpr*canvasRect.x,dpr*canvasRect.y);
+    if(mask&&mask.length===size.width*size.height){
+      const rgba=new Uint8ClampedArray(mask.length*4);
+      for(let i=0;i<mask.length;i++)if(mask[i]){rgba[i*4]=255;rgba[i*4+1]=112;rgba[i*4+2]=72;rgba[i*4+3]=115;}
+      const maskCanvas=document.createElement("canvas");maskCanvas.width=size.width;maskCanvas.height=size.height;
+      const maskContext=maskCanvas.getContext("2d");if(maskContext){maskContext.putImageData(new ImageData(rgba,size.width,size.height),0,0);ctx.drawImage(maskCanvas,0,0);}
+    }
+    ctx.lineWidth=Math.max(2,2/canvasRect.scale);ctx.strokeStyle="#f4d7c9";
+    if(box)ctx.strokeRect(box.x1,box.y1,box.x2-box.x1,box.y2-box.y1);
+    points.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(5,5/canvasRect.scale),0,Math.PI*2);ctx.fillStyle=p.label?"#77d69a":"#ef7777";ctx.fill();ctx.strokeStyle="#17191d";ctx.stroke();});
+  },[mask,points,box,size,embedded,open,canvasRect,viewport]);
+
+  function send(type:string,payload:Record<string,unknown>={}){workerRef.current?.postMessage({id:++requestId.current,type,...payload});}
+  function loadModel(){setError("");setPhase("loading");setStatus("Loading SAM 2.1 Tiny model assets…");send("init");}
+  async function encode(){
+    const image=imageRef.current;if(!image||!image.complete||!image.naturalWidth)return;
+    setPhase("encoding");setStatus("Computing image embedding…");
+    try{const bitmap=await createImageBitmap(image);workerRef.current?.postMessage({id:++requestId.current,type:"encode",bitmap},[bitmap]);}
+    catch(reason){setError(reason instanceof Error?reason.message:"Could not encode the image.");setPhase("error");}
+  }
+  function decode(nextPoints:PromptPoint[],nextBox:PromptBox|null){setPoints(nextPoints);setBox(nextBox);setStatus("Running prompt decoder…");send("decode",{points:nextPoints,box:nextBox,width:size.width,height:size.height});}
+  function coordinates(event:PointerEvent<HTMLCanvasElement>){const bounds=event.currentTarget.getBoundingClientRect();if(embedded&&canvasRect)return{x:Math.max(0,Math.min(size.width,(event.clientX-bounds.left-canvasRect.x)/canvasRect.scale)),y:Math.max(0,Math.min(size.height,(event.clientY-bounds.top-canvasRect.y)/canvasRect.scale))};return{x:Math.max(0,Math.min(size.width,(event.clientX-bounds.left)*size.width/bounds.width)),y:Math.max(0,Math.min(size.height,(event.clientY-bounds.top)*size.height/bounds.height))};}
+  function pointerDown(event:PointerEvent<HTMLCanvasElement>){if(phase!=="ready"||!encoded||!size.width)return;if(mode==="box"){dragStart.current=coordinates(event);event.currentTarget.setPointerCapture(event.pointerId);}}
+  function pointerUp(event:PointerEvent<HTMLCanvasElement>){
+    if(phase!=="ready"||!encoded||!size.width)return;const p=coordinates(event);
+    if(mode==="box"&&dragStart.current){const s=dragStart.current;dragStart.current=null;const b={x1:Math.min(s.x,p.x),y1:Math.min(s.y,p.y),x2:Math.max(s.x,p.x),y2:Math.max(s.y,p.y)};if(b.x2-b.x1>4&&b.y2-b.y1>4)decode(points,b);return;}
+    if(mode!=="box")decode([...points,{...p,label:mode==="negative"||event.button===2?0:1}],box);
+  }
+  function clearPrompts(){setPoints([]);setBox(null);setMask(null);setScore(null);setStatus("Prompts cleared.");}
+  async function saveCandidate(){
+    if(!mask||mask.length!==size.width*size.height)return;
+    setBusy(true);setError("");
+    try{
+      const prompts:ModelPrompt[]=[...points.map(p=>({type:"point" as const,x:p.x,y:p.y,label:p.label?"foreground" as const:"background" as const})),...(box?[{type:"box" as const,x:box.x1,y:box.y1,width:box.x2-box.x1,height:box.y2-box.y1}]:[])];
+      const candidate:PredictionCandidate={id:crypto.randomUUID(),projectId,imageId:image.id,modelId:"sam2.1-hiera-tiny-onnx",modelName:"SAM 2.1 Tiny",modelVersion:"evo-sam2.1-onnx:b3234dc",runtime:backend==="webgpu"?"browser-webgpu":"browser-wasm",prediction:{id:crypto.randomUUID(),task:"promptable-segmentation",mask:{width:size.width,height:size.height,data:mask.slice()},score:score??undefined,metadata:{backend:backend??"unknown",inference:"onnx-runtime-web"}},prompts,status:"pending",createdAt:Date.now()};
+      await savePredictionCandidate(candidate);await refresh();setStatus("Saved as a pending review candidate.");
+    }catch(reason){setError(reason instanceof Error?reason.message:"Could not save the prediction.");}
+    finally{setBusy(false);}
+  }
+  async function review(candidate:PredictionCandidate,status:"accepted"|"rejected"){
+    setBusy(true);setError("");
+    try{
+      const annotationIds = status === "accepted" ? [await onAccept(candidate)] : [];
+      await updatePredictionCandidateReview(candidate.id,projectId,status,annotationIds);
+      await refresh();
+    }catch(reason){setError(reason instanceof Error?reason.message:"Could not update the review decision.");}
+    finally{setBusy(false);}
+  }
+
+  return <>
+    {embedded&&open&&imageUrl&&<img ref={imageRef} src={imageUrl} alt="" onLoad={e=>setSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})} style={{display:"none"}}/>}
+    {embedded&&open&&<canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e=>e.preventDefault()} className="sam2-shared-canvas" style={{pointerEvents:phase==="ready"&&encoded?"auto":"none"}} aria-label="SAM 2.1 prompt layer"/>}
+    {!embedded&&<div className="sam2-review-entry"><button className="studio-tool-button" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>✦ {open?"Close AI assist":"AI assist · SAM 2.1"}</button></div>}
+    {open&&<section ref={panelRef} role={embedded?"region":"dialog"} aria-label="SAM 2.1 assisted annotation" className={embedded?"sam2-floating-toolkit":undefined} style={{...panel,margin:embedded?0:"10px 0",display:"grid",gap:12,minWidth:0,overflowY:"auto",...(embedded?{transform:`translate(${panelOffset.x}px, ${panelOffset.y}px)`}:{})}}>
+      <header className={embedded?"sam2-toolkit-header":undefined} onPointerDown={embedded?event=>{if((event.target as HTMLElement).closest("button"))return;event.currentTarget.setPointerCapture(event.pointerId);panelDragStart.current={x:event.clientX,y:event.clientY,originX:panelOffset.x,originY:panelOffset.y};}:undefined} onPointerMove={embedded?event=>{const start=panelDragStart.current;if(!start)return;const panelElement=panelRef.current;if(!panelElement)return;const parent=panelElement.parentElement;if(!parent)return;const maxX=Math.max(0,parent.clientWidth-panelElement.offsetLeft-panelElement.offsetWidth);const maxY=Math.max(0,parent.clientHeight-panelElement.offsetTop-panelElement.offsetHeight);setPanelOffset({x:Math.min(maxX,Math.max(-panelElement.offsetLeft,start.originX+event.clientX-start.x)),y:Math.min(maxY,Math.max(-panelElement.offsetTop,start.originY+event.clientY-start.y))});}:undefined} onPointerUp={embedded?()=>{panelDragStart.current=null;}:undefined} onPointerCancel={embedded?()=>{panelDragStart.current=null;}:undefined} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        <div><strong style={{fontSize:13}}>✦ AI TOOLKIT <span style={{color:"#f0a184"}}>·</span> SAM 2.1</strong><div style={{fontSize:10,color:"#9299a3",marginTop:4}}>Drag this header to reposition · prompts are drawn on the canvas</div></div>
+        <button style={button} onClick={()=>setOpen(false)}>Close</button>
+      </header>
+      <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+        <button style={button} onClick={loadModel} disabled={phase==="loading"||phase==="encoding"}>Load model</button>
+        <button style={button} onClick={()=>void encode()} disabled={phase!=="ready"||!imageUrl||!!mask}>Encode image</button>
+        <button style={button} onClick={clearPrompts} disabled={!points.length&&!box&&!mask}>Clear prompts</button>
+        <button style={{...button,borderColor:"#8d5b4a"}} onClick={()=>void saveCandidate()} disabled={!mask||busy}>Save suggestion</button>
+      </div>
+      {!embedded&&<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 190px",gap:12,alignItems:"start"}}>
+        <div style={{position:"relative",background:"#111419",borderRadius:5,overflow:"hidden",lineHeight:0,minHeight:120}}>
+          {imageUrl&&<><img ref={imageRef} src={imageUrl} alt={image.name} onLoad={e=>setSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})} style={{display:"block",width:"100%",height:"auto"}}/><canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onContextMenu={e=>e.preventDefault()} style={{position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:phase==="ready"?"crosshair":"default"}}/></>}
+        </div>
+        <aside style={{display:"grid",gap:7}}>
+          {(["positive","negative","box"] as const).map(item=><button key={item} style={{...button,borderColor:mode===item?"#ff7048":"#3b414a",color:mode===item?"#ffd1c2":"#a8adb5"}} onClick={()=>setMode(item)}>{item==="positive"?"+ Foreground":item==="negative"?"− Background":"Box prompt"}</button>)}
+          <div role="status" style={{fontSize:10,lineHeight:1.5,color:"#b8bec6"}}>{status}</div>
+          {phase==="loading"&&<div style={{height:4,background:"#343941",borderRadius:4,overflow:"hidden"}}><div style={{height:"100%",width:progress+"%",background:"#ff7048"}}/></div>}
+          <div style={{fontSize:10,color:"#9299a3"}}>Backend: {backend?.toUpperCase()??"not loaded"}<br/>Mask score: {score===null?"—":score.toFixed(3)}<br/>Image: {size.width?size.width+" × "+size.height:"loading"}</div>
+        </aside>
+      </div>}
+      {embedded&&<><div className="sam2-toolkit-section"><span className="sam2-toolkit-kicker">PROMPT OPERATION</span><div className="sam2-prompt-modes">{(["positive","negative","box"] as const).map(item=><button key={item} className={mode===item?"active":""} onClick={()=>setMode(item)}>{item==="positive"?<CirclePlus size={14}/>:item==="negative"?<CircleMinus size={14}/>:<Scan size={14}/>}<span>{item==="positive"?"Positive Point":item==="negative"?"Negative Point":"Bounding Box"}</span></button>)}</div><div className="sam2-toolkit-status" role="status">{status}</div>{phase==="loading"&&<div className="sam2-toolkit-progress"><span style={{width:progress+"%"}}/></div>}<div className="sam2-toolkit-meta"><span>BACKEND <b>{backend?.toUpperCase()??"NOT LOADED"}</b></span><span>MASK SCORE <b>{score===null?"—":score.toFixed(3)}</b></span><span>IMAGE <b>{size.width?size.width+" × "+size.height:"LOADING"}</b></span></div></div>{embedded&&rasterToolbar&&<section className="sam2-toolkit-section sam2-raster-edit-section"><span className="sam2-toolkit-kicker">RASTER MASK EDITING</span>{rasterToolbar}</section>}<div className="sam2-toolkit-hint">Click to add a prompt point. Switch to Box prompt and drag to define an object region. The mask preview tracks canvas zoom and pan.</div></>}
+      <div style={{borderTop:"1px solid #343941",paddingTop:10,display:"grid",gap:7}}>
+        <strong style={{fontSize:11}}>Saved suggestions · {candidates.length}</strong>
+        {candidates.length===0?<span style={{fontSize:10,color:"#858c96"}}>No suggestions saved for this image yet.</span>:candidates.map(candidate=><div key={candidate.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"8px 0",borderBottom:"1px solid #2b3037"}}>
+          <div style={{fontSize:10}}><strong>{candidate.modelName}</strong><div style={{color:"#9299a3",marginTop:3}}>{new Date(candidate.createdAt).toLocaleString()} · {candidate.prediction.score===undefined?"score unavailable":"score "+candidate.prediction.score.toFixed(3)} · {candidate.status}</div></div>
+          {candidate.status==="pending"?<div style={{display:"flex",gap:5}}><button style={button} disabled={busy} onClick={()=>void review(candidate,"accepted")}>Accept</button><button style={button} disabled={busy} onClick={()=>void review(candidate,"rejected")}>Reject</button></div>:<span style={{fontSize:10,color:candidate.status==="accepted"?"#9cc9a6":"#d19b91"}}>{candidate.status.toUpperCase()}</span>}
+        </div>)}
+      </div>
+      <p style={{fontSize:10,color:"#818894",lineHeight:1.5,margin:0}}>Accept creates a native raster-mask annotation in the editor using the currently active class, preserving exact pixels and model provenance. The mask remains raster data; it is not polygonized. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
+      {error&&<div role="alert" style={{fontSize:10,color:"#f09b8e"}}>{error}</div>}
+    </section>}
+  </>;
+}

@@ -1,6 +1,36 @@
 # Changelog
 
 ## Unreleased
+- Move the single-image raster-mask editing controls into the floating AI Assist toolkit under a dedicated Raster Mask Editing section, removing the separate canvas toolbar.
+- Add single-image raster-mask selection, pixel-preserving move/delete, brush/erase refinement, and independent raster-mask undo/redo controls in Annotation Canvas.
+- Move AI Assist to a topbar trigger that opens a draggable floating toolkit over the annotation canvas. Add in-toolkit foreground, background and box prompt modes, status, backend and mask-score details while keeping the canvas prompt overlay aligned with zoom and pan.
+
+### Added
+- Add first-class native raster-mask annotations for accepted SAM 2.1 predictions. Persist source-sized mask bytes, class/instance identity and model provenance in image annotation records; render class-coloured overlays in Annotation Studio and preserve masks across project class merge/delete operations.
+- Add an in-editor SAM 2.1 assisted-annotation panel that runs the existing worker against the project's stored original image, supports foreground/background points and box prompts, previews raster masks, and saves provenance-rich pending candidates. Add per-candidate accept/reject review actions while keeping candidate masks separate from trusted annotations.
+- Add a separate IndexedDB model-prediction store and a reviewable candidate contract carrying project/image scope, model/version/runtime provenance, prompt inputs, and pending/accepted/rejected/corrected states. Preserve raster masks and original model output independently from trusted annotations.
+- Add an isolated BiSeNet face-parsing browser experiment at `/sam2-lab?mode=face-parsing`. Users supply a local ONNX checkpoint; inference runs in a worker with WebGPU/WASM fallback, square source-resolution crop selection, and a composite facial mask that excludes neck, hair, clothing and background classes. Document the upstream model and training-data licensing caveat; no weights are bundled and no annotations are persisted.
+
+### Fixed
+- Publish a direct-access GitHub Pages fallback for `/sam2-lab`, so opening or refreshing the experimental route does not return 404.
+
+### Added
+- Add an isolated SAM 2.1 Tiny browser lab at `/sam2-lab` with worker-based ONNX inference, WebGPU-first/WASM-fallback session loading, point and box prompts, mask preview, and basic latency reporting. Model files and ONNX Runtime are loaded on demand; this is a feasibility experiment and does not write annotations.
+
+### Added
+- Add a repeatable model-adapter benchmark harness reporting initialization time, inference latency percentiles, throughput, and invalid prediction counts.
+
+### Improved
+- Align the development plan with the permissive-core/optional-copyleft policy and remove duplicate browser-inference planning.
+
+### Improved
+- Adopt a permissively licensed maskforge core with optional, explicitly reviewed copyleft model integrations; distinguish software licenses from training-data/content terms.
+- Add an explicit copyleft opt-in to model adapter registration and list Ultralytics YOLO as an optional AGPL candidate pending exact checkpoint, dataset, runtime and integration review.
+- Record the upstream license review for RF-DETR Seg and SAM 2, while keeping candidates blocked until outstanding dataset/runtime terms are verified.
+
+### Added
+- Establish a model-provider foundation with architecture-neutral adapter contracts, prediction metadata, source-sized raster-mask transport, and license checks covering code, weights, training data, and runtime terms.
+- Document model integration policy, RF-DETR Seg, SAM 2 and optional Ultralytics YOLO evaluation candidates, runtime/benchmark gates, and lossless mask handling.
 
 ### Fixed
 - Avoid redrawing the source image on every vector drag frame, improving annotation selection and movement responsiveness.

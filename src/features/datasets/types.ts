@@ -11,7 +11,27 @@ export type ImportedImage = Omit<ImagePreviewRecord, "thumbnail"> & { thumbnailU
 export type AnnotationClass = { id: string; value: number; name: string; color: string };
 export type PolygonAnnotation = { id: string; classValue: number; instanceId?: string; points: { x: number; y: number }[] };
 export type AnnotationInstance = { id: string; value: number; classValue: number; name: string };
-export type AnnotationRecord = { id: string; projectId?: string; imageId: string; width: number; height: number; classes: AnnotationClass[]; mask?: ArrayBuffer; instanceMask?: ArrayBuffer; instances?: AnnotationInstance[]; polygons?: PolygonAnnotation[]; vectorObjects?: import("../annotation/vectorGeometry").VectorAnnotation[]; updatedAt: number };
+
+/** Lossless, source-image-sized raster annotation with model provenance. */
+export type RasterMaskAnnotation = {
+  id: string;
+  classId: string;
+  classValue: number;
+  instanceId: string;
+  mask: { width: number; height: number; data: Uint8Array };
+  provenance: {
+    predictionId: string;
+    modelId: string;
+    modelName: string;
+    modelVersion: string;
+    runtime: string;
+    score?: number;
+    predictedAt: number;
+  };
+  createdAt: number;
+  updatedAt: number;
+};
+export type AnnotationRecord = { id: string; projectId?: string; imageId: string; width: number; height: number; classes: AnnotationClass[]; mask?: ArrayBuffer; instanceMask?: ArrayBuffer; instances?: AnnotationInstance[]; polygons?: PolygonAnnotation[]; vectorObjects?: import("../annotation/vectorGeometry").VectorAnnotation[]; rasterMasks?: RasterMaskAnnotation[]; updatedAt: number };
 export type LegacyAnnotationRecord = Omit<AnnotationRecord, "mask"> & { mask: Blob };
 export type StoredAnnotationRecord = AnnotationRecord | LegacyAnnotationRecord;
 export type RejectedFile = { name: string; reason: string };
