@@ -5296,3 +5296,253 @@ body {
   .sam2-prompt-modes button { gap:3px; padding-inline:3px; font-size:8px; }
   .sam2-prompt-modes button svg { width:12px; height:12px; flex-basis:12px; }
 }
+
+
+/* AI Assist — professional toolkit refinement */
+.sam2-floating-toolkit {
+  width:min(390px,calc(100% - 32px));
+  max-height:calc(100% - 32px);
+  padding:15px !important;
+  gap:13px !important;
+  border:1px solid #46515b !important;
+  border-radius:10px !important;
+  color:#e6e8e9 !important;
+  background:#1b2229 !important;
+  box-shadow:0 20px 56px #000b,0 2px 8px #0005 !important;
+  backdrop-filter:blur(16px);
+  scrollbar-width:thin;
+  scrollbar-color:#46515b transparent;
+}
+.sam2-toolkit-header {
+  margin:-15px -15px 0;
+  padding:14px 15px;
+  min-height:58px;
+  border-bottom:1px solid #35414b;
+  background:#202a33;
+}
+.sam2-toolkit-brand { gap:11px; }
+.sam2-toolkit-brand-icon {
+  width:34px;
+  height:34px;
+  border-radius:8px;
+  border-color:#805b48;
+  color:#e5a384;
+  background:#382b26;
+}
+.sam2-toolkit-brand strong {
+  color:#edf0f2;
+  font-size:11px;
+  letter-spacing:1px;
+}
+.sam2-toolkit-brand strong span { color:#c59a82; }
+.sam2-toolkit-brand small {
+  margin-top:5px;
+  color:#9aa7b0;
+  font-size:9px;
+  letter-spacing:.1px;
+}
+.sam2-toolkit-close {
+  width:30px;
+  height:30px;
+  border-color:#46545f;
+  border-radius:7px;
+  color:#b9c4cb;
+  background:#27333d;
+  transition:background 140ms ease,border-color 140ms ease,color 140ms ease;
+}
+.sam2-toolkit-section {
+  gap:10px;
+  padding:12px;
+  border:1px solid #35434d;
+  border-radius:8px;
+  background:#172129;
+}
+.sam2-toolkit-kicker {
+  color:#b18b76;
+  font-size:8px;
+  letter-spacing:1.25px;
+}
+.sam2-prompt-modes { gap:7px; }
+.sam2-prompt-modes button {
+  min-height:40px;
+  gap:6px;
+  padding:7px 5px;
+  border:1px solid #40505c;
+  border-radius:6px;
+  color:#c2ccd2;
+  background:#222e37;
+  font-size:9px;
+  font-weight:600;
+  transition:background 140ms ease,border-color 140ms ease,color 140ms ease,transform 140ms ease;
+}
+.sam2-prompt-modes button svg {
+  width:14px;
+  height:14px;
+  flex:0 0 14px;
+  color:#d19a7c;
+}
+.sam2-prompt-modes button:hover {
+  border-color:#8b6855;
+  color:#f0e6df;
+  background:#2d353b;
+}
+.sam2-prompt-modes button.active {
+  border-color:#b17a5d;
+  color:#fff0e8;
+  background:#49352c;
+  box-shadow:inset 0 0 0 1px #b17a5d26,0 0 0 1px #b17a5d12;
+}
+.sam2-prompt-modes button:focus-visible,
+.sam2-toolkit-actions button:focus-visible,
+.sam2-toolkit-close:focus-visible,
+.studio-raster-edit-toolbar button:focus-visible {
+  outline:2px solid #d49b7b;
+  outline-offset:2px;
+}
+.sam2-prompt-guidance {
+  min-height:42px;
+  align-items:flex-start;
+  padding:10px 11px;
+  border:1px solid #35444e;
+  border-radius:6px;
+  color:#bdc8ce;
+  background:#1d2932;
+  font-size:9px;
+  line-height:1.6;
+}
+.sam2-prompt-guidance-icon {
+  display:grid;
+  place-items:center;
+  width:16px;
+  height:16px;
+  flex:0 0 16px;
+  margin-top:1px;
+  border-radius:50%;
+  color:#d9a181;
+  background:#49372d;
+  font-size:10px;
+}
+.sam2-toolkit-progress {
+  height:4px;
+  border-radius:5px;
+  background:#34434d;
+}
+.sam2-toolkit-progress span {
+  border-radius:5px;
+  background:#d18d6c;
+  box-shadow:0 0 10px #d18d6c55;
+}
+.sam2-raster-edit-section .studio-raster-edit-toolbar { gap:7px; }
+.studio-raster-edit-toolbar button {
+  min-height:36px;
+  border:1px solid #40505c;
+  border-radius:6px;
+  color:#c2ccd2;
+  background:#222e37;
+  font-size:9px;
+  font-weight:600;
+  transition:background 140ms ease,border-color 140ms ease,color 140ms ease;
+}
+.studio-raster-edit-toolbar button svg { color:#d19a7c; }
+.studio-raster-edit-toolbar button:hover:not(:disabled),
+.studio-raster-edit-toolbar button.active {
+  border-color:#b17a5d;
+  color:#fff0e8;
+  background:#49352c;
+}
+.studio-raster-edit-toolbar label {
+  padding:9px 2px 1px;
+  color:#aebbc3;
+  font-size:9px;
+}
+.studio-raster-edit-toolbar output { color:#e1c1ac; }
+.sam2-toolkit-actions { gap:8px; }
+.sam2-toolkit-actions button {
+  min-height:38px;
+  border:1px solid #46545f;
+  border-radius:6px;
+  color:#d0d8dd;
+  background:#25323c;
+  font-size:9px;
+  font-weight:650;
+  transition:background 140ms ease,border-color 140ms ease,transform 140ms ease;
+}
+.sam2-toolkit-actions button:hover:not(:disabled) {
+  border-color:#71808a;
+  background:#2c3a44;
+}
+.sam2-toolkit-actions button.primary {
+  border-color:#a86e50;
+  color:#fff4ed;
+  background:#80523d;
+}
+.sam2-toolkit-actions button.primary:hover:not(:disabled) {
+  border-color:#c18868;
+  background:#946147;
+}
+.sam2-toolkit-actions button:disabled { opacity:.42; }
+.sam2-toolkit-hint {
+  padding:0 2px 1px;
+  color:#929fa8;
+  font-size:9px;
+  line-height:1.65;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] {
+  padding-top:12px !important;
+  border-top:1px solid #35414b !important;
+  gap:9px !important;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > strong {
+  color:#dce2e5 !important;
+  font-size:10px !important;
+  font-weight:650 !important;
+  letter-spacing:.2px;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > span {
+  color:#8f9ba4 !important;
+  font-size:9px !important;
+  line-height:1.5;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > div {
+  padding:9px 0 !important;
+  border-bottom:1px solid #2e3942 !important;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > div strong {
+  color:#dce2e5;
+  font-size:9px;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > div div {
+  color:#8f9ba4 !important;
+  font-size:8px !important;
+  line-height:1.6;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] button {
+  min-height:28px;
+  padding:5px 9px !important;
+  border:1px solid #46545f !important;
+  border-radius:5px !important;
+  color:#cbd4d9 !important;
+  background:#25323c !important;
+  font-size:8px !important;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] button:hover:not(:disabled) {
+  border-color:#a7795e !important;
+  color:#fff0e8 !important;
+}
+@media(max-width:760px) {
+  .sam2-floating-toolkit {
+    width:min(380px,calc(100% - 20px));
+    max-height:calc(100% - 20px);
+    padding:12px !important;
+    gap:11px !important;
+  }
+  .sam2-toolkit-header { margin:-12px -12px 0; padding:12px; }
+  .sam2-prompt-modes { gap:5px; }
+  .sam2-prompt-modes button { min-height:38px; gap:4px; padding-inline:3px; font-size:8px; }
+  .sam2-prompt-modes button svg { width:12px; height:12px; flex-basis:12px; }
+  .sam2-toolkit-section { padding:10px; }
+}
+@media(max-width:370px) {
+  .sam2-prompt-modes button { font-size:7px; }
+  .sam2-prompt-modes button svg { width:11px; height:11px; flex-basis:11px; }
+}
