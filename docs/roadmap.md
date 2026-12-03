@@ -123,6 +123,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Document model licensing policy, candidate evaluation gates, runtime boundaries, and lossless mask requirements.
 - [ ] Verify exact RF-DETR Seg and SAM 2 checkpoint/data/runtime licenses before enabling either integration.
 - [ ] Benchmark RF-DETR Seg for class-aware automatic instance masks and SAM 2 for point/box-prompted interactive masks.
+- [x] Add a repeatable adapter-level benchmark harness for initialization, inference latency, throughput, and output validation.
 - [ ] Evaluate ONNX Runtime Web, WebGPU/WASM operator coverage, worker isolation, and model memory/latency.
 - [ ] Implement and test browser inference adapters for the selected eligible checkpoints.
 - [ ] Generate candidate masks with confidence and model/version/prompt provenance.
