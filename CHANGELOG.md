@@ -1,10 +1,13 @@
+# Changelog
+
+## Unreleased
+
+### Improved
 - Add Playwright Chromium browser coverage for core Annotation Studio drawing, selection, deletion, undo/redo, saving and multi-image navigation.
 - Reworked the Dataset sidebar panels with a cleaner card hierarchy, readable collection rows, aligned project access controls, and consistent responsive spacing.
 - Refined all three Dataset sidebar panels (Create Dataset, Dataset Library, and Project Access) with consistent spacing, hierarchy, compact collection cards, and responsive controls.
 - Keep the Dataset workspace's 70/30 main/sidebar split through laptop widths, stacking the sidebar only below 820px.
-# Changelog
 
-## Unreleased
 ### Improved
 - Set the Project Management search field to a consistent 34px height and reorganise project-card actions into a clear guided workflow, resource links, and separated management tools.
 - Restyle the guided Open Studio action as a subtle text link with a refined arrow treatment.
