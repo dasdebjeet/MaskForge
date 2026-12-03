@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- Establish a model-provider foundation with architecture-neutral adapter contracts, prediction metadata, source-sized raster-mask transport, and a permissive-license gate covering code, weights, training data, and runtime terms.
+- Document model integration policy, RF-DETR Seg and SAM 2 evaluation candidates, runtime/benchmark gates, and lossless mask handling.
+
+
 ### Fixed
 - Avoid redrawing the source image on every vector drag frame, improving annotation selection and movement responsiveness.
 - Cache immutable vector geometry bounds for repeated topmost-object hit tests.
