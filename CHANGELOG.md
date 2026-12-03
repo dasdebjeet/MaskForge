@@ -8,8 +8,6 @@
 - Close polygons when the user clicks near the starting vertex or presses Enter; remove duplicate adjacent and terminal vertices before saving polygon geometry.
 
 
-## Unreleased
-
 ### Improved
 - Add Playwright Chromium browser coverage for core Annotation Studio drawing, selection, deletion, undo/redo, saving and multi-image navigation.
 - Reworked the Dataset sidebar panels with a cleaner card hierarchy, readable collection rows, aligned project access controls, and consistent responsive spacing.
