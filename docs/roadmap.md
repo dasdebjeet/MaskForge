@@ -24,7 +24,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Validate project-scoped annotation presence, vector/polygon geometry and class references before dataset export.
 - [x] Detect exact SHA-256 duplicate images assigned across train/validation/test splits.
 - [x] Detect visually near-duplicate images with a thumbnail perceptual hash and surface cross-split leakage with per-image split correction.
-- [x] Create immutable MaskForge dataset snapshots containing original image bytes, SHA-256 checksums, dataset-scoped splits, linked-project class palettes and isolated annotation records.
+- [x] Create immutable maskforge dataset snapshots containing original image bytes, SHA-256 checksums, dataset-scoped splits, linked-project class palettes and isolated annotation records.
 - [x] Persist local export history and allow earlier snapshot bundles to be downloaded again.
 - [x] Add project-scoped, split-aware YOLO detection/instance-segmentation and COCO detection/instance exports with strict geometry, class, bounds, original-file and task-compatibility validation.
 - [x] Export semantic-segmentation datasets as split-aware image/PNG-mask packages with stable 8-bit class IDs, background value 0, vector rasterization, legacy raster-mask conversion, dimension/class validation, documented overlap handling and SHA-256 metadata; classification remains blocked pending image-level labels.
@@ -58,7 +58,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add annotation geometry/class-reference readiness validation and exact-duplicate split-leakage checks.
 - [x] Add task-specific readiness rules for object detection and segmentation; explicitly report classification as unsupported until image-level labels are modeled.
 - [x] Add near-duplicate leakage checks with reviewable similarity groups and split correction controls.
-- [x] Add immutable MaskForge dataset snapshot manifests with source bytes, SHA-256 checksums, splits, linked-project palettes and isolated annotations.
+- [x] Add immutable maskforge dataset snapshot manifests with source bytes, SHA-256 checksums, splits, linked-project palettes and isolated annotations.
 
 - [x] Provide a compact in-studio keyboard shortcut reference modal and a minimal always-visible tool shortcut strip.
 
