@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Add an isolated BiSeNet face-parsing browser experiment at `/sam2-lab?mode=face-parsing`. Users supply a local ONNX checkpoint; inference runs in a worker with WebGPU/WASM fallback, square source-resolution crop selection, and a composite facial mask that excludes neck, hair, clothing and background classes. Document the upstream model and training-data licensing caveat; no weights are bundled and no annotations are persisted.
+
 ### Fixed
 - Publish a direct-access GitHub Pages fallback for `/sam2-lab`, so opening or refreshing the experimental route does not return 404.
 
