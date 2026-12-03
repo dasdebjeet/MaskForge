@@ -99,3 +99,38 @@ test("save annotations and navigate between images", async ({ page }) => {
   await expect(page.locator(".studio-file strong")).toHaveText("studio-first.png");
   await expect(page.locator(".studio-mask-format")).toContainText("VECTOR OBJECTS · 1");
 });
+
+
+test("finish a polygon as a closed editable mask, move it and delete it", async ({ page }) => {
+  await uploadImages(page);
+  const layer = page.locator(".studio-vector-layer");
+  const box = await layer.boundingBox();
+  expect(box).not.toBeNull();
+
+  await page.getByRole("button", { name: "Polygon (P)" }).click();
+  const vertices = [
+    imagePoint(box, 0.32, 0.32),
+    imagePoint(box, 0.62, 0.32),
+    imagePoint(box, 0.58, 0.62),
+    imagePoint(box, 0.34, 0.58),
+  ];
+  for (const vertex of vertices) await page.mouse.click(vertex.x, vertex.y);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".studio-mask-format")).toContainText("VECTOR OBJECTS · 1");
+
+  const polygon = layer.locator("path").first();
+  await expect(polygon).toHaveAttribute("d", /Z$/);
+  const before = await polygon.getAttribute("d");
+
+  await page.getByRole("button", { name: "Select (S)" }).click();
+  const centre = imagePoint(box, 0.47, 0.46);
+  await page.mouse.move(centre.x, centre.y);
+  await page.mouse.down();
+  await page.mouse.move(centre.x + 30, centre.y + 18, { steps: 5 });
+  await page.mouse.up();
+
+  await expect.poll(async () => polygon.getAttribute("d")).not.toBe(before);
+  await expect(page.getByRole("button", { name: "Delete selected" })).toBeEnabled();
+  await page.getByRole("button", { name: "Delete selected" }).click();
+  await expect(page.locator(".studio-mask-format")).toContainText("VECTOR OBJECTS · 0");
+});
