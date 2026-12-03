@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
+import type { ImportedImage } from "../datasets/types";
+import type { MaskRaster, ModelPrompt, PredictionCandidate } from "./modelTypes";
+
+type Props = { image: ImportedImage; projectId: string };
+type PromptPoint = { x: number; y: number; label: 0 | 1 };
+type PromptBox = { x1: number; y1: number; x2: number; y2: number };
+type WorkerReply = { id: number; type: string; message?: string; backend?: "webgpu" | "wasm"; encoderMs?: number; inferenceMs?: number; mask?: Uint8Array; width?: number; height?: number; score?: number; bytes?: number; totalBytes?: number };
+type Phase = "idle" | "loading" | "encoding" | "ready" | "error";
+const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
+const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
+
+export function Sam2AnnotationReview({ image, projectId }: Props) {
+  const workerRef = useRef<Worker | null>(null);
+  const requestId = useRef(0);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dragStart = useRef<{x:number;y:number}|null>(null);
+  const [open,setOpen] = useState(false);
+  const [imageUrl,setImageUrl] = useState("");
+  const [size,setSize] = useState({width:0,height:0});
+  const [phase,setPhase] = useState<Phase>("idle");
+  const [backend,setBackend] = useState<"webgpu"|"wasm"|null>(null);
+  const [progress,setProgress] = useState(0);
+  const [status,setStatus] = useState("Load SAM 2.1 to begin.");
+  const [error,setError] = useState("");
+  const [points,setPoints] = useState<PromptPoint[]>([]);
+  const [box,setBox] = useState<PromptBox|null>(null);
+  const [mode,setMode] = useState<"positive"|"negative"|"box">("positive");
+  const [mask,setMask] = useState<Uint8Array|null>(null);
+  const [score,setScore] = useState<number|null>(null);
+  const [candidates,setCandidates] = useState<PredictionCandidate[]>([]);
+  const [busy,setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try { setCandidates(await getPredictionCandidates(image.id,projectId)); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load saved suggestions."); }
+  },[image.id,projectId]);
+
+  useEffect(()=>{ void refresh(); },[refresh]);
+  useEffect(()=>{
+    if(!open)return;
+    let cancelled=false;
+    let url="";
+    let worker:Worker|undefined;
+    void getOriginalImage(image.id).then(async blob=>{
+      if(!blob)throw new Error("The original image is unavailable in local storage.");
+      if(cancelled)return;
+      url=URL.createObjectURL(blob);setImageUrl(url);
+      worker=new Worker(new URL("./sam21.worker.ts",import.meta.url),{type:"module"});
+      workerRef.current=worker;
+      worker.onmessage=(event:MessageEvent<WorkerReply>)=>{
+        const reply=event.data;
+        if(reply.type==="progress"){setProgress(reply.totalBytes?Math.round((reply.bytes??0)/reply.totalBytes*100):0);setStatus(reply.message??"Loading model…");}
+        else if(reply.type==="ready"){setBackend(reply.backend??null);setPhase("ready");setProgress(100);setStatus("SAM 2.1 ready. Encode this image to start prompting.");}
+        else if(reply.type==="encoded"){setPhase("ready");setStatus("Image encoded. Add foreground/background points or a box.");}
+        else if(reply.type==="mask"){setMask(reply.mask??null);setScore(reply.score??null);setStatus("Prediction ready. Save it as a review candidate.");}
+        else if(reply.type==="error"){setError(reply.message??"SAM 2.1 inference failed.");setPhase("error");setStatus("Inference failed.");}
+      };
+      worker.onerror=e=>{setError(e.message||"The model worker stopped.");setPhase("error");};
+      setPhase("idle");setError("");setStatus("Original image loaded. Load the model when ready.");
+    }).catch(reason=>setError(reason instanceof Error?reason.message:"Could not load the original image."));
+    return ()=>{cancelled=true;if(worker){worker.postMessage({id:++requestId.current,type:"dispose"});worker.terminate();}workerRef.current=null;if(url)URL.revokeObjectURL(url);setImageUrl("");setPhase("idle");setMask(null);};
+  },[open,image.id]);
+
+  useEffect(()=>{
+    const canvas=canvasRef.current;
+    if(!canvas||!size.width||!size.height)return;
+    canvas.width=size.width;canvas.height=size.height;
+    const ctx=canvas.getContext("2d");if(!ctx)return;
+    ctx.clearRect(0,0,size.width,size.height);
+    if(mask&&mask.length===size.width*size.height){
+      const rgba=new Uint8ClampedArray(mask.length*4);
+      for(let i=0;i<mask.length;i++)if(mask[i]){rgba[i*4]=255;rgba[i*4+1]=112;rgba[i*4+2]=72;rgba[i*4+3]=115;}
+      ctx.putImageData(new ImageData(rgba,size.width,size.height),0,0);
+    }
+    ctx.lineWidth=Math.max(2,size.width/500);ctx.strokeStyle="#f4d7c9";
+    if(box)ctx.strokeRect(box.x1,box.y1,box.x2-box.x1,box.y2-box.y1);
+    points.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(5,size.width/120),0,Math.PI*2);ctx.fillStyle=p.label?"#77d69a":"#ef7777";ctx.fill();ctx.strokeStyle="#17191d";ctx.stroke();});
+  },[mask,points,box,size]);
+
+  function send(type:string,payload:Record<string,unknown>={}){workerRef.current?.postMessage({id:++requestId.current,type,...payload});}
+  function loadModel(){setError("");setPhase("loading");setStatus("Loading SAM 2.1 Tiny model assets…");send("init");}
+  async function encode(){
+    const image=imageRef.current;if(!image||!image.complete||!image.naturalWidth)return;
+    setPhase("encoding");setStatus("Computing image embedding…");
+    try{const bitmap=await createImageBitmap(image);workerRef.current?.postMessage({id:++requestId.current,type:"encode",bitmap},[bitmap]);}
+    catch(reason){setError(reason instanceof Error?reason.message:"Could not encode the image.");setPhase("error");}
+  }
+  function decode(nextPoints:PromptPoint[],nextBox:PromptBox|null){setPoints(nextPoints);setBox(nextBox);setStatus("Running prompt decoder…");send("decode",{points:nextPoints,box:nextBox,width:size.width,height:size.height});}
+  function coordinates(event:PointerEvent<HTMLCanvasElement>){const bounds=event.currentTarget.getBoundingClientRect();return{x:Math.max(0,Math.min(size.width,(event.clientX-bounds.left)*size.width/bounds.width)),y:Math.max(0,Math.min(size.height,(event.clientY-bounds.top)*size.height/bounds.height))};}
+  function pointerDown(event:PointerEvent<HTMLCanvasElement>){if(phase!=="ready"||!size.width)return;if(mode==="box"){dragStart.current=coordinates(event);event.currentTarget.setPointerCapture(event.pointerId);}}
+  function pointerUp(event:PointerEvent<HTMLCanvasElement>){
+    if(phase!=="ready"||!size.width)return;const p=coordinates(event);
+    if(mode==="box"&&dragStart.current){const s=dragStart.current;dragStart.current=null;const b={x1:Math.min(s.x,p.x),y1:Math.min(s.y,p.y),x2:Math.max(s.x,p.x),y2:Math.max(s.y,p.y)};if(b.x2-b.x1>4&&b.y2-b.y1>4)decode(points,b);return;}
+    if(mode!=="box")decode([...points,{...p,label:mode==="negative"||event.button===2?0:1}],box);
+  }
+  function clearPrompts(){setPoints([]);setBox(null);setMask(null);setScore(null);setStatus("Prompts cleared.");}
+  async function saveCandidate(){
+    if(!mask||mask.length!==size.width*size.height)return;
+    setBusy(true);setError("");
+    try{
+      const prompts:ModelPrompt[]=[...points.map(p=>({type:"point" as const,x:p.x,y:p.y,label:p.label?"foreground" as const:"background" as const})),...(box?[{type:"box" as const,x:box.x1,y:box.y1,width:box.x2-box.x1,height:box.y2-box.y1}]:[])];
+      const candidate:PredictionCandidate={id:crypto.randomUUID(),projectId,imageId:image.id,modelId:"sam2.1-hiera-tiny-onnx",modelName:"SAM 2.1 Tiny",modelVersion:"evo-sam2.1-onnx:b3234dc",runtime:backend==="webgpu"?"browser-webgpu":"browser-wasm",prediction:{id:crypto.randomUUID(),task:"promptable-segmentation",mask:{width:size.width,height:size.height,data:mask.slice()},score:score??undefined,metadata:{backend:backend??"unknown",inference:"onnx-runtime-web"}},prompts,status:"pending",createdAt:Date.now()};
+      await savePredictionCandidate(candidate);await refresh();setStatus("Saved as a pending review candidate.");
+    }catch(reason){setError(reason instanceof Error?reason.message:"Could not save the prediction.");}
+    finally{setBusy(false);}
+  }
+  async function review(candidate:PredictionCandidate,status:"accepted"|"rejected"){
+    setBusy(true);try{await updatePredictionCandidateReview(candidate.id,projectId,status);await refresh();}
+    catch(reason){setError(reason instanceof Error?reason.message:"Could not update the review decision.");}
+    finally{setBusy(false);}
+  }
+
+  return <div className="sam2-review-entry">
+    <button className="studio-tool-button" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>✦ {open?"Close AI assist":"AI assist · SAM 2.1"}</button>
+    {open&&<section role="dialog" aria-label="SAM 2.1 assisted annotation" style={{...panel,margin:"10px 0",display:"grid",gap:12}}>
+      <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        <div><strong style={{fontSize:13}}>SAM 2.1 · Assisted annotation</strong><div style={{fontSize:10,color:"#9299a3",marginTop:4}}>Predictions are saved separately and require human review.</div></div>
+        <button style={button} onClick={()=>setOpen(false)}>Close</button>
+      </header>
+      <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+        <button style={button} onClick={loadModel} disabled={phase==="loading"||phase==="encoding"}>Load model</button>
+        <button style={button} onClick={()=>void encode()} disabled={phase!=="ready"||!imageUrl||!!mask}>Encode image</button>
+        <button style={button} onClick={clearPrompts} disabled={!points.length&&!box&&!mask}>Clear prompts</button>
+        <button style={{...button,borderColor:"#8d5b4a"}} onClick={()=>void saveCandidate()} disabled={!mask||busy}>Save suggestion</button>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 190px",gap:12,alignItems:"start"}}>
+        <div style={{position:"relative",background:"#111419",borderRadius:5,overflow:"hidden",lineHeight:0,minHeight:120}}>
+          {imageUrl&&<><img ref={imageRef} src={imageUrl} alt={image.name} onLoad={e=>setSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})} style={{display:"block",width:"100%",height:"auto"}}/><canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onContextMenu={e=>e.preventDefault()} style={{position:"absolute",inset:0,width:"100%",height:"100%",touchAction:"none",cursor:phase==="ready"?"crosshair":"default"}}/></>}
+        </div>
+        <aside style={{display:"grid",gap:7}}>
+          {(["positive","negative","box"] as const).map(item=><button key={item} style={{...button,borderColor:mode===item?"#ff7048":"#3b414a",color:mode===item?"#ffd1c2":"#a8adb5"}} onClick={()=>setMode(item)}>{item==="positive"?"+ Foreground":item==="negative"?"− Background":"Box prompt"}</button>)}
+          <div role="status" style={{fontSize:10,lineHeight:1.5,color:"#b8bec6"}}>{status}</div>
+          {phase==="loading"&&<div style={{height:4,background:"#343941",borderRadius:4,overflow:"hidden"}}><div style={{height:"100%",width:progress+"%",background:"#ff7048"}}/></div>}
+          <div style={{fontSize:10,color:"#9299a3"}}>Backend: {backend?.toUpperCase()??"not loaded"}<br/>Mask score: {score===null?"—":score.toFixed(3)}<br/>Image: {size.width?size.width+" × "+size.height:"loading"}</div>
+        </aside>
+      </div>
+      <div style={{borderTop:"1px solid #343941",paddingTop:10,display:"grid",gap:7}}>
+        <strong style={{fontSize:11}}>Saved suggestions · {candidates.length}</strong>
+        {candidates.length===0?<span style={{fontSize:10,color:"#858c96"}}>No suggestions saved for this image yet.</span>:candidates.map(candidate=><div key={candidate.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"8px 0",borderBottom:"1px solid #2b3037"}}>
+          <div style={{fontSize:10}}><strong>{candidate.modelName}</strong><div style={{color:"#9299a3",marginTop:3}}>{new Date(candidate.createdAt).toLocaleString()} · {candidate.prediction.score===undefined?"score unavailable":"score "+candidate.prediction.score.toFixed(3)} · {candidate.status}</div></div>
+          {candidate.status==="pending"?<div style={{display:"flex",gap:5}}><button style={button} disabled={busy} onClick={()=>void review(candidate,"accepted")}>Accept</button><button style={button} disabled={busy} onClick={()=>void review(candidate,"rejected")}>Reject</button></div>:<span style={{fontSize:10,color:candidate.status==="accepted"?"#9cc9a6":"#d19b91"}}>{candidate.status.toUpperCase()}</span>}
+        </div>)}
+      </div>
+      <p style={{fontSize:10,color:"#818894",lineHeight:1.5,margin:0}}>Accept/reject records the human review decision. Accepted masks are retained as raster candidates; conversion into editable annotation objects is the next integration step. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
+      {error&&<div role="alert" style={{fontSize:10,color:"#f09b8e"}}>{error}</div>}
+    </section>}
+  </div>;
+}
