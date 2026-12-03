@@ -20,7 +20,7 @@ const GLOBAL_LIBRARY_PROJECT_ID = "maskforge-global-library";
 const GLOBAL_LIBRARY_DATASET_ID = "maskforge-library-inbox";
 
 function isStandaloneAnnotateRoute() {
-  const pathname = window.location.pathname.replace(/\/+$/, "");
+  const pathname = window.location.pathname.split("/").filter(Boolean).join("/");
   return pathname.split("/").pop() === "annotate";
 }
 
