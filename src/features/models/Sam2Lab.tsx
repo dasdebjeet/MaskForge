@@ -121,7 +121,7 @@ export function Sam2Lab() {
     workerRef.current?.postMessage({ id, type, ...payload });
   }
 
-  async function chooseImage(file?: File) {
+  function chooseImage(file?: File) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       setError("Choose a supported image file.");
@@ -146,13 +146,13 @@ export function Sam2Lab() {
     setError("");
     setPhase("loading");
     setProgress(0);
-    setStatus("Loading SAM 2.1 Tiny model files (~145 MB)…");
+    setStatus("Loading SAM 2.1 Tiny model assets…");
     send("init");
   }
 
   async function encodeCurrentImage() {
     const image = imageRef.current;
-    if (!image || !workerRef.current) return;
+    if (!image || !image.complete || !image.naturalWidth || !workerRef.current) return;
     setPhase("encoding");
     setStatus("Preparing image and computing its embedding…");
     try {
@@ -190,7 +190,7 @@ export function Sam2Lab() {
   }
 
   function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
-    if (phase !== "ready" || !encodeMs) return;
+    if (phase !== "ready" || encodeMs === null) return;
     const location = imageCoordinates(event);
     if (mode === "box" && dragStart.current) {
       const start = dragStart.current;
@@ -250,7 +250,7 @@ export function Sam2Lab() {
                 <input type="file" accept="image/*" onChange={(event) => void chooseImage(event.target.files?.[0])} style={{ display: "none" }} />
               </label>
               <button style={actionStyle} onClick={() => void loadModel()} disabled={phase === "loading" || phase === "encoding"}>Load model</button>
-              <button style={actionStyle} onClick={() => void encodeCurrentImage()} disabled={phase !== "ready" || !imageUrl}>Encode image</button>
+              <button style={actionStyle} onClick={() => void encodeCurrentImage()} disabled={phase !== "ready" || !imageUrl || !imageSize.width}>Encode image</button>
               <button style={actionStyle} onClick={clearPrompts} disabled={!points.length && !box && !mask}>Clear prompts</button>
               <button style={actionStyle} onClick={releaseModel} disabled={phase === "idle"}>Unload model</button>
             </div>
@@ -289,7 +289,7 @@ export function Sam2Lab() {
             {error && <div role="alert" style={{ ...panelStyle, borderColor: "#754740", color: "#f09b8e", fontSize: 11, lineHeight: 1.5 }}>{error}</div>}
             <div style={{ ...panelStyle, color: "#838a94", fontSize: 10, lineHeight: 1.6 }}>
               <strong style={{ color: "#b7bdc5" }}>Important limitations</strong>
-              <p style={{ margin: "8px 0 0" }}>This lab does not save masks into projects or annotations. The first model download is about 145 MB. WebGPU is attempted first; WASM is a compatibility fallback and may be very slow. Browser support and available GPU memory vary.</p>
+              <p style={{ margin: "8px 0 0" }}>This lab does not save masks into projects or annotations. The first model download is roughly 80 MB on the WebGPU path or 155 MB on the WASM path. WebGPU is attempted first; WASM is a compatibility fallback and may be very slow. Browser support and available GPU memory vary.</p>
             </div>
           </aside>
         </section>
