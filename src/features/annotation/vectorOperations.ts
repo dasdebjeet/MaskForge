@@ -3,7 +3,19 @@ import {
   type VectorAnnotation,
   type VectorGeometry,
   type VectorPoint,
+  type VectorBounds,
 } from "./vectorGeometry";
+
+// Geometry objects are immutable between edits, so their bounds can be reused
+// across pointer-down hit tests instead of rebuilding polygon coordinate arrays.
+const boundsCache = new WeakMap<VectorGeometry, VectorBounds>();
+function getCachedBounds(geometry: VectorGeometry): VectorBounds {
+  const cached = boundsCache.get(geometry);
+  if (cached) return cached;
+  const bounds = getVectorBounds(geometry);
+  boundsCache.set(geometry, bounds);
+  return bounds;
+}
 
 const distanceToSegment = (point: VectorPoint, start: VectorPoint, end: VectorPoint) => {
   const dx = end.x - start.x;
@@ -63,7 +75,7 @@ export function findTopmostVectorAt(
 ): VectorAnnotation | undefined {
   for (let index = annotations.length - 1; index >= 0; index -= 1) {
     const annotation = annotations[index];
-    const bounds = getVectorBounds(annotation.geometry);
+    const bounds = getCachedBounds(annotation.geometry);
     if (point.x < bounds.x - tolerance || point.x > bounds.x + bounds.width + tolerance
       || point.y < bounds.y - tolerance || point.y > bounds.y + bounds.height + tolerance) continue;
     if (hitTestVectorGeometry(annotation.geometry, point, tolerance)) return annotation;
