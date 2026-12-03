@@ -1,10 +1,12 @@
+# Changelog
+
+## Unreleased
+
+### Improved
 - Add Playwright Chromium browser coverage for core Annotation Studio drawing, selection, deletion, undo/redo, saving and multi-image navigation.
 - Reworked the Dataset sidebar panels with a cleaner card hierarchy, readable collection rows, aligned project access controls, and consistent responsive spacing.
 - Refined all three Dataset sidebar panels (Create Dataset, Dataset Library, and Project Access) with consistent spacing, hierarchy, compact collection cards, and responsive controls.
 - Keep the Dataset workspace's 70/30 main/sidebar split through laptop widths, stacking the sidebar only below 820px.
-# Changelog
-
-## Unreleased
 
 ### Improved
 - Set the Project Management search field to a consistent 34px height and reorganise project-card actions into a clear guided workflow, resource links, and separated management tools.
@@ -29,7 +31,6 @@
 ### Documentation
 - Document branch strategy, validation expectations, preview/production verification, PR checklist, and accurate test/deployment reporting in `docs/development-workflow.md`.
 
-## Unreleased
 
 ### Added
 - Add collection rename and delete actions. Deleting a collection removes its project links, split assignments and saved snapshots while preserving global image originals and memberships in other collections.
@@ -62,7 +63,7 @@
 - Add semantic-segmentation dataset ZIP exports with split-matched source images and opaque grayscale-equivalent RGB PNG masks. Rasterize vector regions using stable project class values, convert supported legacy raster masks, reserve pixel value 0 for background, validate dimensions/class IDs/geometry, and include class mapping, overlap policy and SHA-256 metadata.
 
 ### Added
-- Add immutable MaskForge Dataset Snapshot v1 exports with embedded original images, SHA-256 checksums, dataset-scoped split assignments, linked-project class palettes and project-isolated annotations. Persist snapshot bundles in IndexedDB export history and allow prior snapshots to be downloaded again. Block export while images remain unassigned and stop packaging if any original is missing.
+- Add immutable maskforge Dataset Snapshot v1 exports with embedded original images, SHA-256 checksums, dataset-scoped split assignments, linked-project class palettes and project-isolated annotations. Persist snapshot bundles in IndexedDB export history and allow prior snapshots to be downloaded again. Block export while images remain unassigned and stop packaging if any original is missing.
 
 
 ### Added
@@ -84,11 +85,10 @@
 - Detect exact SHA-256 duplicate images assigned across different train/validation/test splits and surface split-leakage findings in the dataset integrity report.
 
 ### Documentation
-- Added a documentation index with the end-to-end MaskForge workflow and the image/dataset/project/annotation relationship diagram.
+- Added a documentation index with the end-to-end maskforge workflow and the image/dataset/project/annotation relationship diagram.
 - Added page-level READMEs for Overview, Projects, Images, Datasets, Annotation Studio and Experiments.
 - Added current-versus-target workflow diagrams and explicit implemented/partial/planned status notes, including Dataset page ownership boundaries and quality-control gaps.
 
-## Unreleased
 
 ### Fixed
 - Restore the Dataset Project Access section styling with readable linked-project rows, clear connection status, a dedicated project-link control, and responsive mobile layouts.
@@ -98,7 +98,7 @@
 - Use one accessible custom dropdown component across dataset controls, image-library filters/statuses, and project task selection.
 
 ### Changed
-- Align the Dataset workspace visual language with MaskForge's existing slate surfaces, warm orange accent, DM Sans / Space Grotesk / DM Mono typography, compact borders, and established page-heading patterns.
+- Align the Dataset workspace visual language with maskforge's existing slate surfaces, warm orange accent, DM Sans / Space Grotesk / DM Mono typography, compact borders, and established page-heading patterns.
 
 ### Changed
 - Redesign the Dataset workspace as a polished dark/emerald Dataset Studio with a clearer collection sidebar, compact workspace summary, split allocation visualisation, project access controls, refined image rows, and responsive layouts.

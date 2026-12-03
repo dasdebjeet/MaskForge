@@ -641,7 +641,7 @@ export async function createSemanticSegmentationDatasetArchive(
     })),
   }));
   addText("README.txt", [
-    "MaskForge semantic-segmentation dataset",
+    "maskforge semantic-segmentation dataset",
     "",
     "images/<split>/ contains source images.",
     "masks/<split>/ contains pixel-label PNG files with matching filename stems.",

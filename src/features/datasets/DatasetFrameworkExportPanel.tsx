@@ -164,7 +164,7 @@ async function prepareFrameworkExport(
   if (taskType === "semantic-segmentation") return prepareSemanticSegmentationExport(dataset, images, project);
   if (taskType !== "object-detection" && taskType !== "instance-segmentation") {
     return { blockers: [{ message: taskType === "classification"
-      ? "Classification export is unavailable until image-level class labels are added to MaskForge."
+      ? "Classification export is unavailable until image-level class labels are added to maskforge."
       : "Set this project's task type to Object Detection or Instance Segmentation before exporting." }] };
   }
   const unassigned = images.filter(image => (image.splitByDataset?.[dataset.id] ?? "unassigned") === "unassigned");
@@ -344,7 +344,7 @@ export function DatasetFrameworkExportPanel({ dataset, images, projects, onNotic
       <label><span>EXPORT FORMAT</span><CustomDropdown className="dataset-framework-picker" ariaLabel="Framework export format" value={format} onChange={value => { setFormat(value as ExportFormat); setReady(false); setBlockers([]); }} options={formatOptions} disabled={busy || !supported}/></label>
     </div>
     {!projects.length && <p className="dataset-framework-export-note">Link a project to export its project-specific annotations.</p>}
-    {!!selectedProject && !supported && <p className="dataset-framework-export-warning"><AlertTriangle size={13}/>{selectedProject.taskType === "classification" ? "Classification export is not available yet: image-level class labels are not stored by MaskForge." : "Choose an Object Detection, Instance Segmentation or Semantic Segmentation project."}</p>}
+    {!!selectedProject && !supported && <p className="dataset-framework-export-warning"><AlertTriangle size={13}/>{selectedProject.taskType === "classification" ? "Classification export is not available yet: image-level class labels are not stored by maskforge." : "Choose an Object Detection, Instance Segmentation or Semantic Segmentation project."}</p>}
     {busy && <p className="dataset-framework-export-progress"><LoaderCircle size={13} className="dataset-export-spinner"/>{progress}</p>}
     {ready && <p className="dataset-framework-export-ready"><CheckCircle2 size={13}/> Export passed validation and was downloaded.</p>}
     {!!blockers.length && <div className="dataset-framework-export-findings" role="alert"><strong><AlertTriangle size={14}/> Export blocked · {blockers.length} issue(s)</strong><ul>{blockers.slice(0, 12).map((item, index) => <li key={index}>{item.imageName ? <b>{item.imageName}: </b> : null}{item.message}</li>)}</ul>{blockers.length > 12 && <small>And {blockers.length - 12} more issue(s).</small>}</div>}

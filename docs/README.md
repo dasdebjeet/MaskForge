@@ -1,12 +1,12 @@
-# MaskForge page documentation
+# maskforge page documentation
 
-This directory explains what each MaskForge workspace page is responsible for, how data moves through it, what it consumes and produces, and which capabilities are implemented versus planned.
+This directory explains what each maskforge workspace page is responsible for, how data moves through it, what it consumes and produces, and which capabilities are implemented versus planned.
 
 These documents are product and engineering references. They must be updated whenever a page's responsibility, data contract, or user workflow changes.
 
 ## Application at a glance
 
-MaskForge is a local-first, browser-based computer-vision data and annotation workspace. The pages are deliberately separated by responsibility:
+maskforge is a local-first, browser-based computer-vision data and annotation workspace. The pages are deliberately separated by responsibility:
 
 | Page | Primary responsibility | Main output |
 |---|---|---|

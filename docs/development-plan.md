@@ -1,12 +1,12 @@
-# MaskForge development plan
+# maskforge development plan
 
-This document describes the planned evolution of MaskForge from a vector-first annotation workspace into an end-to-end computer-vision dataset and semi-supervised learning workspace.
+This document describes the planned evolution of maskforge from a vector-first annotation workspace into an end-to-end computer-vision dataset and semi-supervised learning workspace.
 
 It is a forward-looking plan, not a claim that the planned capabilities are already implemented. Shipped functionality remains tracked separately in [the roadmap](./roadmap.md).
 
 ## Product vision
 
-MaskForge should let a researcher or team manage the complete computer-vision data lifecycle in one workspace:
+maskforge should let a researcher or team manage the complete computer-vision data lifecycle in one workspace:
 
 1. Create projects and organise one or more datasets.
 2. Import, inspect, filter, and curate image collections.
@@ -103,7 +103,7 @@ Separate browser inference from resource-intensive training.
 - Define a model-adapter interface independent of any one architecture.
 - Evaluate ONNX Runtime Web for supported inference workloads.
 - Load compatible models and run inference on selected images or batches.
-- Convert model outputs into candidate geometry compatible with MaskForge's vector-first annotation model.
+- Convert model outputs into candidate geometry compatible with maskforge's vector-first annotation model.
 - Surface confidence, model version, and inference metadata to the review UI.
 
 ### Training and evaluation
@@ -112,7 +112,7 @@ Separate browser inference from resource-intensive training.
 - Record model architecture, code/configuration version, dataset version, split, random seed, hyperparameters, runtime/device, and metrics for every experiment.
 - Store checkpoints and logs as experiment artifacts.
 - Support exporting compatible models, such as ONNX, for browser-side inference.
-- Keep the training integration API-based so MaskForge can support an external service as well as an optional self-hosted trainer.
+- Keep the training integration API-based so maskforge can support an external service as well as an optional self-hosted trainer.
 
 The exact deployment model (external training service, self-hosted trainer, or both) remains to be decided before implementation.
 

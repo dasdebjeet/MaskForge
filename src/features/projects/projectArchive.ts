@@ -107,7 +107,7 @@ export async function exportProject(projectId: string): Promise<void> {
 }
 async function importBundle(bundle: Bundle, duplicateName?: string): Promise<ProjectRecord> {
   if (!bundle || bundle.format !== "maskforge-project" || bundle.version !== 1 || !bundle.project || !Array.isArray(bundle.datasets) || !Array.isArray(bundle.images) || !Array.isArray(bundle.annotations)) {
-    throw new Error("This is not a supported MaskForge project archive.");
+    throw new Error("This is not a supported maskforge project archive.");
   }
   const newProjectId = crypto.randomUUID();
   const datasetIds = new Map<string, string>(bundle.datasets.map((dataset) => [dataset.id, crypto.randomUUID()]));
