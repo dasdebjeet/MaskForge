@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Add an isolated SAM 2.1 Tiny browser lab at `/sam2-lab` with worker-based ONNX inference, WebGPU-first/WASM-fallback session loading, point and box prompts, mask preview, and basic latency reporting. Model files and ONNX Runtime are loaded on demand; this is a feasibility experiment and does not write annotations.
+
+### Added
 - Add a repeatable model-adapter benchmark harness reporting initialization time, inference latency percentiles, throughput, and invalid prediction counts.
 
 ### Improved
