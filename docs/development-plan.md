@@ -98,36 +98,31 @@ Keep the test set isolated from training and pseudo-label selection to avoid eva
 
 Separate browser inference from resource-intensive training. Keep the provider layer architecture-neutral so users can select among eligible model families (for example, class-aware detection/instance segmentation and promptable SAM-style segmentation) without changing the annotation workflow.
 
-### Permissive integration policy
+### Model licensing and integration policy
 
-maskforge's bundled model integrations must use permissive terms. Review implementation code, exact checkpoint/weights, training-data terms and runtime dependencies independently. Unknown or unverified terms block an integration. Record SPDX identifiers, authoritative source URLs and verification dates. The initial allowlist is Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD and Zlib. This policy does not itself select or change the repository's own license.
+maskforge follows a permissively licensed core with optional, explicitly reviewed copyleft model integrations. The model registry accepts approved permissive software licenses by default; GPL/AGPL-family integrations require explicit opt-in and a documented compliance review. This does not mean AGPL models are prohibited: their obligations must be understood before deciding how the integration is packaged and distributed.
 
-RF-DETR Seg and SAM 2 are initial evaluation candidates, not assumed-approved dependencies. Verify exact artifact terms before distribution or activation. Ultralytics-based integrations are not automatically eligible; assess each implementation and checkpoint against the same policy.
+Review implementation code, exact checkpoint/weights, training-data/content terms and runtime dependencies independently. Unknown, non-commercial, research-only or otherwise incompatible terms block an integration. Record SPDX identifiers where applicable, authoritative source URLs and verification dates. Content licenses such as CC BY must be evaluated as content terms, not software licenses. This policy does not select or change the repository's own license.
+
+RF-DETR Seg and SAM 2 are initial permissive evaluation candidates, not enabled dependencies. Ultralytics YOLO remains an optional AGPL candidate. Verify exact artifacts and integration boundaries before distribution or activation.
 
 ### Common model provider contract
 
-The first provider contract lives in `src/features/models`. It defines model descriptors, tasks, runtime capabilities, lifecycle methods, source-sized RGBA inputs, prompts, predictions, and raster masks. The registry rejects adapters without complete permissive-license evidence. Inference engines remain optional until an actual exported checkpoint is benchmarked in the target browser environment.
+The provider contract lives in `src/features/models`. It defines model descriptors, tasks, runtime capabilities, lifecycle methods, source-sized RGBA inputs, prompts, predictions, and raster masks. The registry enforces license evidence and explicit copyleft opt-in. Inference engines remain optional until an actual exported checkpoint is benchmarked in the target browser environment.
 
 Keep masks as lossless raster data at the inference/review boundary. A single polygon cannot represent every mask: disconnected components, interior holes and thin structures must survive. Any vector conversion must explicitly preserve multiple rings/holes or report conversion loss. Store model/version, runtime, prompt and inference configuration with every suggestion.
 
+### Benchmark harness
+
+`benchmarkModelAdapter` provides repeatable adapter-level measurements using a fixed image/request: initialization time, warm-up runs, per-run inference latency, median/p95 latency, prediction counts, invalid-output counts and images per second. It does not claim to measure model download time, browser/GPU memory, runtime operator coverage or segmentation quality. Those require target-browser instrumentation and a labelled validation dataset. The caller owns adapter disposal.
+
 ### Browser-side inference
 
-- Define an architecture-neutral model-adapter interface independent of any one architecture.
 - Evaluate ONNX Runtime Web for supported inference workloads, including WebGPU and WASM fallback.
 - Isolate inference in a Web Worker where supported; provide cancellation and deterministic resource cleanup.
 - Load compatible models and run inference on selected images or batches.
 - Convert outputs into lossless candidate masks and task-specific metadata before optional vector conversion.
 - Surface confidence, model version and inference provenance to the review UI.
-
-
-
-### Browser-side inference
-
-- Define a model-adapter interface independent of any one architecture.
-- Evaluate ONNX Runtime Web for supported inference workloads.
-- Load compatible models and run inference on selected images or batches.
-- Convert model outputs into candidate geometry compatible with maskforge's vector-first annotation model.
-- Surface confidence, model version, and inference metadata to the review UI.
 
 ### Training and evaluation
 
