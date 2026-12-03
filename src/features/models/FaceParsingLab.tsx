@@ -65,6 +65,8 @@ export function FaceParsingLab() {
     };
   }, []);
 
+  useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, [imageUrl]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !imageSize.width || !imageSize.height) return;
@@ -232,7 +234,7 @@ export function FaceParsingLab() {
             <div style={{ ...panelStyle, color: "#a7adb6", fontSize: 10, lineHeight: 1.65 }}>
               <strong style={{ color: "#e3ded5" }}>Model and data terms</strong>
               <p>The model implementation is MIT-licensed, but its published weights were trained on CelebAMask-HQ. The dataset is described as non-commercial research/educational use. Treat these weights as research-only until the weight and dataset terms are independently cleared for your intended use. MaskForge does not bundle or redistribute the weights; select a local ONNX file.</p>
-              <p style={{ marginBottom: 0 }}>Expected model: yakhyo/face-parsing ResNet18 or ResNet34 ONNX, 19 output classes, 512 × 512 RGB input.</p>
+              <p>Expected model: yakhyo/face-parsing ResNet18 or ResNet34 ONNX, 19 output classes, 512 × 512 RGB input.</p><a href="https://github.com/yakhyo/face-parsing/releases" target="_blank" rel="noreferrer" style={{ color: "#ff987b", textDecoration: "none" }}>Open upstream model releases ↗</a>
             </div>
           </aside>
         </section>
