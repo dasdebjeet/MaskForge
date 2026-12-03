@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Move the single-image raster-mask editing controls into the floating AI Assist toolkit under a dedicated Raster Mask Editing section, removing the separate canvas toolbar.
 - Add single-image raster-mask selection, pixel-preserving move/delete, brush/erase refinement, and independent raster-mask undo/redo controls in Annotation Canvas.
 - Move AI Assist to a topbar trigger that opens a draggable floating toolkit over the annotation canvas. Add in-toolkit foreground, background and box prompt modes, status, backend and mask-score details while keeping the canvas prompt overlay aligned with zoom and pan.
 

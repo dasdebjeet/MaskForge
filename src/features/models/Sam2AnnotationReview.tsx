@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 
 type CanvasRect = { x: number; y: number; scale: number };
-type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; embedded?: boolean; open?: boolean; onClose?: () => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number } };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; embedded?: boolean; open?: boolean; onClose?: () => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; rasterToolbar?: ReactNode };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
 type WorkerReply = { id: number; type: string; message?: string; backend?: "webgpu" | "wasm"; encoderMs?: number; inferenceMs?: number; mask?: Uint8Array; width?: number; height?: number; score?: number; bytes?: number; totalBytes?: number };
@@ -12,7 +12,7 @@ type Phase = "idle" | "loading" | "encoding" | "ready" | "error";
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
-export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = false, open: openProp, onClose, canvasRect, viewport }: Props) {
+export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = false, open: openProp, onClose, canvasRect, viewport, rasterToolbar }: Props) {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -153,7 +153,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
           <div style={{fontSize:10,color:"#9299a3"}}>Backend: {backend?.toUpperCase()??"not loaded"}<br/>Mask score: {score===null?"—":score.toFixed(3)}<br/>Image: {size.width?size.width+" × "+size.height:"loading"}</div>
         </aside>
       </div>}
-      {embedded&&<><div className="sam2-toolkit-section"><span className="sam2-toolkit-kicker">PROMPT OPERATION</span><div className="sam2-prompt-modes">{(["positive","negative","box"] as const).map(item=><button key={item} className={mode===item?"active":""} onClick={()=>setMode(item)}>{item==="positive"?"+ Foreground":item==="negative"?"− Background":"Box prompt"}</button>)}</div><div className="sam2-toolkit-status" role="status">{status}</div>{phase==="loading"&&<div className="sam2-toolkit-progress"><span style={{width:progress+"%"}}/></div>}<div className="sam2-toolkit-meta"><span>BACKEND <b>{backend?.toUpperCase()??"NOT LOADED"}</b></span><span>MASK SCORE <b>{score===null?"—":score.toFixed(3)}</b></span><span>IMAGE <b>{size.width?size.width+" × "+size.height:"LOADING"}</b></span></div></div><div className="sam2-toolkit-hint">Click to add a prompt point. Switch to Box prompt and drag to define an object region. The mask preview tracks canvas zoom and pan.</div></>}
+      {embedded&&<><div className="sam2-toolkit-section"><span className="sam2-toolkit-kicker">PROMPT OPERATION</span><div className="sam2-prompt-modes">{(["positive","negative","box"] as const).map(item=><button key={item} className={mode===item?"active":""} onClick={()=>setMode(item)}>{item==="positive"?"+ Foreground":item==="negative"?"− Background":"Box prompt"}</button>)}</div><div className="sam2-toolkit-status" role="status">{status}</div>{phase==="loading"&&<div className="sam2-toolkit-progress"><span style={{width:progress+"%"}}/></div>}<div className="sam2-toolkit-meta"><span>BACKEND <b>{backend?.toUpperCase()??"NOT LOADED"}</b></span><span>MASK SCORE <b>{score===null?"—":score.toFixed(3)}</b></span><span>IMAGE <b>{size.width?size.width+" × "+size.height:"LOADING"}</b></span></div></div>{embedded&&rasterToolbar&&<section className="sam2-toolkit-section sam2-raster-edit-section"><span className="sam2-toolkit-kicker">RASTER MASK EDITING</span>{rasterToolbar}</section>}<div className="sam2-toolkit-hint">Click to add a prompt point. Switch to Box prompt and drag to define an object region. The mask preview tracks canvas zoom and pan.</div></>}
       <div style={{borderTop:"1px solid #343941",paddingTop:10,display:"grid",gap:7}}>
         <strong style={{fontSize:11}}>Saved suggestions · {candidates.length}</strong>
         {candidates.length===0?<span style={{fontSize:10,color:"#858c96"}}>No suggestions saved for this image yet.</span>:candidates.map(candidate=><div key={candidate.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"8px 0",borderBottom:"1px solid #2b3037"}}>
