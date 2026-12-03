@@ -10,8 +10,8 @@ export const MODEL_CATALOG: ModelDescriptor[] = [
     id: "roboflow/rf-detr-seg",
     name: "RF-DETR Seg",
     provider: "Roboflow",
-    version: "standard-segmentation-checkpoints",
-    description: "Class-aware automatic instance segmentation; exclude plus/NAS variants with different terms.",
+    version: "official-segmentation-checkpoints",
+    description: "Class-aware automatic instance segmentation; official RF-DETR-Seg sizes are Apache-2.0.",
     tasks: ["instance-segmentation"],
     runtimes: ["browser-webgpu", "browser-wasm"],
     availability: "candidate",
@@ -47,6 +47,28 @@ export const MODEL_CATALOG: ModelDescriptor[] = [
       sources: [
         "https://github.com/facebookresearch/sam2",
         "https://ai.meta.com/datasets/segment-anything-video-downloads/",
+      ],
+    },
+  },
+  {
+    id: "ultralytics/yolo",
+    name: "Ultralytics YOLO (optional copyleft integration)",
+    provider: "Ultralytics",
+    version: "checkpoint-to-be-selected",
+    description: "Optional class-aware detection/instance-segmentation integration; requires explicit AGPL review and opt-in.",
+    tasks: ["object-detection", "instance-segmentation"],
+    runtimes: ["browser-webgpu", "browser-wasm"],
+    availability: "candidate",
+    license: {
+      code: "AGPL-3.0-only",
+      // Exact checkpoint, training-data provenance and inference runtime are
+      // intentionally unresolved until a concrete YOLO release is selected.
+      weights: null,
+      trainingData: null,
+      runtime: null,
+      sources: [
+        "https://github.com/ultralytics/ultralytics",
+        "https://www.ultralytics.com/license",
       ],
     },
   },
