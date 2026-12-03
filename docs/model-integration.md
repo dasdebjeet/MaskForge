@@ -132,3 +132,8 @@ Accepted SAM 2.1 suggestions are now materialized as first-class `rasterMasks` o
 The Annotation Studio renders these masks as a translucent class-coloured overlay alongside vector geometry. Native raster masks are included when saving the annotation record, and project class rename/merge/delete operations preserve or update their class references. This first increment supports accepting and displaying the native mask; direct raster selection, translation, brush/erase editing, and complete lossless native-JSON/archive round trips remain follow-up work. Do not describe those editing/export capabilities as complete until implemented and tested.
 
 External polygon-only formats must not silently convert a raster mask into a single polygon. Until a format-specific lossless representation is implemented, report the limitation and preserve the original mask in maskforge-native data.
+
+
+## Shared-canvas AI assistance
+
+SAM 2.1 AI Assist is integrated into the Annotation Studio side panel. The prompt layer is rendered over the primary annotation viewport and maps pointer coordinates through the same image rectangle transform used by vector editing, so prompts and mask previews stay aligned while zooming and panning. Model loading, image encoding, prompt mode, candidate history, and human review remain in the side panel. Accepted predictions are saved as native raster masks using the active class; they are not converted into polygons.
