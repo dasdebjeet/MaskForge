@@ -12,6 +12,7 @@ import { ProjectManagement } from "./features/projects/ProjectManagement";
 import { ProjectImageLibrary } from "./features/projects/ProjectImageLibrary";
 import { DatasetWorkspace } from "./features/datasets/DatasetWorkspace";
 import { GuidedProjectWizard } from "./features/projects/GuidedProjectWizard";
+import { Sam2Lab } from "./features/models/Sam2Lab";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -471,6 +472,8 @@ function StandaloneAnnotate() {
 }
 
 function App() {
+  const pathname = window.location.pathname.replace(/\\/+$/, "");
+  if (pathname.split("/").pop() === "sam2-lab") return <Sam2Lab />;
   return isStandaloneAnnotateRoute() ? <StandaloneAnnotate /> : <DashboardApp />;
 }
 
