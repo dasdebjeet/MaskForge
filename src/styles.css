@@ -5204,3 +5204,15 @@ body {
 .sam2-toolkit-hint { color:#9299a3; font-size:9px; line-height:1.55; }
 .sam2-floating-toolkit button { max-width:100%; }
 @media (max-width:760px) { .sam2-floating-toolkit { width:min(340px,calc(100% - 20px)); max-height:calc(100% - 20px); top:10px; right:10px; } .studio-ai-assist-trigger { height:30px; padding:0 8px; } }
+
+/* Single-image native raster-mask editing controls */
+.studio-raster-edit-toolbar{position:absolute;z-index:4;left:58px;top:12px;display:flex;align-items:center;gap:5px;max-width:calc(100% - 76px);padding:6px 8px;border:1px solid #343b44;border-radius:5px;background:rgba(27,31,37,.96);box-shadow:0 8px 24px #0006;color:#9b8174;font:8px var(--mono);letter-spacing:.55px}
+.studio-raster-edit-toolbar button{display:inline-flex;align-items:center;gap:4px;min-height:25px;padding:0 8px;border:1px solid #3b414a;border-radius:4px;color:#a8adb5;background:#22262d;font-size:9px;cursor:pointer}
+.studio-raster-edit-toolbar button:hover:not(:disabled),.studio-raster-edit-toolbar button.active{color:#ffd1c2;border-color:#8a5a43;background:#342721}
+.studio-raster-edit-toolbar button:disabled{opacity:.38;cursor:not-allowed}
+.studio-raster-edit-toolbar button.danger{color:#d98e82}
+.studio-raster-edit-toolbar label{display:flex;align-items:center;gap:5px;color:#9ca3ac;white-space:nowrap;font:8px var(--mono)}
+.studio-raster-edit-toolbar input{width:66px;accent-color:var(--orange)}
+.studio-raster-edit-toolbar output{min-width:25px;color:#c8c4bc}
+.studio-raster-selection-label{position:absolute;z-index:3;left:60px;bottom:12px;padding:6px 9px;border:1px solid #76513f;border-radius:4px;color:#e7b59e;background:#211f20d9;font:8px var(--mono);letter-spacing:.5px;pointer-events:none}
+@media(max-width:760px){.studio-raster-edit-toolbar{left:10px;top:48px;flex-wrap:wrap;max-width:calc(100% - 20px)}.studio-raster-selection-label{left:10px;bottom:10px}}
