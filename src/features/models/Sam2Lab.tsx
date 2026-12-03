@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { FaceParsingLab } from "./FaceParsingLab";
 
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
@@ -19,6 +20,11 @@ type WorkerReply = {
 
 
 export function Sam2Lab() {
+  if (new URLSearchParams(window.location.search).get("mode") === "face-parsing") return <FaceParsingLab />;
+  return <Sam2LabOriginal />;
+}
+
+function Sam2LabOriginal() {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -238,6 +244,7 @@ export function Sam2Lab() {
             <p style={{ color: "#ff987b", font: "10px monospace", letterSpacing: 1.5, margin: "18px 0 8px" }}>MODEL PROOF OF CONCEPT</p>
             <h1 style={{ fontSize: "clamp(25px, 4vw, 38px)", margin: 0, letterSpacing: -1.2 }}>SAM 2.1 Tiny · Browser lab</h1>
             <p style={{ color: "#999da5", maxWidth: 680, lineHeight: 1.6, fontSize: 13 }}>An isolated experiment for point- and box-prompted segmentation. Images and inference stay in this browser; model files are fetched from Hugging Face and cached by the browser.</p>
+            <a href="?mode=face-parsing" style={{ display: "inline-block", marginTop: 8, color: "#ff987b", fontSize: 12, textDecoration: "none" }}>Try the face-parsing experiment →</a>
           </div>
           <span style={{ border: "1px solid #3a403f", borderRadius: 5, padding: "7px 10px", color: "#a9c9b2", fontSize: 11, whiteSpace: "nowrap" }}>EXPERIMENTAL</span>
         </header>
