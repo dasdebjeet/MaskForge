@@ -265,7 +265,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     annotationsRef.current = next;
     setAnnotations(next);
-    setRevision(v => v + 1);
+    
     setSaveMessage("UNSAVED CHANGES");
   }, [instances]);
 
@@ -320,7 +320,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       vectors = vectors.filter(validateVectorAnnotation);
       if (cancelled) { source.close(); return; }
       setClasses(nextClasses); setInstances(nextInstances);
-      annotationsRef.current = vectors; setAnnotations(vectors); setRevision(v => v + 1);
+      annotationsRef.current = vectors; setAnnotations(vectors); 
       setActiveClassId(nextClasses[0]?.id ?? DEFAULT_CLASS.id);
       setBitmapReady(true); setLoading(false);
     }).catch((reason: unknown) => { if (!cancelled) { setError(reason instanceof Error ? reason.message : "Could not load image."); setLoading(false); } });
@@ -469,9 +469,9 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
       if(drag.kind==="pan"){const deltaX=event.clientX-drag.last.x,deltaY=event.clientY-drag.last.y;drag.last={x:event.clientX,y:event.clientY};setOffset(v=>({x:v.x+deltaX,y:v.y+deltaY}));return;}
-      if(drag.kind==="resize" && drag.original && drag.annotationId && drag.handle){const next=resizeVectorObject(drag.original,drag.handle,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);drag.moved=true;return;}
-      if(drag.kind==="move" && drag.original && drag.annotationId){const originals=drag.originals??[drag.original];const byId=new Map(originals.map(original=>[original.id,translateVectorAnnotation(original,{x:point.x-drag.start.x,y:point.y-drag.start.y})]));annotationsRef.current=annotationsRef.current.map(a=>byId.get(a.id)??a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);drag.moved=true;return;}
-      if(drag.kind==="vertex" && drag.original && drag.annotationId && drag.vertexIndex!==undefined){const next=moveVectorVertex(drag.original,drag.vertexIndex,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setRevision(v=>v+1);setVertexPreview({id:drag.annotationId,index:drag.vertexIndex,point});drag.moved=true;return;}
+      if(drag.kind==="resize" && drag.original && drag.annotationId && drag.handle){const next=resizeVectorObject(drag.original,drag.handle,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);drag.moved=true;return;}
+      if(drag.kind==="move" && drag.original && drag.annotationId){const originals=drag.originals??[drag.original];const byId=new Map(originals.map(original=>[original.id,translateVectorAnnotation(original,{x:point.x-drag.start.x,y:point.y-drag.start.y})]));annotationsRef.current=annotationsRef.current.map(a=>byId.get(a.id)??a);setAnnotations([...annotationsRef.current]);drag.moved=true;return;}
+      if(drag.kind==="vertex" && drag.original && drag.annotationId && drag.vertexIndex!==undefined){const next=moveVectorVertex(drag.original,drag.vertexIndex,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setVertexPreview({id:drag.annotationId,index:drag.vertexIndex,point});drag.moved=true;return;}
       if(drag.kind==="marquee"){setMarquee({x:Math.min(drag.start.x,point.x),y:Math.min(drag.start.y,point.y),width:Math.abs(point.x-drag.start.x),height:Math.abs(point.y-drag.start.y)});return;}
     }
     const current=draftRef.current;
@@ -502,8 +502,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
-  function undo(){const previous=undoRef.current.pop();if(!previous)return;const previousInstances=undoInstancesRef.current.pop()??instances;redoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));redoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=previous;setAnnotations(previous);setInstances(previousInstances);setSelectedId(null);setSelectedIds([]);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
-  function redo(){const next=redoRef.current.pop();if(!next)return;const nextInstances=redoInstancesRef.current.pop()??instances;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=next;setAnnotations(next);setInstances(nextInstances);setSelectedId(null);setRevision(v=>v+1);setSaveMessage("UNSAVED CHANGES");}
+  function undo(){const previous=undoRef.current.pop();if(!previous)return;const previousInstances=undoInstancesRef.current.pop()??instances;redoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));redoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=previous;setAnnotations(previous);setInstances(previousInstances);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
+  function redo(){const next=redoRef.current.pop();if(!next)return;const nextInstances=redoInstancesRef.current.pop()??instances;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=next;setAnnotations(next);setInstances(nextInstances);setSelectedId(null);setSaveMessage("UNSAVED CHANGES");}
   function copySelected(){const bitmap=bitmapRef.current;const selected=annotationsRef.current.filter(item=>selectedIds.includes(item.id));if(!selected.length||!bitmap)return;const classNames=Object.fromEntries(selected.map(item=>[item.classId,classes.find(cls=>cls.id===item.classId)?.name??"Foreground"]));writeVectorClipboard({annotations:selected.map(item=>structuredClone(item)),sourceWidth:bitmap.width,sourceHeight:bitmap.height,classNames});setSaveMessage(selected.length+" VECTOR"+(selected.length===1?"":"S")+" COPIED · AVAILABLE ACROSS IMAGES");}
   function pasteCopied(){const payload=readVectorClipboard(),bitmap=bitmapRef.current;if(!payload||!bitmapReady||!bitmap||saving)return;let nextValue=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const newInstances:AnnotationInstance[]=[];const now=Date.now();const copies=payload.annotations.map(annotation=>{const className=payload.classNames[annotation.classId]??"Foreground";const cls=classes.find(item=>item.id===annotation.classId)??classes.find(item=>item.name.toLocaleLowerCase()===className.toLocaleLowerCase())??activeClass;const instanceId=crypto.randomUUID();const scaled=fitClipboardVectorToImage(annotation,payload.sourceWidth,payload.sourceHeight,bitmap.width,bitmap.height);const copy:VectorAnnotation={...structuredClone(scaled),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const value=nextValue++;newInstances.push({id:instanceId,value,classValue:cls.value,name:"Object "+value});return copy;});const bounds=copies.map(item=>getVectorBounds(item.geometry));const minX=Math.min(...bounds.map(item=>item.x)),minY=Math.min(...bounds.map(item=>item.y)),maxX=Math.max(...bounds.map(item=>item.x+item.width)),maxY=Math.max(...bounds.map(item=>item.y+item.height));const deltaX=Math.max(0,Math.min(Math.max(0,bitmap.width-(maxX-minX)),minX+12))-minX;const deltaY=Math.max(0,Math.min(Math.max(0,bitmap.height-(maxY-minY)),minY+12))-minY;const pasted=copies.map(item=>translateVectorAnnotation(item,{x:deltaX,y:deltaY}));setInstances(current=>[...current,...newInstances]);updateAnnotations([...annotationsRef.current,...pasted]);setSelectedIds(pasted.map(item=>item.id));setSelectedId(pasted[pasted.length-1]?.id??null);setSaveMessage(pasted.length+" VECTOR"+(pasted.length===1?"":"S")+" PASTED · UNSAVED");}
   function deleteSelected(){if(!selectedIds.length)return;const ids=new Set(selectedIds);updateAnnotations(annotationsRef.current.filter(a=>!ids.has(a.id)));setSelectedId(null);setSelectedIds([]);}
@@ -571,7 +571,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       }
       if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,updatedAt:Date.now()});
       await mergeProjectClassData(image.projectId,nextClasses,records);
-      annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);setInstances(nextInstances);setClasses(nextClasses);setRevision(value=>value+1);
+      annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);setInstances(nextInstances);setClasses(nextClasses);
       if(activeClassId===source.id)setActiveClassId(target.id);
       if(selectedId&&!nextAnnotations.some(item=>item.id===selectedId))setSelectedId(null);
       setEditingClassId(null);setEditingClassName("");setClassPendingMerge(null);
@@ -615,7 +615,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,updatedAt:Date.now()});
     await deleteProjectClassData(image.projectId,nextClasses,records);
-    annotationsRef.current=currentAnnotations;setAnnotations(currentAnnotations);setInstances(currentInstances);setClasses(nextClasses);setRevision(value=>value+1);
+    annotationsRef.current=currentAnnotations;setAnnotations(currentAnnotations);setInstances(currentInstances);setClasses(nextClasses);
     if(selectedId&&!currentAnnotations.some(item=>item.id===selectedId))setSelectedId(null);
     if(activeClassId===removed.id)setActiveClassId(nextClasses[0].id);if(editingClassId===removed.id)cancelClassEdit();
     setSaveMessage("CLASS DELETED · PROJECT SAVED");setClassPendingDelete(null);
