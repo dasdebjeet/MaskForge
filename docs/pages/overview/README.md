@@ -16,7 +16,7 @@ Overview is the workspace landing page. It gives the user a concise snapshot of 
 
 ```mermaid
 flowchart TD
-    A[Open MaskForge] --> B[Hydrate local IndexedDB workspace]
+    A[Open maskforge] --> B[Hydrate local IndexedDB workspace]
     B --> C{Workspace data loaded?}
     C -- No --> D[Show a recoverable load notice]
     C -- Yes --> E[Calculate workspace counts]
