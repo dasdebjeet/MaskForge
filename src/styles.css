@@ -1775,7 +1775,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 }
 
 
-/* Dataset workspace — aligned with the MaskForge slate / ember design system */
+/* Dataset workspace — aligned with the maskforge slate / ember design system */
 .dataset-page { width:100%; min-width:0; color:var(--bone); }
 .dataset-page-header { margin:0 0 25px; }
 .dataset-page-eyebrow { display:flex; align-items:center; gap:9px; color:#858991; font:9px var(--mono); letter-spacing:1.2px; }
@@ -3201,7 +3201,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
   .dataset-page .dataset-gallery-modal .dataset-studio-image-row,
   .dataset-page .dataset-gallery-modal .dataset-studio-image-preview > img { transition:none; }
 }
-/* Consistent MaskForge scrollbar treatment across the application. */
+/* Consistent maskforge scrollbar treatment across the application. */
 * { scrollbar-width:thin; scrollbar-color:#555b65 #202329; }
 *::-webkit-scrollbar { width:7px; height:7px; }
 *::-webkit-scrollbar-track { border-radius:6px; background:#202329; }
