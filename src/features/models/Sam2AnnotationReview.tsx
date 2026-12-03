@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
-import type { MaskRaster, ModelPrompt, PredictionCandidate } from "./modelTypes";
+import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 
 type Props = { image: ImportedImage; projectId: string };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
