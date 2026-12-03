@@ -96,7 +96,30 @@ Keep the test set isolated from training and pseudo-label selection to avoid eva
 
 ## Model and training architecture
 
-Separate browser inference from resource-intensive training.
+Separate browser inference from resource-intensive training. Keep the provider layer architecture-neutral so users can select among eligible model families (for example, class-aware detection/instance segmentation and promptable SAM-style segmentation) without changing the annotation workflow.
+
+### Permissive integration policy
+
+maskforge's bundled model integrations must use permissive terms. Review implementation code, exact checkpoint/weights, training-data terms and runtime dependencies independently. Unknown or unverified terms block an integration. Record SPDX identifiers, authoritative source URLs and verification dates. The initial allowlist is Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD and Zlib. This policy does not itself select or change the repository's own license.
+
+RF-DETR Seg and SAM 2 are initial evaluation candidates, not assumed-approved dependencies. Verify exact artifact terms before distribution or activation. Ultralytics-based integrations are not automatically eligible; assess each implementation and checkpoint against the same policy.
+
+### Common model provider contract
+
+The first provider contract lives in `src/features/models`. It defines model descriptors, tasks, runtime capabilities, lifecycle methods, source-sized RGBA inputs, prompts, predictions, and raster masks. The registry rejects adapters without complete permissive-license evidence. Inference engines remain optional until an actual exported checkpoint is benchmarked in the target browser environment.
+
+Keep masks as lossless raster data at the inference/review boundary. A single polygon cannot represent every mask: disconnected components, interior holes and thin structures must survive. Any vector conversion must explicitly preserve multiple rings/holes or report conversion loss. Store model/version, runtime, prompt and inference configuration with every suggestion.
+
+### Browser-side inference
+
+- Define an architecture-neutral model-adapter interface independent of any one architecture.
+- Evaluate ONNX Runtime Web for supported inference workloads, including WebGPU and WASM fallback.
+- Isolate inference in a Web Worker where supported; provide cancellation and deterministic resource cleanup.
+- Load compatible models and run inference on selected images or batches.
+- Convert outputs into lossless candidate masks and task-specific metadata before optional vector conversion.
+- Surface confidence, model version and inference provenance to the review UI.
+
+
 
 ### Browser-side inference
 
@@ -182,4 +205,4 @@ The exact deployment model (external training service, self-hosted trainer, or b
 
 ## Immediate next step
 
-Complete **Milestone 1 — Dataset management** before beginning ONNX integration or semi-supervised training. Reliable dataset identity, splits, snapshots, and annotation provenance are prerequisites for trustworthy model-assisted learning.
+Dataset and annotation foundations are already substantially implemented in the current development branch. Do not reopen those completed milestones without a demonstrated defect. Continue with **Milestone 3 — Model-assisted annotation**: establish the provider contract, verify permissive licenses for exact artifacts, benchmark RF-DETR Seg and SAM 2, then integrate only the candidates that pass the technical and licensing gates. Build review/provenance and semi-supervised workflows on top of those verified predictions.
