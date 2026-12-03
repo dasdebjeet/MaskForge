@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Add a repeatable model-adapter benchmark harness reporting initialization time, inference latency percentiles, throughput, and invalid prediction counts.
+
+### Improved
+- Align the development plan with the permissive-core/optional-copyleft policy and remove duplicate browser-inference planning.
+
 ### Improved
 - Adopt a permissively licensed maskforge core with optional, explicitly reviewed copyleft model integrations; distinguish software licenses from training-data/content terms.
 - Add an explicit copyleft opt-in to model adapter registration and list Ultralytics YOLO as an optional AGPL candidate pending exact checkpoint, dataset, runtime and integration review.
