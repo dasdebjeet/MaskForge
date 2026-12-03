@@ -39,8 +39,10 @@ let embeddings: Record<string, OrtTensor> | null = null;
 let backend: Backend | null = null;
 let busy = Promise.resolve();
 
+const workerScope = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<WorkerMessage>) => void) | null };
+
 function reply(id: number, type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []) {
-  self.postMessage({ id, type, ...payload }, transfer);
+  workerScope.postMessage({ id, type, ...payload }, transfer);
 }
 
 async function loadOrt(): Promise<OrtModule> {
@@ -233,7 +235,7 @@ async function releaseSessions() {
   await Promise.all(current.filter((session): session is OrtSession => session !== null).map((session) => session.release()));
 }
 
-self.onmessage = (event: MessageEvent<WorkerMessage>) => {
+workerScope.onmessage = (event: MessageEvent<WorkerMessage>) => {
   const message = event.data;
   const task = busy.then(async () => {
     try {
