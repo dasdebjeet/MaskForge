@@ -532,7 +532,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   function copySelected(){const bitmap=bitmapRef.current;const selected=annotationsRef.current.filter(item=>selectedIds.includes(item.id));if(!selected.length||!bitmap)return;const classNames=Object.fromEntries(selected.map(item=>[item.classId,classes.find(cls=>cls.id===item.classId)?.name??"Foreground"]));writeVectorClipboard({annotations:selected.map(item=>structuredClone(item)),sourceWidth:bitmap.width,sourceHeight:bitmap.height,classNames});setSaveMessage(selected.length+" VECTOR"+(selected.length===1?"":"S")+" COPIED · AVAILABLE ACROSS IMAGES");}
   function pasteCopied(){const payload=readVectorClipboard(),bitmap=bitmapRef.current;if(!payload||!bitmapReady||!bitmap||saving)return;let nextValue=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const newInstances:AnnotationInstance[]=[];const now=Date.now();const copies=payload.annotations.map(annotation=>{const className=payload.classNames[annotation.classId]??"Foreground";const cls=classes.find(item=>item.id===annotation.classId)??classes.find(item=>item.name.toLocaleLowerCase()===className.toLocaleLowerCase())??activeClass;const instanceId=crypto.randomUUID();const scaled=fitClipboardVectorToImage(annotation,payload.sourceWidth,payload.sourceHeight,bitmap.width,bitmap.height);const copy:VectorAnnotation={...structuredClone(scaled),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const value=nextValue++;newInstances.push({id:instanceId,value,classValue:cls.value,name:"Object "+value});return copy;});const bounds=copies.map(item=>getVectorBounds(item.geometry));const minX=Math.min(...bounds.map(item=>item.x)),minY=Math.min(...bounds.map(item=>item.y)),maxX=Math.max(...bounds.map(item=>item.x+item.width)),maxY=Math.max(...bounds.map(item=>item.y+item.height));const deltaX=Math.max(0,Math.min(Math.max(0,bitmap.width-(maxX-minX)),minX+12))-minX;const deltaY=Math.max(0,Math.min(Math.max(0,bitmap.height-(maxY-minY)),minY+12))-minY;const pasted=copies.map(item=>translateVectorAnnotation(item,{x:deltaX,y:deltaY}));setInstances(current=>[...current,...newInstances]);updateAnnotations([...annotationsRef.current,...pasted]);setSelectedIds(pasted.map(item=>item.id));setSelectedId(pasted[pasted.length-1]?.id??null);setSaveMessage(pasted.length+" VECTOR"+(pasted.length===1?"":"S")+" PASTED · UNSAVED");}
   function deleteSelected(){if(!selectedIds.length)return;const ids=new Set(selectedIds);updateAnnotations(annotationsRef.current.filter(a=>!ids.has(a.id)));setSelectedId(null);setSelectedIds([]);}
-  function clearAll(){if(!annotationsRef.current.length)return;updateAnnotations([]);setSelectedId(null);setSelectedIds([]);}
+  function clearAll(){if(!annotationsRef.current.length&&!rasterMasksRef.current.length)return;updateAnnotations([]);rasterMasksRef.current=[];setRasterMasks([]);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
   function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
   function updateClassColor(classId:string,color:string){setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setSaveMessage("UNSAVED CHANGES");}
   function startClassEdit(item:AnnotationClass){setEditingClassId(item.id);setEditingClassName(item.name);}
@@ -558,16 +558,19 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       const remapVector=(annotation:VectorAnnotation):VectorAnnotation=>annotation.classId===source.id||annotation.classValue===source.value
         ?{...annotation,classId:target.id,classValue:target.value,updatedAt:Date.now()}:annotation;
       const nextAnnotations=annotationsRef.current.map(remapVector);
+      const remapRaster=(item:RasterMaskAnnotation):RasterMaskAnnotation=>item.classId===source.id||item.classValue===source.value?{...item,classId:target.id,classValue:target.value,updatedAt:Date.now()}:item;
+      const nextRasterMasks=rasterMasksRef.current.map(remapRaster);
       const nextInstances=instances.map(instance=>instance.classValue===source.value?{...instance,classValue:target.value}:instance);
       for(const projectImage of projectImages){
         const stored=await getAnnotation(projectImage.id, image.projectId);
         if(projectImage.id===image.id){
-          records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,updatedAt:Date.now()});
+          records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,rasterMasks:nextRasterMasks,updatedAt:Date.now()});
           continue;
         }
         if(!stored)continue;
         const record:StoredAnnotationRecord={...stored,classes:nextClasses,updatedAt:Date.now()};
         if(record.vectorObjects)record.vectorObjects=record.vectorObjects.map(remapVector);
+        if(record.rasterMasks)record.rasterMasks=record.rasterMasks.map(remapRaster);
         if(record.polygons)record.polygons=record.polygons.map(polygon=>polygon.classValue===source.value?{...polygon,classValue:target.value}:polygon);
         if(record.instances)record.instances=record.instances.map(instance=>instance.classValue===source.value?{...instance,classValue:target.value}:instance);
         if(record.mask instanceof ArrayBuffer){
@@ -596,7 +599,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       }
       if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,updatedAt:Date.now()});
       await mergeProjectClassData(image.projectId,nextClasses,records);
-      annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);setInstances(nextInstances);setClasses(nextClasses);
+      annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);rasterMasksRef.current=nextRasterMasks;setRasterMasks(nextRasterMasks);setInstances(nextInstances);setClasses(nextClasses);
       if(activeClassId===source.id)setActiveClassId(target.id);
       if(selectedId&&!nextAnnotations.some(item=>item.id===selectedId))setSelectedId(null);
       setEditingClassId(null);setEditingClassName("");setClassPendingMerge(null);
@@ -610,16 +613,18 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     const projectImages=await getImagesForProject(image.projectId);
     const records:StoredAnnotationRecord[]=[];
     const currentAnnotations=annotationsRef.current.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
+    const currentRasterMasks=rasterMasksRef.current.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
     const currentInstances=instances.filter(item=>item.classValue!==removed.value);
     for(const projectImage of projectImages){
       const stored=await getAnnotation(projectImage.id, image.projectId);
       if(projectImage.id===image.id){
-        records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,updatedAt:Date.now()});
+        records.push({id:image.id,imageId:image.id,width:bitmapRef.current?.width??image.width,height:bitmapRef.current?.height??image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,rasterMasks:currentRasterMasks,updatedAt:Date.now()});
         continue;
       }
       if(!stored)continue;
       const record:StoredAnnotationRecord={...stored,classes:nextClasses,updatedAt:Date.now()};
       if(record.vectorObjects)record.vectorObjects=record.vectorObjects.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
+      if(record.rasterMasks)record.rasterMasks=record.rasterMasks.filter(item=>item.classId!==removed.id&&item.classValue!==removed.value);
       if(record.polygons)record.polygons=record.polygons.filter(item=>item.classValue!==removed.value);
       if(record.instances)record.instances=record.instances.filter(item=>item.classValue!==removed.value);
       if(record.mask instanceof Blob){
@@ -640,7 +645,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,updatedAt:Date.now()});
     await deleteProjectClassData(image.projectId,nextClasses,records);
-    annotationsRef.current=currentAnnotations;setAnnotations(currentAnnotations);setInstances(currentInstances);setClasses(nextClasses);
+    annotationsRef.current=currentAnnotations;setAnnotations(currentAnnotations);rasterMasksRef.current=currentRasterMasks;setRasterMasks(currentRasterMasks);setInstances(currentInstances);setClasses(nextClasses);
     if(selectedId&&!currentAnnotations.some(item=>item.id===selectedId))setSelectedId(null);
     if(activeClassId===removed.id)setActiveClassId(nextClasses[0].id);if(editingClassId===removed.id)cancelClassEdit();
     setSaveMessage("CLASS DELETED · PROJECT SAVED");setClassPendingDelete(null);
@@ -652,6 +657,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       || predictionMask.data.length !== bitmap.width * bitmap.height) {
       throw new Error("The prediction mask does not match the source image dimensions.");
     }
+    const existing = rasterMasksRef.current.find(item => item.provenance.predictionId === candidate.id);
+    if (existing) return existing.id;
     const now = Date.now();
     const instanceId = crypto.randomUUID();
     const instance: AnnotationInstance = {
