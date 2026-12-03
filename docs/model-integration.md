@@ -79,7 +79,7 @@ Large-scale training and fine-tuning remain outside the browser. The training in
 
 ## SAM 2.1 browser proof of concept
 
-The experimental route `/sam2-lab` is isolated from the annotation editor. It loads SAM 2.1 Hiera-Tiny ONNX files from the `Geo-IA/evo-sam2.1-onnx` Hugging Face repository and imports ONNX Runtime Web 1.22.0 from jsDelivr at runtime. No model weights or runtime package are committed to this repository. The model files are fetched on demand; the browser may cache them.
+The experimental route `/sam2-lab` is isolated from the annotation editor. It loads SAM 2.1 Hiera-Tiny ONNX files from the `Geo-IA/evo-sam2.1-onnx` Hugging Face repository, pinned to revision `b3234dc`, and imports ONNX Runtime Web 1.22.0 from jsDelivr at runtime. No model weights or runtime package are committed to this repository. The model files are fetched on demand; the browser may cache them.
 
 The lab runs preprocessing, encoder and prompt-decoder work inside a dedicated Web Worker. It attempts WebGPU first and falls back to WASM if session initialization fails. It supports foreground/background point prompts and a bounding-box prompt, displays the generated raster mask and reports image-encoding and prompt-inference latency. The image embedding is reused for subsequent prompts on the same image.
 
