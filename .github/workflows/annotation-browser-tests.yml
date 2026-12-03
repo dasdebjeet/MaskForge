@@ -1,11 +1,14 @@
 name: Annotation Studio Browser Tests
 
+# This suite is intentionally opt-in because it installs Chromium and runs the
+# full Annotation Studio browser flow. Use the run-browser-tests PR label for
+# substantial cross-site changes, or dispatch it manually for integration checks.
 on:
-  push:
-    branches: ["**"]
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
+  workflow_dispatch:
+  pull_request:
+    branches: [main, development]
+    types: [labeled]
+
 permissions:
   contents: read
 
@@ -15,6 +18,7 @@ concurrency:
 
 jobs:
   chromium:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'run-browser-tests') }}
     name: Annotation Studio · Chromium
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -25,8 +29,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Cache npm downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node-24-npm-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-24-npm-
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run browser tests

@@ -13,6 +13,7 @@ type Props = {
   onOpenDatasets: (projectId: string) => void;
   onOpenImages: (projectId: string) => void;
   onNotice: (message: string) => void;
+  onStartGuidedSetup: (projectId: string) => void;
 };
 
 const taskOptions: { value: ProjectTaskType; label: string }[] = [
@@ -26,7 +27,7 @@ function taskLabel(taskType?: ProjectTaskType) {
   return taskOptions.find((option) => option.value === taskType)?.label ?? "Instance segmentation";
 }
 
-export function ProjectManagement({ projects, datasets, images, onRefresh, onOpenDatasets, onOpenImages, onNotice }: Props) {
+export function ProjectManagement({ projects, datasets, images, onRefresh, onOpenDatasets, onOpenImages, onNotice, onStartGuidedSetup }: Props) {
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -63,6 +64,7 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
       await saveProject(project);
       setModalOpen(false); setEditing(null);
       await onRefresh();
+      if (!editing) onStartGuidedSetup(project.id);
       onNotice(editing ? "Project “" + cleanName + "” updated." : "Project “" + cleanName + "” created.");
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "Could not save this project.");
@@ -128,12 +130,31 @@ export function ProjectManagement({ projects, datasets, images, onRefresh, onOpe
                 </div>
                 <div className="pm-card-foot">{bytes ? (bytes / (1024 * 1024)).toFixed(1) + " MB" : "No image data"} · Updated {new Date(project.updatedAt).toLocaleDateString()}</div>
                 <div className="pm-actions">
-                  <div className="pm-primary-actions"><button className="text-button" onClick={() => onOpenImages(project.id)}>Image library <ArrowRight size={14} /></button><button className="text-button" onClick={() => onOpenDatasets(project.id)}>Datasets <ArrowRight size={14} /></button></div>
-                  <div className="pm-secondary-actions" aria-label={"Actions for " + project.name}>
-                    <button className="icon-button small" title="Edit project" aria-label={"Edit " + project.name} onClick={() => openEdit(project)}><Pencil size={14} /></button>
-                    <ProjectActions project={project} datasets={datasets} images={images} onRefresh={onRefresh} onNotice={onNotice} />
-                    <button className="icon-button small" title={showArchived ? "Restore project" : "Archive project"} aria-label={(showArchived ? "Restore " : "Archive ") + project.name} onClick={() => void toggleArchive(project)}>{showArchived ? <RotateCcw size={14} /> : <Archive size={14} />}</button>
-                    <button className="icon-button small danger" title="Delete project" aria-label={"Delete " + project.name} onClick={() => setProjectToDelete(project)}><Trash2 size={14} /></button>
+                  <button className="pm-guided-action" type="button" onClick={() => onStartGuidedSetup(project.id)}>
+                    <span className="pm-guided-action-icon"><FolderKanban size={16} /></span>
+                    <span className="pm-guided-action-copy"><small>PROJECT WORKFLOW</small><strong>Guided setup</strong><span>Continue configuring this project</span></span>
+                    <ArrowRight size={15} />
+                  </button>
+                  <div className="pm-resource-actions" aria-label={"Project resources for " + project.name}>
+                    <button className="pm-resource-action" type="button" onClick={() => onOpenImages(project.id)}>
+                      <span className="pm-resource-icon"><FileImage size={15} /></span>
+                      <span><strong>Image library</strong><small>Browse image assets</small></span>
+                      <ArrowRight size={13} />
+                    </button>
+                    <button className="pm-resource-action" type="button" onClick={() => onOpenDatasets(project.id)}>
+                      <span className="pm-resource-icon"><Database size={15} /></span>
+                      <span><strong>Datasets</strong><small>Manage collections</small></span>
+                      <ArrowRight size={13} />
+                    </button>
+                  </div>
+                  <div className="pm-utility-row">
+                    <span className="pm-utility-label">PROJECT TOOLS</span>
+                    <div className="pm-secondary-actions" aria-label={"Management actions for " + project.name}>
+                      <button className="icon-button small" title="Edit project" aria-label={"Edit " + project.name} onClick={() => openEdit(project)}><Pencil size={14} /></button>
+                      <ProjectActions project={project} datasets={datasets} images={images} onRefresh={onRefresh} onNotice={onNotice} />
+                      <button className="icon-button small" title={showArchived ? "Restore project" : "Archive project"} aria-label={(showArchived ? "Restore " : "Archive ") + project.name} onClick={() => void toggleArchive(project)}>{showArchived ? <RotateCcw size={14} /> : <Archive size={14} />}</button>
+                      <button className="icon-button small danger" title="Delete project" aria-label={"Delete " + project.name} onClick={() => setProjectToDelete(project)}><Trash2 size={14} /></button>
+                    </div>
                   </div>
                 </div>
               </div>

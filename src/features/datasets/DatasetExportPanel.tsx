@@ -65,6 +65,6 @@ export function DatasetExportPanel({ dataset, images, projects, onNotice }: Prop
         <button className="dataset-row-action" type="button" title="Download this snapshot" aria-label={"Download snapshot from " + new Date(item.createdAt).toLocaleString()} onClick={() => downloadSnapshot(item.blob, item.fileName)}><Download size={14}/></button>
       </article>) : <div className="dataset-export-empty">No snapshots yet. Create one to preserve this dataset's current state.</div>}
     </div>
-    <p className="dataset-export-footnote">Format: MaskForge Dataset Snapshot v1 (JSON). Includes original image bytes, SHA-256 checksums, split assignments, class palettes and isolated annotations for every linked project. This is a portable MaskForge archive, not a YOLO/COCO export.</p>
+    <p className="dataset-export-footnote">Format: maskforge Dataset Snapshot v1 (JSON). Includes original image bytes, SHA-256 checksums, split assignments, class palettes and isolated annotations for every linked project. This is a portable maskforge archive, not a YOLO/COCO export.</p>
   </section>;
 }
