@@ -1,5 +1,6 @@
 import {
   checkModelLicense,
+  type LicensePolicyOptions,
   type ModelAdapter,
   type ModelDescriptor,
 } from "./modelTypes";
@@ -7,21 +8,33 @@ import {
 const adapters = new Map<string, ModelAdapter>();
 
 export class ModelLicenseError extends Error {
-  constructor(model: ModelDescriptor) {
-    const check = checkModelLicense(model.license);
+  constructor(model: ModelDescriptor, policy: LicensePolicyOptions = {}) {
+    const check = checkModelLicense(model.license, policy);
     super(
-      `Model "${model.id}" is not eligible for built-in integration. `
+      `Model "${model.id}" is not eligible for this integration policy. `
       + (check.missing.length ? `Missing license evidence: ${check.missing.join(", ")}. ` : "")
-      + (check.incompatible.length ? `Non-permissive or unapproved terms: ${check.incompatible.join(", ")}.` : ""),
+      + (check.incompatible.length ? `Unapproved or restricted terms: ${check.incompatible.join(", ")}. ` : "")
+      + (check.copyleft.length && !policy.allowCopyleft
+        ? `Copyleft terms require explicit opt-in: ${check.copyleft.join(", ")}.`
+        : ""),
     );
     this.name = "ModelLicenseError";
   }
 }
 
-export function registerModelAdapter(adapter: ModelAdapter): void {
+/**
+ * Permissive adapters are accepted by default. Copyleft adapters require an
+ * explicit opt-in after their integration and distribution obligations are reviewed.
+ */
+export function registerModelAdapter(
+  adapter: ModelAdapter,
+  policy: LicensePolicyOptions = {},
+): void {
   const { descriptor } = adapter;
   if (!descriptor.id.trim()) throw new Error("A model adapter must have a stable id.");
-  if (!checkModelLicense(descriptor.license).eligible) throw new ModelLicenseError(descriptor);
+  if (!checkModelLicense(descriptor.license, policy).eligible) {
+    throw new ModelLicenseError(descriptor, policy);
+  }
   if (descriptor.availability !== "available") {
     throw new Error(`Model "${descriptor.id}" is not marked available.`);
   }
