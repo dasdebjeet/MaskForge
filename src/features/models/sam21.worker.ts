@@ -36,7 +36,6 @@ let ort: OrtModule | null = null;
 let encoderSession: OrtSession | null = null;
 let decoderSession: OrtSession | null = null;
 let embeddings: Record<string, OrtTensor> | null = null;
-let backend: Backend | null = null;
 let busy = Promise.resolve();
 
 const workerScope = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<WorkerMessage>) => void) | null };
@@ -55,7 +54,7 @@ async function loadOrt(): Promise<OrtModule> {
   return loaded;
 }
 
-async function fetchModel(url: string, id: number, fileIndex: number, totalFiles: number): Promise<ArrayBuffer> {
+async function fetchModel(url: string, id: number, fileIndex: number): Promise<ArrayBuffer> {
   const response = await fetch(url, { cache: "force-cache" });
   if (!response.ok) throw new Error(`Model download failed (${response.status}): ${url}`);
   const reader = response.body?.getReader();
@@ -69,14 +68,12 @@ async function fetchModel(url: string, id: number, fileIndex: number, totalFiles
     if (value) {
       chunks.push(value);
       received += value.byteLength;
-      const estimatedTotal = contentLength || (fileIndex === 0 ? MODEL_TOTAL_BYTES * 0.89 : MODEL_TOTAL_BYTES * 0.11);
       const overall = fileIndex === 0 ? received : MODEL_TOTAL_BYTES * 0.89 + received;
       reply(id, "progress", {
         bytes: Math.min(overall, MODEL_TOTAL_BYTES),
         totalBytes: MODEL_TOTAL_BYTES,
         message: `Downloading model assets · ${Math.min(100, Math.round(overall / MODEL_TOTAL_BYTES * 100))}%`,
       });
-      void estimatedTotal;
     }
   }
   const bytes = new Uint8Array(received);
@@ -87,16 +84,15 @@ async function fetchModel(url: string, id: number, fileIndex: number, totalFiles
 
 async function createSessions(id: number, selectedBackend: Backend, files: readonly string[]) {
   const runtime = await loadOrt();
-  const encoderBuffer = await fetchModel(MODEL_BASE + files[0], id, 0, files.length);
-  const decoderBuffer = await fetchModel(MODEL_BASE + files[1], id, 1, files.length);
+  const encoderBuffer = await fetchModel(MODEL_BASE + files[0], id, 0);
+  const decoderBuffer = await fetchModel(MODEL_BASE + files[1], id, 1);
   // WebGPU sessions must be created sequentially to avoid provider initialization races.
   const nextEncoder = await runtime.InferenceSession.create(encoderBuffer, { executionProviders: [selectedBackend] });
   try {
     const nextDecoder = await runtime.InferenceSession.create(decoderBuffer, { executionProviders: [selectedBackend] });
     encoderSession = nextEncoder;
     decoderSession = nextDecoder;
-    backend = selectedBackend;
-  } catch (error) {
+    } catch (error) {
     await nextEncoder.release();
     throw error;
   }
@@ -231,7 +227,6 @@ async function releaseSessions() {
   const current = [encoderSession, decoderSession];
   encoderSession = null;
   decoderSession = null;
-  backend = null;
   await Promise.all(current.filter((session): session is OrtSession => session !== null).map((session) => session.release()));
 }
 
