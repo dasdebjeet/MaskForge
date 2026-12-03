@@ -63,8 +63,11 @@ jobs:
         env:
           VITE_BASE_PATH: ${{ steps.pages.outputs.base }}
 
-      - name: Prepare direct annotation route
-        run: mkdir -p dist/annotate && cp dist/index.html dist/annotate/index.html
+      - name: Prepare direct application routes
+        run: |
+          mkdir -p dist/annotate dist/sam2-lab
+          cp dist/index.html dist/annotate/index.html
+          cp dist/index.html dist/sam2-lab/index.html
 
       - name: Checkout existing Pages content
         uses: actions/checkout@v4
