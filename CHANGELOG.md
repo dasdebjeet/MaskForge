@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Add an in-editor SAM 2.1 assisted-annotation panel that runs the existing worker against the project's stored original image, supports foreground/background points and box prompts, previews raster masks, and saves provenance-rich pending candidates. Add per-candidate accept/reject review actions while keeping candidate masks separate from trusted annotations.
 - Add a separate IndexedDB model-prediction store and a reviewable candidate contract carrying project/image scope, model/version/runtime provenance, prompt inputs, and pending/accepted/rejected/corrected states. Preserve raster masks and original model output independently from trusted annotations.
 - Add an isolated BiSeNet face-parsing browser experiment at `/sam2-lab?mode=face-parsing`. Users supply a local ONNX checkpoint; inference runs in a worker with WebGPU/WASM fallback, square source-resolution crop selection, and a composite facial mask that excludes neck, hair, clothing and background classes. Document the upstream model and training-data licensing caveat; no weights are bundled and no annotations are persisted.
 
