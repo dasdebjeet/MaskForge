@@ -23,7 +23,7 @@ type WorkerMessage =
 
 const ORT_VERSION = "1.22.0";
 const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
-const MODEL_BASE = "https://huggingface.co/Geo-IA/evo-sam2.1-onnx/resolve/main/sam2.1_hiera_tiny/";
+const MODEL_BASE = "https://huggingface.co/Geo-IA/evo-sam2.1-onnx/resolve/b3234dc/sam2.1_hiera_tiny/";
 const MODEL_FILES = {
   webgpu: ["vision_encoder_fp16.onnx", "prompt_encoder_mask_decoder_fp16.onnx"],
   wasm: ["vision_encoder.onnx", "prompt_encoder_mask_decoder.onnx"],
