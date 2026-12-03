@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Publish a direct-access GitHub Pages fallback for `/sam2-lab`, so opening or refreshing the experimental route does not return 404.
+
 ### Added
 - Add an isolated SAM 2.1 Tiny browser lab at `/sam2-lab` with worker-based ONNX inference, WebGPU-first/WASM-fallback session loading, point and box prompts, mask preview, and basic latency reporting. Model files and ONNX Runtime are loaded on demand; this is a feasibility experiment and does not write annotations.
 
