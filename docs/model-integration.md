@@ -41,7 +41,7 @@ The model layer is isolated under src/features/models and does not depend on a s
 - ImageTensor is a normalized transport contract (source-sized RGBA bytes); preprocessing remains the adapter's responsibility.
 - ModelPrediction carries task, class, confidence, optional box and optional mask.
 
-No inference engine is bundled yet. ONNX Runtime Web, WebGPU/WASM, Web Workers and external training/inference services will be evaluated independently. Do not add a runtime dependency until an end-to-end model export and browser benchmark demonstrates support for the selected model's operators and output decoding.
+The production model layer does not bundle an inference engine. An isolated SAM 2.1 browser lab is being used to validate ONNX Runtime Web, WebGPU/WASM, Web Workers, preprocessing and prompt decoding before any production adapter or editor integration is approved.
 
 ## Candidate model families
 
@@ -76,6 +76,18 @@ The target browser flow is:
 6. Dispose model resources when switching models or leaving the inference workflow.
 
 Large-scale training and fine-tuning remain outside the browser. The training interface should be backend-neutral and record dataset snapshot, split, model/checkpoint, configuration, seed, metrics and artifacts for reproducibility.
+
+## SAM 2.1 browser proof of concept
+
+The experimental route `/sam2-lab` is isolated from the annotation editor. It loads SAM 2.1 Hiera-Tiny ONNX files from the `Geo-IA/evo-sam2.1-onnx` Hugging Face repository and imports ONNX Runtime Web 1.22.0 from jsDelivr at runtime. No model weights or runtime package are committed to this repository. The model files are fetched on demand; the browser may cache them.
+
+The lab runs preprocessing, encoder and prompt-decoder work inside a dedicated Web Worker. It attempts WebGPU first and falls back to WASM if session initialization fails. It supports foreground/background point prompts and a bounding-box prompt, displays the generated raster mask and reports image-encoding and prompt-inference latency. The image embedding is reused for subsequent prompts on the same image.
+
+This is a feasibility harness only: masks are not saved, exported, converted to polygons or inserted into annotations. It does not yet measure peak GPU memory, operator-by-operator placement, segmentation quality on a labelled dataset, cancellation during an active inference, or long-session memory stability. The external model export and CDN runtime are experimental dependencies, not a supported production integration. A successful build or session initialization is not evidence of segmentation quality.
+
+The Evo model card describes self-contained ONNX encoder/decoder exports and documents the decoder prompt and mask-refinement tensor contract. Its repository is marked Apache-2.0; the underlying SAM 2.1 implementation/checkpoint and SA-V dataset terms remain independently documented above. Re-verify the exact artifact revision and license before relying on or redistributing it.
+
+References: [Evo SAM 2.1 ONNX model card](https://huggingface.co/Geo-IA/evo-sam2.1-onnx), [SAM 2 upstream repository](https://github.com/facebookresearch/sam2), [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/), and [WebGPU execution provider](https://onnxruntime.ai/docs/tutorials/web/ep-webgpu.html).
 
 ## Benchmark gates
 
