@@ -503,7 +503,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     const rasterHit = [...rasterMasksRef.current].reverse().find(mask => mask.mask.data[Math.floor(point.y) * mask.mask.width + Math.floor(point.x)] > 0);
     if (rasterHit && !event.ctrlKey && !event.metaKey) {
-      setSelectedRasterMaskId(rasterHit.id); setSelectedId(null); setSelectedIds([]);
+      setSelectedRasterMaskId(rasterHit.id); setSelectedId(null); setSelectedIds([]); pushRasterHistory();
       dragRef.current = { pointerId: event.pointerId, kind: "raster-move", start: point, last: point, originalRaster: { ...rasterHit, mask: { ...rasterHit.mask, data: rasterHit.mask.data.slice() } } }; return;
     }
     if (!rasterHit && !event.ctrlKey && !event.metaKey) setSelectedRasterMaskId(null);
