@@ -382,7 +382,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const selectedIdSet = new Set([...selectedIds, ...(selectedId ? [selectedId] : [])]);
   const selectedAnnotations = annotations.filter(annotation => selectedIdSet.has(annotation.id));
   const activeClass = classes.find(c => c.id === activeClassId) ?? DEFAULT_CLASS;
-  const visibleInstances = instances.filter(instance => annotations.some(annotation => annotation.instanceId === instance.id));
+  const visibleInstances = instances.filter(instance => annotations.some(annotation => annotation.instanceId === instance.id) || rasterMasks.some(annotation => annotation.instanceId === instance.id));
   const imagePoint = (event: ReactPointerEvent<SVGSVGElement>): VectorPoint => {
     const bounds = event.currentTarget.getBoundingClientRect(), rect = imageRect;
     return { x: (event.clientX-bounds.left-(rect?.x ?? 0))/(rect?.scale ?? 1), y: (event.clientY-bounds.top-(rect?.y ?? 0))/(rect?.scale ?? 1) };
@@ -597,7 +597,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         }
         records.push(record);
       }
-      if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,updatedAt:Date.now()});
+      if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:nextInstances,vectorObjects:nextAnnotations,rasterMasks:nextRasterMasks,updatedAt:Date.now()});
       await mergeProjectClassData(image.projectId,nextClasses,records);
       annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);rasterMasksRef.current=nextRasterMasks;setRasterMasks(nextRasterMasks);setInstances(nextInstances);setClasses(nextClasses);
       if(activeClassId===source.id)setActiveClassId(target.id);
@@ -643,7 +643,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       }
       records.push(record);
     }
-    if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,updatedAt:Date.now()});
+    if(!records.some(record=>record.id===image.id))records.push({id:image.id,imageId:image.id,width:image.width,height:image.height,classes:nextClasses,instances:currentInstances,vectorObjects:currentAnnotations,rasterMasks:currentRasterMasks,updatedAt:Date.now()});
     await deleteProjectClassData(image.projectId,nextClasses,records);
     annotationsRef.current=currentAnnotations;setAnnotations(currentAnnotations);rasterMasksRef.current=currentRasterMasks;setRasterMasks(currentRasterMasks);setInstances(currentInstances);setClasses(nextClasses);
     if(selectedId&&!currentAnnotations.some(item=>item.id===selectedId))setSelectedId(null);
@@ -701,7 +701,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     setSaveMessage("RASTER MASK ACCEPTED · SAVED");
     return annotationId;
   }
-  async function save(): Promise<boolean>{if(!bitmapRef.current||saving)return false;setSaving(true);try{const record:AnnotationRecord={id:image.projectId+":"+image.id,projectId:image.projectId,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances,vectorObjects:annotationsRef.current,rasterMasks:rasterMasksRef.current,updatedAt:Date.now()};await saveAnnotation(record);await saveProjectClasses(image.projectId,classes);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);return true;}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");return false;}finally{setSaving(false);}}
+  async function save(): Promise<boolean>{if(!bitmapRef.current||saving)return false;setSaving(true);try{const record:AnnotationRecord={id:image.projectId+":"+image.id,projectId:image.projectId,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances:instances.filter(item=>annotationsRef.current.some(annotation=>annotation.instanceId===item.id)||rasterMasksRef.current.some(annotation=>annotation.instanceId===item.id)),vectorObjects:annotationsRef.current,rasterMasks:rasterMasksRef.current,updatedAt:Date.now()};await saveAnnotation(record);await saveProjectClasses(image.projectId,classes);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);return true;}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");return false;}finally{setSaving(false);}}
    async function navigateTo(nextImage: ImportedImage){if(nextImage.id===image.id)return;if(await save())onNavigate(nextImage);}
   function exportVectors(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsJson({annotations:annotationsRef.current,classes,instances},{id:image.id,name:image.name,width:bitmap.width,height:bitmap.height});}
   function exportCsv(){exportAnnotationsCsv({annotations:annotationsRef.current,classes,instances},image.name);}
