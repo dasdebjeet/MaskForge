@@ -118,7 +118,16 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 ## Milestone 3 — Assisted annotation
 
-- [ ] Add a model adapter interface and evaluate ONNX Runtime Web.
+- [x] Define an architecture-neutral model provider contract, prediction types, raster-mask transport, and adapter lifecycle.
+- [x] Add a model registry that blocks adapters without verified permissive licensing evidence for code, weights, training data, and runtime.
+- [x] Document model licensing policy, candidate evaluation gates, runtime boundaries, and lossless mask requirements.
+- [ ] Verify exact RF-DETR Seg and SAM 2 checkpoint/data/runtime licenses before enabling either integration.
+- [ ] Benchmark RF-DETR Seg for class-aware automatic instance masks and SAM 2 for point/box-prompted interactive masks.
+- [ ] Evaluate ONNX Runtime Web, WebGPU/WASM operator coverage, worker isolation, and model memory/latency.
+- [ ] Implement and test browser inference adapters for the selected eligible checkpoints.
+- [ ] Generate candidate masks with confidence and model/version/prompt provenance.
+- [ ] Build an accept, reject, and edit review queue.
+- [ ] Track human correction and suggestion quality.
 - [ ] Generate candidate masks with confidence metadata.
 - [ ] Build an accept, reject, and edit review queue.
 - [ ] Track human correction and suggestion quality.
