@@ -42,6 +42,7 @@ export function FaceParsingLab() {
         setStatus(`Face parser ready · ${data.backend?.toUpperCase() ?? "unknown"} backend`);
       } else if (data.type === "mask") {
         setMask(data.mask ?? null);
+        if (data.crop) setCrop(data.crop);
         setMaskSize(data.inputSize ?? 512);
         setInferenceMs(data.inferenceMs ?? null);
         setStatus("Face mask generated. The neck, hair, clothing and background classes are excluded.");
