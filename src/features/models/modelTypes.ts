@@ -79,7 +79,7 @@ export type ModelAdapter = {
   dispose: () => Promise<void>;
 };
 
-const PERMISSIVE_SPDX_LICENSES = new Set([
+const PERMISSIVE_SOFTWARE_LICENSES = new Set([
   "Apache-2.0",
   "MIT",
   "BSD-2-Clause",
@@ -87,6 +87,18 @@ const PERMISSIVE_SPDX_LICENSES = new Set([
   "ISC",
   "0BSD",
   "Zlib",
+]);
+
+// Copyleft is supported only through an explicit opt-in at adapter registration.
+const COPYLEFT_SOFTWARE_LICENSES = new Set([
+  "AGPL-3.0-only",
+  "AGPL-3.0-or-later",
+  "GPL-3.0-only",
+  "GPL-3.0-or-later",
+]);
+
+// Content/data terms are checked separately from software licenses.
+const APPROVED_TRAINING_DATA_LICENSES = new Set([
   "CC-BY-4.0",
 ]);
 
@@ -94,24 +106,51 @@ export type LicenseCheck = {
   eligible: boolean;
   missing: string[];
   incompatible: string[];
+  copyleft: string[];
+};
+
+export type LicensePolicyOptions = {
+  /** Explicitly permit reviewed copyleft adapters; defaults to false. */
+  allowCopyleft?: boolean;
 };
 
 /**
- * A model is eligible only when code, weights, training-data terms and runtime
- * terms have all been explicitly reviewed. Unknown is not treated as permissive.
+ * Review code, weights, data and runtime independently. Copyleft software
+ * licenses require an explicit opt-in; unknown and restricted terms stay blocked.
  */
-export function checkModelLicense(license: LicenseEvidence): LicenseCheck {
-  const fields = [
+export function checkModelLicense(
+  license: LicenseEvidence,
+  options: LicensePolicyOptions = {},
+): LicenseCheck {
+  const softwareFields = [
     ["code", license.code],
     ["weights", license.weights],
-    ["trainingData", license.trainingData],
     ["runtime", license.runtime],
   ] as const;
+  const dataFields = [["trainingData", license.trainingData]] as const;
+  const fields = [...softwareFields, ...dataFields];
   const missing = fields.filter(([, value]) => !value).map(([name]) => name);
-  const incompatible = fields
-    .filter(([, value]) => value && !PERMISSIVE_SPDX_LICENSES.has(value))
+  const copyleft = softwareFields
+    .filter(([, value]) => value && COPYLEFT_SOFTWARE_LICENSES.has(value))
     .map(([name, value]) => `${name}:${value}`);
-  return { eligible: missing.length === 0 && incompatible.length === 0, missing, incompatible };
+  const incompatible = [
+    ...softwareFields
+      .filter(([, value]) => value
+        && !PERMISSIVE_SOFTWARE_LICENSES.has(value)
+        && !COPYLEFT_SOFTWARE_LICENSES.has(value))
+      .map(([name, value]) => `${name}:${value}`),
+    ...dataFields
+      .filter(([, value]) => value && !APPROVED_TRAINING_DATA_LICENSES.has(value))
+      .map(([name, value]) => `${name}:${value}`),
+  ];
+  return {
+    eligible: missing.length === 0
+      && incompatible.length === 0
+      && (options.allowCopyleft === true || copyleft.length === 0),
+    missing,
+    incompatible,
+    copyleft,
+  };
 }
 
 export function validateImageTensor(image: ImageTensor): boolean {
