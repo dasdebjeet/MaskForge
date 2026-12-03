@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+- Avoid redrawing the source image on every vector drag frame, improving annotation selection and movement responsiveness.
+- Cache immutable vector geometry bounds for repeated topmost-object hit tests.
+- Close polygons when the user clicks near the starting vertex or presses Enter; remove duplicate adjacent and terminal vertices before saving polygon geometry.
+
+
 ### Improved
 - Add Playwright Chromium browser coverage for core Annotation Studio drawing, selection, deletion, undo/redo, saving and multi-image navigation.
 - Reworked the Dataset sidebar panels with a cleaner card hierarchy, readable collection rows, aligned project access controls, and consistent responsive spacing.
