@@ -74,3 +74,34 @@ export function createSam21Adapter({ onMessage, onError }: Sam21AdapterOptions):
     },
   };
 }
+
+
+/** Capabilities are the source of truth for which prompt controls the UI exposes. */
+export type InteractiveModelDescriptor = {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  capabilities: {
+    positivePoint: boolean;
+    negativePoint: boolean;
+    boundingBox: boolean;
+    textPrompt: boolean;
+  };
+};
+
+export type InteractiveModelProvider = {
+  descriptor: InteractiveModelDescriptor;
+  createAdapter: typeof createSam21Adapter;
+};
+
+export const sam21InteractiveProvider: InteractiveModelProvider = {
+  descriptor: {
+    id: "sam2.1-hiera-tiny-onnx",
+    name: "SAM 2.1 Tiny",
+    version: "evo-sam2.1-onnx:b3234dc",
+    description: "Interactive promptable segmentation with foreground/background points and bounding boxes.",
+    capabilities: { positivePoint: true, negativePoint: true, boundingBox: true, textPrompt: false },
+  },
+  createAdapter: createSam21Adapter,
+};

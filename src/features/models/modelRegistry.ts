@@ -4,8 +4,10 @@ import {
   type ModelAdapter,
   type ModelDescriptor,
 } from "./modelTypes";
+import type { InteractiveModelProvider } from "./sam21Adapter";
 
 const adapters = new Map<string, ModelAdapter>();
+const interactiveProviders = new Map<string, InteractiveModelProvider>();
 
 export class ModelLicenseError extends Error {
   constructor(model: ModelDescriptor, policy: LicensePolicyOptions = {}) {
@@ -56,4 +58,25 @@ export async function disposeModelAdapters(): Promise<void> {
   const current = Array.from(adapters.values());
   adapters.clear();
   await Promise.all(current.map((adapter) => adapter.dispose()));
+}
+
+
+/**
+ * Promptable browser models use a separate provider registry because their
+ * worker retains image embeddings and accepts incremental prompts, unlike the
+ * batch tensor-based ModelAdapter contract.
+ */
+export function registerInteractiveModelProvider(provider: InteractiveModelProvider): void {
+  const id = provider.descriptor.id.trim();
+  if (!id) throw new Error("An interactive model provider must have a stable id.");
+  if (interactiveProviders.has(id)) return;
+  interactiveProviders.set(id, provider);
+}
+
+export function getInteractiveModelProvider(id: string): InteractiveModelProvider | undefined {
+  return interactiveProviders.get(id);
+}
+
+export function listInteractiveModelProviders(): InteractiveModelProvider[] {
+  return Array.from(interactiveProviders.values());
 }
