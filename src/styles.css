@@ -5564,7 +5564,7 @@ body {
 }
 .annotation-studio .studio-raster-size-popup output { flex:0 0 auto; color:#e1c1ac; font:9px var(--mono); white-space:nowrap; }
 .annotation-studio .studio-raster-size-popup input {
-  appearance:slider-vertical; writing-mode:vertical-lr; direction:rtl;
+  appearance:none; -webkit-appearance:none; writing-mode:vertical-lr; direction:rtl;
   width:16px; height:112px; min-height:112px; margin:0; accent-color:#d18d6c; cursor:pointer;
   outline:0;
 }
