@@ -215,6 +215,19 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         </aside>
       </div>}
       {embedded && <>
+        <div className="sam2-model-picker" aria-label="AI Assist model selection">
+          <div className="sam2-section-heading">
+            <label className="sam2-toolkit-kicker" htmlFor="sam2-model-select">SEGMENTATION MODEL</label>
+            <span className="sam2-section-meta">1 AVAILABLE</span>
+          </div>
+          <select id="sam2-model-select" className="sam2-model-select" value="sam2.1-hiera-tiny-onnx" onChange={() => undefined} aria-describedby="sam2-model-availability">
+            <option value="sam2.1-hiera-tiny-onnx">SAM 2.1 Tiny · Active</option>
+            <option value="sam3" disabled>SAM 3 · Not integrated yet</option>
+            <option value="rf-detr-seg" disabled>RF-DETR Seg · Not integrated yet</option>
+            <option value="yolo-seg" disabled>YOLO Seg · Optional integration</option>
+          </select>
+          <p id="sam2-model-availability" className="sam2-model-availability">Additional models will become selectable only after their inference adapters and mask outputs pass validation.</p>
+        </div>
         <div className="sam2-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>
