@@ -85,6 +85,7 @@ export function RfdetrAnnotationReview({ image, projectId, onAccept, open, onClo
     const worker = new Worker(new URL("./rfdetr.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (event: MessageEvent<WorkerReply>) => {
       const reply = event.data;
+      if (reply.type === "fallback") { setStatus(reply.message ?? "Switching runtime…"); return; }
       const resolve = pending.current.get(reply.id);
       if (resolve) { pending.current.delete(reply.id); resolve(reply); }
     };
