@@ -481,7 +481,7 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   return verified;
 }
 
-export async function importSingleImageDatasetFormat(files: File[], format: DatasetFormat, current: { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }, image: { name: string; width: number; height: number; original: Blob }): Promise<{ annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }> {
+export async function importSingleImageDatasetFormat(files: File[], format: DatasetFormat, current: { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }, image: { name: string; width: number; height: number; original: Blob }): Promise<{ annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[]; rasterMasks?: RasterMaskAnnotation[] }> {
   const primary = files.find(file => file.name.toLowerCase() !== "classes.txt") || files[0];
   if (!primary) throw new Error("Choose an annotation file to import.");
   if (format === "csv") return importAnnotationFile(primary, current);
