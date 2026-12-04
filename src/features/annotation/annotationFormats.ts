@@ -1,7 +1,7 @@
 import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
-import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
+import type { AnnotationClass, AnnotationInstance, RasterMaskAnnotation } from "../datasets/types";
 
-export type AnnotationBundle = { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] };
+export type AnnotationBundle = { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[]; rasterMasks?: RasterMaskAnnotation[] };
 const cleanName = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_") || "annotations";
 export function downloadText(content: string, filename: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -23,7 +23,7 @@ export function exportAnnotationsCsv(bundle: AnnotationBundle, imageName: string
   downloadText(rows.map(row=>row.map(csvCell).join(",")).join("\n"),cleanName(imageName)+"-annotations.csv","text/csv");
 }
 export function exportAnnotationsJson(bundle: AnnotationBundle, image: {id:string;name:string;width:number;height:number}) {
-  downloadText(JSON.stringify({format:"maskforge-vector-annotations",version:1,image,...bundle},null,2),cleanName(image.name)+"-annotations.json","application/json");
+  downloadText(JSON.stringify({format:"maskforge-annotations",version:2,image,...bundle,rasterMasks:bundle.rasterMasks??[]},null,2),cleanName(image.name)+"-annotations.json","application/json");
 }
 export function exportAnnotationsYolo(bundle: AnnotationBundle, image: {name:string;width:number;height:number}) {
   const classes=[...bundle.classes].sort((a,b)=>a.value-b.value);
