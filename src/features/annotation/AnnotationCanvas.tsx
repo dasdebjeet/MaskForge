@@ -253,7 +253,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const changeTool = useCallback((next: Tool) => {
     setTool(next);
     setRasterEditMode("select");
-    setShowRasterSizePopup(false);
     draftRef.current = null;
     setDraft(null);
     if (next !== "select") {
@@ -482,7 +481,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     const point=imagePoint(event);
     if (rasterEditMode !== "select") {
       setCursor(point);
-      setShowRasterSizePopup(false);
       const bitmap = bitmapRef.current;
       const insideImage = !!bitmap && point.x >= 0 && point.y >= 0 && point.x < bitmap.width && point.y < bitmap.height;
       if (!insideImage) return;
