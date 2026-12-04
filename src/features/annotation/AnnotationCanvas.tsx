@@ -392,9 +392,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,viewport.width,viewport.height);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap,rect.x,rect.y,rect.width,rect.height);
-    {
-      for (const annotation of rasterMasks) {
-                const color = classes.find(item => item.id === annotation.classId)?.color ?? DEFAULT_CLASS.color;
+    for (const annotation of rasterMasks) {
+      const color = classes.find(item => item.id === annotation.classId)?.color ?? DEFAULT_CLASS.color;
         const rgb = color.replace("#","").match(/../g)?.map(value => parseInt(value,16)) ?? [255,112,72];
         const overlay = document.createElement("canvas");
         overlay.width = annotation.mask.width; overlay.height = annotation.mask.height;
@@ -408,13 +407,12 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         }
         overlayContext.putImageData(pixels,0,0);
         ctx.drawImage(overlay,rect.x,rect.y,rect.width,rect.height);
-      }
     }
   }, [imageRect, viewport, rasterMasks, classes, showAnnotations, selectedRasterMaskId, annotations, rasterEditMode]);
 
   const selectedRasterMask = rasterMasks.find(mask => mask.id === selectedRasterMaskId) ?? null;
   const selectedIdSet = new Set([...selectedIds, ...(selectedId ? [selectedId] : [])]);
-  // Model-generated masks retain vector contours for export, but their contours are not node-editable.
+  // Raster-backed instances are never exposed as editable vector geometry.
   const modelGeneratedInstanceIds = new Set(rasterMasks.map(mask => mask.instanceId));
   const selectedAnnotations = annotations.filter(annotation => selectedIdSet.has(annotation.id) && (!annotation.instanceId || !modelGeneratedInstanceIds.has(annotation.instanceId)));
   const activeClass = classes.find(c => c.id === activeClassId) ?? DEFAULT_CLASS;
