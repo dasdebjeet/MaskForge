@@ -324,6 +324,9 @@
 .sam2-model-status .sam2-toolkit-runtime small {
   color:var(--muted); font:9px var(--mono); line-height:1.5; overflow-wrap:anywhere;
 }
+.sam2-model-status .sam2-toolkit-runtime .sam2-toolkit-runtime-meta {
+  color:var(--muted); font:9px var(--mono); line-height:1.4; font-variant-numeric:tabular-nums;
+}
 .sam2-model-status .sam2-toolkit-runtime button {
   justify-self:start; padding:5px 8px; border:1px solid var(--line);
   border-radius:4px; color:var(--bone); background:var(--panel-raised); font-size:10px;
