@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Check, Pencil, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Brush, Eraser, Download, FileUp, FileDown, ScanEye, Sparkles, Maximize2, Minimize2, X, LoaderCircle } from "lucide-react";
 import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImagesForProject, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
-import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations } from "./vectorOperations";
+import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations, vectorizeBinaryMask } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, RasterMaskAnnotation, StoredAnnotationRecord } from "../datasets/types";
 import type { PredictionCandidate } from "../models/modelTypes";
@@ -368,6 +368,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     ctx.drawImage(bitmap,rect.x,rect.y,rect.width,rect.height);
     if (showAnnotations) {
       for (const annotation of rasterMasks) {
+        const hasVectorGeometry = annotations.some(vector => vector.instanceId === annotation.instanceId);
+        if (hasVectorGeometry && !(annotation.id === selectedRasterMaskId && rasterEditMode !== "select")) continue;
         const color = classes.find(item => item.id === annotation.classId)?.color ?? DEFAULT_CLASS.color;
         const rgb = color.replace("#","").match(/../g)?.map(value => parseInt(value,16)) ?? [255,112,72];
         const overlay = document.createElement("canvas");
@@ -384,7 +386,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         ctx.drawImage(overlay,rect.x,rect.y,rect.width,rect.height);
       }
     }
-  }, [imageRect, viewport, rasterMasks, classes, showAnnotations, selectedRasterMaskId]);
+  }, [imageRect, viewport, rasterMasks, classes, showAnnotations, selectedRasterMaskId, annotations, rasterEditMode]);
 
   const selectedRasterMask = rasterMasks.find(mask => mask.id === selectedRasterMaskId) ?? null;
   const selected = annotations.find(a => a.id === selectedId) ?? null;
@@ -437,6 +439,19 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   function commitRasterMasks(next: RasterMaskAnnotation[], history = true) {
     if (history) pushRasterHistory();
     rasterMasksRef.current = next; setRasterMasks(next); setSaveMessage("UNSAVED CHANGES");
+  }
+
+  function syncVectorGeometryFromRaster(mask: RasterMaskAnnotation) {
+    const now = Date.now();
+    const contours = vectorizeBinaryMask(mask.mask.data, mask.mask.width, mask.mask.height);
+    const objects: VectorAnnotation[] = contours.map(points => ({
+      id: crypto.randomUUID(), classId: mask.classId, classValue: mask.classValue,
+      instanceId: mask.instanceId, geometry: { type: "polygon", points },
+      createdAt: mask.createdAt, updatedAt: now,
+    }));
+    const next = [...annotationsRef.current.filter(item => item.instanceId !== mask.instanceId), ...objects];
+    annotationsRef.current = next; setAnnotations(next);
+    return next;
   }
 
   function handlePointerDown(event: ReactPointerEvent<SVGSVGElement>) {
