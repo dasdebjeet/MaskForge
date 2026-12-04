@@ -5556,8 +5556,9 @@ body {
 
 /* Raster brush sizing — compact popup outside the tool dock */
 .annotation-studio .studio-tool-dock-wrap {
-  position:absolute; z-index:6; top:14px; left:14px;
+  position:absolute; z-index:6; top:50%; left:16px;
   display:flex; align-items:flex-end; gap:10px;
+  transform:translateY(-50%);
 }
 .annotation-studio .studio-tool-dock-wrap > .studio-tool-dock {
   position:relative; top:auto; left:auto; right:auto; bottom:auto; z-index:4;
