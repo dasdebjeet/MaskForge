@@ -35,11 +35,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const pending = useRef(new Map<number, { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void; timer: number }>());
-  const [fileName, setFileName] = useState("");
   const [modelReady, setModelReady] = useState(false);
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
   const [threshold, setThreshold] = useState(0.35);
-  const [status, setStatus] = useState("Choose a YOLO26-seg ONNX export (nms=False) to run local inference.");
+  const [status, setStatus] = useState("Preparing the bundled YOLO26-seg model…");
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,7 +48,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
     try { setCandidates(await getPredictionCandidates(image.id, projectId)); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load saved suggestions."); }
   }, [image.id, projectId]);
-  useEffect(() => { if (open) void refresh(); }, [open, refresh]);
+  useEffect(() => { if (open) { void refresh(); void loadModel(); } }, [open, refresh]);
 
   const send = useCallback((type: string, payload: Record<string, unknown>, transfer: Transferable[] = []) => {
     const worker = workerRef.current;
@@ -96,23 +95,26 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
     workerRef.current = worker;
   }
 
-  async function loadModel(file?: File) {
-    if (!file) return;
+  async function loadModel() {
+    if (modelReady || running) return;
     setError("");
     setModelReady(false);
-    setFileName(file.name);
-    setStatus("Loading local ONNX model in the browser…");
+    setStatus("Loading bundled YOLO26-seg ONNX weights in the browser…");
     try {
-      const buffer = await file.arrayBuffer();
+      const modelUrl = `${import.meta.env.BASE_URL}models/yolo26n-seg/yolo26n-seg.onnx`;
+      const response = await fetch(modelUrl);
+      if (!response.ok) throw new Error(`Bundled YOLO model could not be fetched (HTTP ${response.status}).`);
+      const buffer = await response.arrayBuffer();
+      if (!buffer.byteLength) throw new Error("The bundled YOLO model file is empty.");
       ensureWorker();
       const reply = await send("init", { model: buffer }, [buffer]);
-      if (reply.type !== "ready") throw new Error(reply.message || "The selected model did not initialize.");
+      if (reply.type !== "ready") throw new Error(reply.message || "The bundled model did not initialize.");
       setBackend(reply.backend ?? null);
       setModelReady(true);
-      setStatus(`Model ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
+      setStatus(`Bundled model ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load the selected YOLO model.");
-      setStatus("Model unavailable. Choose a compatible YOLO26-seg ONNX export.");
+      setError(reason instanceof Error ? reason.message : "Could not load the bundled YOLO model.");
+      setStatus("Bundled model unavailable. Check that the model asset is deployed with the app.");
     }
   }
 
@@ -166,12 +168,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
   if (!open) return null;
   return <div className="sam2-toolkit-section sam2-yolo-section" style={{ display: "grid", gap: 12 }}>
     <span className="sam2-toolkit-kicker">YOLO26 SEG · AUTOMATIC INSTANCE PROPOSALS</span>
-    <p style={{ margin: 0, color: "#bdb9b0", lineHeight: 1.5 }}>Select a YOLO26 segmentation ONNX model exported with <code>nms=False</code>. Inference and mask reconstruction run locally in this browser; model weights are not uploaded. Each detection is reviewed independently and accepted through MaskForge's existing vector workflow.</p>
-    <label style={{ display: "grid", gap: 6 }}>
-      <span>LOCAL ONNX MODEL FILE</span>
-      <input type="file" accept=".onnx,application/onnx" onChange={event => void loadModel(event.currentTarget.files?.[0])} style={{ maxWidth: "100%", fontSize: 11 }}/>
-    </label>
-    {fileName && <div style={{ color: "#a6a39b", overflowWrap: "anywhere" }}>{fileName}</div>}
+    <p style={{ margin: 0, color: "#bdb9b0", lineHeight: 1.5 }}>MaskForge loads its bundled YOLO26n-seg ONNX checkpoint automatically. Inference and mask reconstruction run locally in this browser; model weights are not uploaded. Each detection is reviewed independently and accepted through MaskForge's existing vector workflow.</p>
+    <div style={{ color: "#a6a39b", fontSize: 11 }}>MODEL · Bundled YOLO26n-seg · ONNX · Runs locally in this browser</div>
     <label style={{ display: "grid", gap: 6 }}>
       <span>CONFIDENCE THRESHOLD · {threshold.toFixed(2)}</span>
       <input type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
