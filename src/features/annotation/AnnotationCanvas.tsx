@@ -552,9 +552,21 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     if(drag?.pointerId===event.pointerId){
       if(drag.kind==="pan"){const deltaX=event.clientX-drag.last.x,deltaY=event.clientY-drag.last.y;drag.last={x:event.clientX,y:event.clientY};setOffset(v=>({x:v.x+deltaX,y:v.y+deltaY}));return;}
       if(drag.kind==="raster-move" && drag.originalRaster){
-        const dx=Math.round(point.x-drag.start.x),dy=Math.round(point.y-drag.start.y),original=drag.originalRaster,data=new Uint8Array(original.mask.data.length);
-        for(let y=0;y<original.mask.height;y++)for(let x=0;x<original.mask.width;x++){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<original.mask.width&&ny<original.mask.height)data[ny*original.mask.width+nx]=original.mask.data[y*original.mask.width+x];}
-        const moved={...original,mask:{...original.mask,data},updatedAt:Date.now()};rasterMasksRef.current=rasterMasksRef.current.map(mask=>mask.id===original.id?moved:mask);setRasterMasks([...rasterMasksRef.current]);drag.moved=dx!==0||dy!==0;return;
+        const original=drag.originalRaster;
+        let minX=original.mask.width,minY=original.mask.height,maxX=-1,maxY=-1;
+        for(let y=0;y<original.mask.height;y++)for(let x=0;x<original.mask.width;x++)if(original.mask.data[y*original.mask.width+x]){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
+        if(maxX<0)return;
+        const requestedX=Math.round(point.x-drag.start.x),requestedY=Math.round(point.y-drag.start.y);
+        const dx=Math.max(-minX,Math.min(original.mask.width-1-maxX,requestedX));
+        const dy=Math.max(-minY,Math.min(original.mask.height-1-maxY,requestedY));
+        const data=new Uint8Array(original.mask.data.length);
+        for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++)if(original.mask.data[y*original.mask.width+x])data[(y+dy)*original.mask.width+x+dx]=1;
+        const moved={...original,mask:{...original.mask,data},updatedAt:Date.now()};
+        rasterMasksRef.current=rasterMasksRef.current.map(mask=>mask.id===original.id?moved:mask);setRasterMasks([...rasterMasksRef.current]);
+        const delta={x:dx,y:dy};
+        const nextVectors=annotationsRef.current.map(item=>item.instanceId===original.instanceId?translateVectorAnnotation(item,delta):item);
+        annotationsRef.current=nextVectors;setAnnotations(nextVectors);
+        drag.moved=dx!==0||dy!==0;return;
       }
       if(drag.kind==="raster-brush" && drag.originalRaster){
         const current=rasterMasksRef.current.find(mask=>mask.id===drag.originalRaster!.id);if(!current)return;
@@ -581,6 +593,10 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
+      if(drag.kind==="raster-brush" && drag.originalRaster){
+        const updated=rasterMasksRef.current.find(mask=>mask.id===drag.originalRaster!.id);
+        if(updated)syncVectorGeometryFromRaster(updated);
+      }
       if(drag.kind==="move" || drag.kind==="vertex" || drag.kind==="resize"){
         if(drag.moved){const originals=new Map((drag.originals??(drag.original?[drag.original]:[])).map(item=>[item.id,item]));undoRef.current.push(annotationsRef.current.map(a=>originals.has(a.id)?structuredClone(originals.get(a.id)!):structuredClone(a)));undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));if(undoRef.current.length>50){undoRef.current.shift();undoInstancesRef.current.shift();}redoRef.current=[];redoInstancesRef.current=[];setSaveMessage("UNSAVED CHANGES");}
         setVertexPreview(null);
@@ -595,8 +611,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
-  function undo(){if(undoRasterRef.current.length){const previous=undoRasterRef.current.pop()!;redoRasterRef.current.push(rasterMasksRef.current.map(item=>({...item,mask:{...item.mask,data:item.mask.data.slice()}})));rasterMasksRef.current=previous;setRasterMasks(previous);setSaveMessage("UNSAVED CHANGES");return;}const previous=undoRef.current.pop();if(!previous)return;const previousInstances=undoInstancesRef.current.pop()??instances;redoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));redoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=previous;setAnnotations(previous);setInstances(previousInstances);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
-  function redo(){if(redoRasterRef.current.length){const next=redoRasterRef.current.pop()!;undoRasterRef.current.push(rasterMasksRef.current.map(item=>({...item,mask:{...item.mask,data:item.mask.data.slice()}})));rasterMasksRef.current=next;setRasterMasks(next);setSaveMessage("UNSAVED CHANGES");return;}const next=redoRef.current.pop();if(!next)return;const nextInstances=redoInstancesRef.current.pop()??instances;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=next;setAnnotations(next);setInstances(nextInstances);setSelectedId(null);setSaveMessage("UNSAVED CHANGES");}
+  function undo(){if(undoRasterRef.current.length){const previous=undoRasterRef.current.pop()!;redoRasterRef.current.push(rasterMasksRef.current.map(item=>({...item,mask:{...item.mask,data:item.mask.data.slice()}})));rasterMasksRef.current=previous;setRasterMasks(previous);previous.forEach(mask=>syncVectorGeometryFromRaster(mask));setSaveMessage("UNSAVED CHANGES");return;}const previous=undoRef.current.pop();if(!previous)return;const previousInstances=undoInstancesRef.current.pop()??instances;redoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));redoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=previous;setAnnotations(previous);setInstances(previousInstances);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
+  function redo(){if(redoRasterRef.current.length){const next=redoRasterRef.current.pop()!;undoRasterRef.current.push(rasterMasksRef.current.map(item=>({...item,mask:{...item.mask,data:item.mask.data.slice()}})));rasterMasksRef.current=next;setRasterMasks(next);next.forEach(mask=>syncVectorGeometryFromRaster(mask));setSaveMessage("UNSAVED CHANGES");return;}const next=redoRef.current.pop();if(!next)return;const nextInstances=redoInstancesRef.current.pop()??instances;undoRef.current.push(annotationsRef.current.map(a=>structuredClone(a)));undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));annotationsRef.current=next;setAnnotations(next);setInstances(nextInstances);setSelectedId(null);setSaveMessage("UNSAVED CHANGES");}
   function copySelected(){const bitmap=bitmapRef.current;const selected=annotationsRef.current.filter(item=>selectedIds.includes(item.id));if(!selected.length||!bitmap)return;const classNames=Object.fromEntries(selected.map(item=>[item.classId,classes.find(cls=>cls.id===item.classId)?.name??"Foreground"]));writeVectorClipboard({annotations:selected.map(item=>structuredClone(item)),sourceWidth:bitmap.width,sourceHeight:bitmap.height,classNames});setSaveMessage(selected.length+" VECTOR"+(selected.length===1?"":"S")+" COPIED · AVAILABLE ACROSS IMAGES");}
   function pasteCopied(){const payload=readVectorClipboard(),bitmap=bitmapRef.current;if(!payload||!bitmapReady||!bitmap||saving)return;let nextValue=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const newInstances:AnnotationInstance[]=[];const now=Date.now();const copies=payload.annotations.map(annotation=>{const className=payload.classNames[annotation.classId]??"Foreground";const cls=classes.find(item=>item.id===annotation.classId)??classes.find(item=>item.name.toLocaleLowerCase()===className.toLocaleLowerCase())??activeClass;const instanceId=crypto.randomUUID();const scaled=fitClipboardVectorToImage(annotation,payload.sourceWidth,payload.sourceHeight,bitmap.width,bitmap.height);const copy:VectorAnnotation={...structuredClone(scaled),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const value=nextValue++;newInstances.push({id:instanceId,value,classValue:cls.value,name:"Object "+value});return copy;});const bounds=copies.map(item=>getVectorBounds(item.geometry));const minX=Math.min(...bounds.map(item=>item.x)),minY=Math.min(...bounds.map(item=>item.y)),maxX=Math.max(...bounds.map(item=>item.x+item.width)),maxY=Math.max(...bounds.map(item=>item.y+item.height));const deltaX=Math.max(0,Math.min(Math.max(0,bitmap.width-(maxX-minX)),minX+12))-minX;const deltaY=Math.max(0,Math.min(Math.max(0,bitmap.height-(maxY-minY)),minY+12))-minY;const pasted=copies.map(item=>translateVectorAnnotation(item,{x:deltaX,y:deltaY}));setInstances(current=>[...current,...newInstances]);updateAnnotations([...annotationsRef.current,...pasted]);setSelectedIds(pasted.map(item=>item.id));setSelectedId(pasted[pasted.length-1]?.id??null);setSaveMessage(pasted.length+" VECTOR"+(pasted.length===1?"":"S")+" PASTED · UNSAVED");}
   function deleteSelected(){if(selectedRasterMaskId){commitRasterMasks(rasterMasksRef.current.filter(mask=>mask.id!==selectedRasterMaskId));setSelectedRasterMaskId(null);return;}if(!selectedIds.length)return;const ids=new Set(selectedIds);updateAnnotations(annotationsRef.current.filter(a=>!ids.has(a.id)));setSelectedId(null);setSelectedIds([]);}
@@ -755,18 +771,23 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       updatedAt: now,
     };
     const nextRasterMasks = [...rasterMasksRef.current, rasterAnnotation];
+    const vectorizedObjects: VectorAnnotation[] = vectorizeBinaryMask(rasterAnnotation.mask.data, bitmap.width, bitmap.height).map(points => ({ id: crypto.randomUUID(), classId: activeClass.id, classValue: activeClass.value, instanceId, geometry: { type: "polygon", points }, createdAt: now, updatedAt: now }));
+    if (!vectorizedObjects.length) throw new Error("The model mask did not contain a usable vector contour.");
+    const nextVectors = [...annotationsRef.current, ...vectorizedObjects];
     const nextInstances = [...instances, instance];
     const record: AnnotationRecord = {
       id: image.projectId + ":" + image.id, projectId: image.projectId, imageId: image.id,
       width: bitmap.width, height: bitmap.height, classes, instances: nextInstances,
-      vectorObjects: annotationsRef.current, rasterMasks: nextRasterMasks, updatedAt: now,
+      vectorObjects: nextVectors, rasterMasks: nextRasterMasks, updatedAt: now,
     };
     await saveAnnotation(record);
     await saveProjectClasses(image.projectId, classes);
     rasterMasksRef.current = nextRasterMasks;
     setRasterMasks(nextRasterMasks);
+    annotationsRef.current = nextVectors;
+    setAnnotations(nextVectors);
     setInstances(nextInstances);
-    setSaveMessage("RASTER MASK ACCEPTED · SAVED");
+    setSaveMessage("VECTOR MASK ACCEPTED · SAVED");
     return annotationId;
   }
   async function save(): Promise<boolean>{if(!bitmapRef.current||saving)return false;setSaving(true);try{const record:AnnotationRecord={id:image.projectId+":"+image.id,projectId:image.projectId,imageId:image.id,width:bitmapRef.current.width,height:bitmapRef.current.height,classes,instances:instances.filter(item=>annotationsRef.current.some(annotation=>annotation.instanceId===item.id)||rasterMasksRef.current.some(annotation=>annotation.instanceId===item.id)),vectorObjects:annotationsRef.current,rasterMasks:rasterMasksRef.current,updatedAt:Date.now()};await saveAnnotation(record);await saveProjectClasses(image.projectId,classes);setSaveMessage(`SAVED ${new Date(record.updatedAt).toLocaleTimeString()}`);return true;}catch(e){setError(e instanceof Error?e.message:"Could not save annotations.");setSaveMessage("SAVE FAILED");return false;}finally{setSaving(false);}}
@@ -877,7 +898,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       <canvas ref={imageCanvasRef} className={bitmapReady?"studio-canvas":"studio-canvas is-hidden"} aria-label={`Original image ${image.name}`}/>
       {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} aria-label="Vector annotation interaction layer" viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={event=>{if(event.ctrlKey||event.metaKey)event.preventDefault();}} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
         <g transform={`translate(${rect.x} ${rect.y}) scale(${rect.scale})`}>
-        {showAnnotations&&annotations.map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,selectedIdSet.has(annotation.id),rect.scale))}
+        {showAnnotations&&annotations.filter(annotation=>!(rasterEditMode!=="select"&&selectedRasterMask?.instanceId===annotation.instanceId)).map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,selectedIdSet.has(annotation.id),rect.scale))}
         {showAnnotations&&selectedAnnotations.map(annotation=>annotation.geometry.type==="polygon"||annotation.geometry.type==="line"?annotation.geometry.points.map((p,index)=>{
           const color=classes.find(item=>item.id===annotation.classId)?.color??DEFAULT_CLASS.color;
           const point=vertexPreview?.id===annotation.id&&vertexPreview.index===index?vertexPreview.point:p;
