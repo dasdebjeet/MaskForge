@@ -1,10 +1,10 @@
-import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
+import type { AnnotationClass, AnnotationInstance, RasterMaskAnnotation } from "../datasets/types";
 import { importAnnotationFile } from "./annotationFormats";
 import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 
 export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
-export type DatasetImage = { id:string; name:string; width:number; height:number; mimeType:string; original:Blob; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
-export type ImportedDatasetItem = { imageName:string; width:number; height:number; sourceHash?:string; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
+export type DatasetImage = { id:string; name:string; width:number; height:number; mimeType:string; original:Blob; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[];rasterMasks?:RasterMaskAnnotation[]} };
+export type ImportedDatasetItem = { imageName:string; width:number; height:number; sourceHash?:string; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[];rasterMasks?:RasterMaskAnnotation[]} };
 type ZipEntry = { name:string; data:Uint8Array };
 const encoder = new TextEncoder();
 const blobPart = (bytes:Uint8Array):ArrayBuffer => bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
@@ -28,6 +28,16 @@ const polygon = (g:VectorGeometry,steps=64):VectorPoint[] => {
 };
 const clampPolygon=(g:VectorGeometry,w:number,h:number) => polygon(g).map(p=>[Math.max(0,Math.min(w,p.x)),Math.max(0,Math.min(h,p.y))] as [number,number]);
 const classOrder=(classes:AnnotationClass[])=>[...classes].sort((a,b)=>a.value-b.value);
+function rasterMaskCocoRle(mask:RasterMaskAnnotation["mask"]){
+  const counts:number[]=[];let previous=0,run=0,area=0,minX=mask.width,minY=mask.height,maxX=-1,maxY=-1;
+  for(let x=0;x<mask.width;x++)for(let y=0;y<mask.height;y++){
+    const value=mask.data[y*mask.width+x]?1:0;
+    if(value){area++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
+    if(value===previous)run++;else{counts.push(run);run=1;previous=value;}
+  }
+  counts.push(run);
+  return {segmentation:{size:[mask.height,mask.width],counts},area,bbox:maxX<0?[0,0,0,0]:[minX,minY,maxX-minX+1,maxY-minY+1]};
+}
 const stableNameHash=(value:string)=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619)>>>0;return hash;};
 const yoloClassMap=(classes:AnnotationClass[])=>new Map(classOrder(classes).map((c,i)=>[c.id,i]));
 function yoloLine(a:VectorAnnotation,classes:AnnotationClass[],w:number,h:number,segmentation:boolean) {
@@ -49,7 +59,7 @@ function cocoBundle(images:DatasetImage[], includeSegmentation = true, classPale
   const categories=orderedClasses.map((cls,index)=>({id:index+1,name:cls.name,supercategory:"object",maskforge_id:cls.id,maskforge_value:cls.value}));
   const imageIds=new Map(images.map((image,index)=>[image.id,index+1]));
   let annotationId=1;
-  const annotations=images.flatMap(image=>image.bundle.annotations.map(annotation=>{
+  const vectorAnnotations=images.flatMap(image=>image.bundle.annotations.map(annotation=>{
     const b=bounds(annotation.geometry),pts=clampPolygon(annotation.geometry,image.width,image.height);
     const flat=pts.length>=3?pts.flat():[];
     const x0=Math.max(0,Math.min(image.width,b.x)),y0=Math.max(0,Math.min(image.height,b.y));
@@ -59,6 +69,12 @@ function cocoBundle(images:DatasetImage[], includeSegmentation = true, classPale
     return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(annotation.classId)??1,segmentation:includeSegmentation&&flat.length?[flat]:[],bbox,area:includeSegmentation?area:bbox[2]*bbox[3],iscrowd:0,
       maskforge:{id:annotation.id,classId:annotation.classId,classValue:annotation.classValue,instanceId:annotation.instanceId??null,geometry:annotation.geometry}};
   }));
+  const rasterAnnotations=includeSegmentation?images.flatMap(image=>(image.bundle.rasterMasks??[]).map(mask=>{
+    const rle=rasterMaskCocoRle(mask.mask);
+    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(mask.classId)??1,segmentation:rle.segmentation,bbox:rle.bbox,area:rle.area,iscrowd:1,
+      maskforge:{id:mask.id,classId:mask.classId,classValue:mask.classValue,instanceId:mask.instanceId,kind:"raster",provenance:mask.provenance}};
+  })):[];
+  const annotations=[...vectorAnnotations,...rasterAnnotations];
   return {info:{year:new Date().getFullYear(),version:"1.0",description:"maskforge vector annotation dataset",contributor:"maskforge",url:"https://github.com/dasdebjeet/maskforge",date_created:new Date().toISOString()},
     licenses:[{id:0,name:"Unknown License",url:""}],
     images:images.map((image,index)=>({id:index+1,file_name:preserveImagePaths?image.name:baseName(image.name),width:image.width,height:image.height,license:0,date_captured:""})),
@@ -290,14 +306,24 @@ async function unzip(file:File):Promise<Map<string,Uint8Array>> {
   return files;
 }
 const fileBySuffix=(files:Map<string,Uint8Array>,suffix:string) => [...files].find(([name])=>name.toLowerCase().endsWith(suffix.toLowerCase()));
-function bundleFor(imageName:string,width:number,height:number,annotations:VectorAnnotation[],classes:AnnotationClass[],instances:AnnotationInstance[]=[]):ImportedDatasetItem {
-  return {imageName:baseName(imageName),width,height,bundle:{annotations:annotations.filter(validateVectorAnnotation),classes,instances}};
+function bundleFor(imageName:string,width:number,height:number,annotations:VectorAnnotation[],classes:AnnotationClass[],instances:AnnotationInstance[]=[],rasterMasks:RasterMaskAnnotation[]=[]):ImportedDatasetItem {
+  const validMasks = rasterMasks.flatMap(mask => {
+    const rawData = (mask.mask as unknown as { data: unknown })?.data;
+    const data = rawData instanceof Uint8Array ? rawData
+      : Array.isArray(rawData) ? Uint8Array.from(rawData as number[])
+      : rawData && typeof rawData === "object" ? Uint8Array.from(Object.values(rawData as Record<string, number>))
+      : new Uint8Array();
+    const normalized = { ...mask, mask: { ...mask.mask, data } };
+    return mask.id && mask.classId && mask.instanceId && mask.mask?.width === width && mask.mask?.height === height
+      && data.length === width * height ? [normalized] : [];
+  });
+  return {imageName:baseName(imageName),width,height,bundle:{annotations:annotations.filter(validateVectorAnnotation),classes,instances,rasterMasks:validMasks}};
 }
 function readmaskforgeBundle(raw:Record<string,unknown>,fallbackClasses:AnnotationClass[]=[]):ImportedDatasetItem[] {
   const data=raw as Record<string,any>;
-  if(Array.isArray(data.images)&&data.format==="maskforge-vector-dataset")return data.images.map((i:any)=>({...bundleFor(i.name,i.width,i.height,i.bundle?.annotations??[],i.bundle?.classes??fallbackClasses,i.bundle?.instances??[]),sourceHash:typeof i.sha256==="string"?i.sha256:undefined}));
+  if(Array.isArray(data.images)&&data.format==="maskforge-vector-dataset")return data.images.map((i:any)=>({...bundleFor(i.name,i.width,i.height,i.bundle?.annotations??[],i.bundle?.classes??fallbackClasses,i.bundle?.instances??[],i.bundle?.rasterMasks??[]),sourceHash:typeof i.sha256==="string"?i.sha256:undefined}));
   const image=data.image as Record<string,any>|undefined;
-  if(image&&Array.isArray(data.annotations))return [bundleFor(image.name,image.width,image.height,data.annotations,data.classes??fallbackClasses,data.instances??[])];
+  if(image&&Array.isArray(data.annotations))return [bundleFor(image.name,image.width,image.height,data.annotations,data.classes??fallbackClasses,data.instances??[],data.rasterMasks??[])];
   return [];
 }
 function parseCsvRows(input:string):string[][] {
@@ -385,6 +411,7 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   });
   return (raw.images||[]).map((image:any)=>{
     const annotations:VectorAnnotation[]=[];
+    const rasterMasks:RasterMaskAnnotation[]=[];
     const instances:AnnotationInstance[]=[];
     const seenInstances=new Set<string>();
     const imageAnnotations=(raw.annotations||[]).filter((annotation:any)=>Number(annotation.image_id)===Number(image.id));
@@ -410,6 +437,31 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
         return;
       }
       const segmentation=annotation.segmentation;
+      if(segmentation && !Array.isArray(segmentation) && Array.isArray(segmentation.counts)
+        && Array.isArray(segmentation.size) && Number(segmentation.size[0])===Number(image.height)
+        && Number(segmentation.size[1])===Number(image.width)) {
+        const counts=segmentation.counts.map(Number);
+        const total=counts.reduce((sum:number,count:number)=>sum+count,0);
+        if(counts.every((count:number)=>Number.isInteger(count)&&count>=0) && total===image.width*image.height) {
+          const data=new Uint8Array(image.width*image.height);
+          let offset=0,foreground=false;
+          for(const count of counts){
+            if(foreground)for(let index=offset;index<offset+count;index++){
+              const y=index%image.height,x=Math.floor(index/image.height);
+              data[y*image.width+x]=1;
+            }
+            offset+=count;foreground=!foreground;
+          }
+          addInstance();
+          rasterMasks.push({
+            id:String(mf.id??crypto.randomUUID()),classId:cls.id,classValue:cls.value,instanceId,
+            mask:{width:image.width,height:image.height,data},
+            provenance:mf.provenance??{predictionId:"coco-import-"+String(annotation.id),modelId:"external-coco",modelName:"COCO raster import",modelVersion:"external",runtime:"external"},
+            createdAt:Date.now(),updatedAt:Date.now(),
+          });
+          return;
+        }
+      }
       const polygons=Array.isArray(segmentation)?segmentation.filter((segment:any)=>Array.isArray(segment)&&segment.length>=6&&segment.length%2===0):[];
       let importedPolygon=false;
       polygons.forEach((segment:number[],partIndex:number)=>{
@@ -433,7 +485,7 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
         if([x,y,width,height].every(Number.isFinite)&&width>0&&height>0)addGeometry({type:"rectangle",x,y,width,height},mf.id?String(mf.id):undefined);
       }
     });
-    return bundleFor(image.file_name,image.width,image.height,annotations,classes,instances);
+    return bundleFor(image.file_name,image.width,image.height,annotations,classes,instances,rasterMasks);
   });
 }
 function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
@@ -478,7 +530,7 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   return verified;
 }
 
-export async function importSingleImageDatasetFormat(files: File[], format: DatasetFormat, current: { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }, image: { name: string; width: number; height: number; original: Blob }): Promise<{ annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }> {
+export async function importSingleImageDatasetFormat(files: File[], format: DatasetFormat, current: { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }, image: { name: string; width: number; height: number; original: Blob }): Promise<{ annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[]; rasterMasks?: RasterMaskAnnotation[] }> {
   const primary = files.find(file => file.name.toLowerCase() !== "classes.txt") || files[0];
   if (!primary) throw new Error("Choose an annotation file to import.");
   if (format === "csv") return importAnnotationFile(primary, current);
@@ -524,7 +576,7 @@ export async function importSingleImageDatasetFormat(files: File[], format: Data
   const item = items.find(entry => entry.imageName.toLowerCase() === name.toLowerCase()) || items[0];
   if (!item) throw new Error("No annotations for the selected image were found in this file.");
   if (item.width && image.width && item.width !== image.width || item.height && image.height && item.height !== image.height) throw new Error("The annotation image dimensions do not match the currently open image.");
-  if (!item.bundle.annotations.length) throw new Error("No valid vector annotations were found in this file.");
+  if (!item.bundle.annotations.length && !item.bundle.rasterMasks?.length) throw new Error("No valid vector annotations or raster masks were found in this file.");
   return item.bundle;
 }
 

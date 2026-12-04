@@ -1,7 +1,7 @@
 import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
-import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
+import type { AnnotationClass, AnnotationInstance, RasterMaskAnnotation } from "../datasets/types";
 
-export type AnnotationBundle = { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] };
+export type AnnotationBundle = { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[]; rasterMasks?: RasterMaskAnnotation[] };
 const cleanName = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_") || "annotations";
 export function downloadText(content: string, filename: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -23,7 +23,7 @@ export function exportAnnotationsCsv(bundle: AnnotationBundle, imageName: string
   downloadText(rows.map(row=>row.map(csvCell).join(",")).join("\n"),cleanName(imageName)+"-annotations.csv","text/csv");
 }
 export function exportAnnotationsJson(bundle: AnnotationBundle, image: {id:string;name:string;width:number;height:number}) {
-  downloadText(JSON.stringify({format:"maskforge-vector-annotations",version:1,image,...bundle},null,2),cleanName(image.name)+"-annotations.json","application/json");
+  downloadText(JSON.stringify({format:"maskforge-annotations",version:2,image,...bundle,rasterMasks:bundle.rasterMasks??[]},null,2),cleanName(image.name)+"-annotations.json","application/json");
 }
 export function exportAnnotationsYolo(bundle: AnnotationBundle, image: {name:string;width:number;height:number}) {
   const classes=[...bundle.classes].sort((a,b)=>a.value-b.value);
@@ -36,7 +36,7 @@ export function exportAnnotationsCoco(bundle: AnnotationBundle, image: { id:stri
   const orderedClasses=[...bundle.classes].sort((left,right)=>left.value-right.value);
   const categoryIds=new Map(orderedClasses.map((item,index)=>[item.id,index+1]));
   const categories=orderedClasses.map((item,index)=>({id:index+1,name:item.name,supercategory:"object",maskforge_id:item.id,maskforge_value:item.value}));
-  const annotations=bundle.annotations.map((annotation,index)=>{
+  const vectorAnnotations=bundle.annotations.map((annotation,index)=>{
     const bounds=imageBounds(annotation.geometry,image.width,image.height);
     // COCO polygon segmentation cannot represent open lines. Export their enclosing
     // rectangle as interoperable geometry while retaining the exact line in metadata.
@@ -47,6 +47,12 @@ export function exportAnnotationsCoco(bundle: AnnotationBundle, image: { id:stri
     return {id:index+1,image_id:1,category_id:categoryIds.get(annotation.classId)??1,segmentation,bbox:[bounds.x,bounds.y,bounds.width,bounds.height],area,iscrowd:0,
       maskforge:{id:annotation.id,classId:annotation.classId,classValue:annotation.classValue,instanceId:annotation.instanceId??null,geometry:annotation.geometry}};
   });
+  const rasterAnnotations=(bundle.rasterMasks??[]).map((mask,index)=>{
+    const rle=rasterMaskCocoRle(mask.mask);
+    return {id:vectorAnnotations.length+index+1,image_id:1,category_id:categoryIds.get(mask.classId)??1,segmentation:rle.segmentation,bbox:rle.bbox,area:rle.area,iscrowd:1,
+      maskforge:{id:mask.id,classId:mask.classId,classValue:mask.classValue,instanceId:mask.instanceId,kind:"raster",provenance:mask.provenance}};
+  });
+  const annotations=[...vectorAnnotations,...rasterAnnotations];
   const document={info:{year:new Date().getFullYear(),version:"1.0",description:"maskforge vector annotation export",contributor:"maskforge",url:"https://github.com/dasdebjeet/maskforge",date_created:new Date().toISOString()},
     licenses:[{id:0,name:"Unknown License",url:""}],
     images:[{id:1,file_name:image.name,width:image.width,height:image.height,license:0,date_captured:""}],
@@ -103,6 +109,21 @@ const imageBounds = (geometry: VectorGeometry, width: number, height: number) =>
 };
 const polygonForExport = (geometry: VectorGeometry, width: number, height: number) =>
   geometryPolygon(geometry, 64).map(point => ({ x: Math.max(0, Math.min(width, point.x)), y: Math.max(0, Math.min(height, point.y)) }));
+
+function rasterMaskCocoRle(mask: RasterMaskAnnotation["mask"]) {
+  const counts: number[] = [];
+  let previous = 0, run = 0, area = 0;
+  let minX = mask.width, minY = mask.height, maxX = -1, maxY = -1;
+  for (let x = 0; x < mask.width; x++) for (let y = 0; y < mask.height; y++) {
+    const value = mask.data[y * mask.width + x] ? 1 : 0;
+    if (value) { area++; minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
+    if (value === previous) run++;
+    else { counts.push(run); run = 1; previous = value; }
+  }
+  counts.push(run);
+  return { segmentation: { size: [mask.height, mask.width], counts }, area,
+    bbox: maxX < 0 ? [0, 0, 0, 0] : [minX, minY, maxX - minX + 1, maxY - minY + 1] };
+}
 
 /** Ultralytics instance-segmentation labels: class followed by normalized polygon vertices. */
 export function exportAnnotationsYoloSegmentation(bundle: AnnotationBundle, image: { name: string; width: number; height: number }) {
