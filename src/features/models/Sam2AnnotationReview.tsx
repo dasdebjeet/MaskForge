@@ -244,7 +244,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             <option value="rf-detr-seg" disabled>RF-DETR Seg · Disabled pending validation</option>
             <option value="yolo-seg">YOLO26 Seg · AGPL-3.0 · Experimental</option>
           </select>
-          <p id="sam2-model-availability" className="sam2-model-availability">{isRfdetrSelected ? "RF-DETR is temporarily disabled pending output validation." : isYoloSelected ? "YOLO26 instance segmentation using a local ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
+          <p id="sam2-model-availability" className="sam2-model-availability">{isRfdetrSelected ? "RF-DETR is temporarily disabled pending output validation." : isYoloSelected ? "YOLO26 instance segmentation using the bundled ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
         </div>
         {isRfdetrSelected ? <RfdetrAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYoloSelected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : <>
         <div className="sam2-model-status">
