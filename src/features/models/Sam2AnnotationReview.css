@@ -261,8 +261,9 @@
 .sam2-suggestion-status.accepted { color:#a6d3ae; }
 .sam2-suggestion-status.rejected { color:#d7a49b; }
 .sam2-floating-toolkit > p {
-  margin-top:10px !important; margin-bottom:13px !important;
-  color:var(--muted) !important; font-size:9px !important;
+  color:var(--muted) !important;
+  font-size:9px !important;
+  margin:0 13px 13px !important;
 }
 .sam2-floating-toolkit > [role="alert"] {
   margin-top:10px; margin-bottom:13px; font-size:10px !important;
