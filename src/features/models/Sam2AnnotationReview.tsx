@@ -38,6 +38,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
   const [mode, setMode] = useState<"positive" | "negative" | "box">("positive");
   const [mask, setMask] = useState<Uint8Array | null>(null);
   const [score, setScore] = useState<number | null>(null);
+  const [encodingMs, setEncodingMs] = useState<number | null>(null);
+  const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
   const [busy, setBusy] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -64,8 +66,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
         const reply = event.data;
         if (reply.type === "progress") { setProgress(reply.totalBytes ? Math.round((reply.bytes ?? 0) / reply.totalBytes * 100) : 0); setStatus(reply.message ?? "Loading model…"); }
         else if (reply.type === "ready") { setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
-        else if (reply.type === "encoded") { setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. Add a positive/negative point or draw a bounding box."); }
-        else if (reply.type === "mask") { setMask(reply.mask ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then save the suggestion."); }
+        else if (reply.type === "encoded") { setEncodingMs(reply.encoderMs ?? null); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. Add a positive/negative point or draw a bounding box."); }
+        else if (reply.type === "mask") { setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then save the suggestion."); }
         else if (reply.type === "error") { const isPromptError = reply.stage === "decode"; setError(reply.message ?? "SAM 2.1 inference failed."); setPhase(isPromptError ? "ready" : "error"); setStatus(isPromptError ? "Prompt inference failed. Adjust the prompt and try again." : "Model setup failed. Retry initialization."); }
       };
       worker.onerror = e => { setError(e.message || "The model worker stopped unexpectedly."); setPhase("error"); setStatus("The model worker stopped. Retry model initialization."); setEncoded(false); };
@@ -104,14 +106,14 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
   }, [mask, points, box, size, embedded, open, canvasRect, viewport]);
 
   function send(type: string, payload: Record<string, unknown> = {}) { workerRef.current?.postMessage({ id: ++requestId.current, type, ...payload }); }
-  function loadModel() { modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setPhase("loading"); setProgress(0); setStatus("Retrying SAM 2.1 Tiny model initialization…"); send("init"); }
+  function loadModel() { modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying SAM 2.1 Tiny model initialization…"); send("init"); }
   async function encode() {
     const image = imageRef.current; if (!image || !image.complete || !image.naturalWidth) return;
-    setPhase("encoding"); setStatus("Computing image embedding…");
+    setPhase("encoding"); setEncodingMs(null); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
     try { const bitmap = await createImageBitmap(image); workerRef.current?.postMessage({ id: ++requestId.current, type: "encode", bitmap }, [bitmap]); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not encode the image."); setPhase("error"); }
   }
-  function decode(nextPoints: PromptPoint[], nextBox: PromptBox | null) { setPoints(nextPoints); setBox(nextBox); setMask(null); setScore(null); setError(""); setPhase("decoding"); setStatus("Running SAM 2.1 prompt decoder…"); send("decode", { points: nextPoints, box: nextBox, width: size.width, height: size.height }); }
+  function decode(nextPoints: PromptPoint[], nextBox: PromptBox | null) { setPoints(nextPoints); setBox(nextBox); setMask(null); setInferenceMs(null); setScore(null); setError(""); setPhase("decoding"); setStatus("Running SAM 2.1 prompt decoder…"); send("decode", { points: nextPoints, box: nextBox, width: size.width, height: size.height }); }
   function coordinates(event: PointerEvent<HTMLCanvasElement>) { const bounds = event.currentTarget.getBoundingClientRect(); if (embedded && canvasRect) return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left - canvasRect.x) / canvasRect.scale)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top - canvasRect.y) / canvasRect.scale)) }; return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left) * size.width / bounds.width)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top) * size.height / bounds.height)) }; }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) { if (phase !== "ready" || !encoded || !size.width) return; if (mode === "box") { dragStart.current = coordinates(event); event.currentTarget.setPointerCapture(event.pointerId); } }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
@@ -214,6 +216,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
           </div>
           <div className="sam2-toolkit-runtime" role="status">
             <span>{status}</span>
+            <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
             {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
           </div>
           {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
