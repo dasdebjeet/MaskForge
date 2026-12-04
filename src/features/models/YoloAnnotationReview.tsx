@@ -21,6 +21,31 @@ type WorkerReply = {
   candidates?: WorkerCandidate[];
   message?: string;
 };
+const YOLO_COCO_CLASS_NAMES = [
+  "Person", "Bicycle", "Car", "Motorcycle", "Airplane", "Bus", "Train", "Truck", "Boat", "Traffic light",
+  "Fire hydrant", "Stop sign", "Parking meter", "Bench", "Bird", "Cat", "Dog", "Horse", "Sheep", "Cow",
+  "Elephant", "Bear", "Zebra", "Giraffe", "Backpack", "Umbrella", "Handbag", "Tie", "Suitcase", "Frisbee",
+  "Skis", "Snowboard", "Sports ball", "Kite", "Baseball bat", "Baseball glove", "Skateboard", "Surfboard",
+  "Tennis racket", "Bottle", "Wine glass", "Cup", "Fork", "Knife", "Spoon", "Bowl", "Banana", "Apple",
+  "Sandwich", "Orange", "Broccoli", "Carrot", "Hot dog", "Pizza", "Donut", "Cake", "Chair", "Couch",
+  "Potted plant", "Bed", "Dining table", "Toilet", "TV", "Laptop", "Mouse", "Remote", "Keyboard",
+  "Cell phone", "Microwave", "Oven", "Toaster", "Sink", "Refrigerator", "Book", "Clock", "Vase",
+  "Scissors", "Teddy bear", "Hair drier", "Toothbrush",
+] as const;
+
+function getYoloClassName(classIndex: number): string {
+  return YOLO_COCO_CLASS_NAMES[classIndex] ?? `Unknown class ${classIndex}`;
+}
+
+function getCandidateClassName(candidate: PredictionCandidate): string {
+  const storedName = candidate.prediction.className;
+  if (storedName && !/^Class \\d+$/.test(storedName)) return storedName;
+  const classIndex = Number(candidate.prediction.classId);
+  return Number.isInteger(classIndex) && classIndex >= 0
+    ? getYoloClassName(classIndex)
+    : storedName || "Unknown class";
+}
+
 type Props = {
   image: ImportedImage;
   projectId: string;
@@ -135,7 +160,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
             id: crypto.randomUUID(), task: "instance-segmentation",
             mask: { width: image.width, height: image.height, data: result.mask },
             box: result.box, classId: String(result.classIndex),
-            className: `Class ${result.classIndex}`, score: result.score,
+            className: getYoloClassName(result.classIndex), score: result.score,
             metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: "yolo26-seg-nms-free" },
           },
           status: "pending", createdAt: Date.now(),
@@ -205,7 +230,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
         {pendingCandidates.map(candidate =>
           <article className="sam2-yolo-candidate" key={candidate.id}>
             <div className="sam2-yolo-candidate-top">
-              <div><strong>{candidate.prediction.className}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")}</span></div>
+              <div><strong>{getCandidateClassName(candidate)}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")}</span></div>
               <span className="sam2-yolo-confidence">{Math.round((candidate.prediction.score ?? 0) * 100)}<small>%</small></span>
             </div>
             <div className="sam2-yolo-candidate-actions">
