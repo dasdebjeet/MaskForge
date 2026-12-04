@@ -53,7 +53,9 @@ async function initialize(id: number, model: ArrayBuffer) {
     try {
       next = await runtime.InferenceSession.create(model, { executionProviders: [candidate], logSeverityLevel: 3 });
       const name = next.inputNames[0];
-      const dims = next.inputMetadata?.[name]?.dimensions ?? [];
+      const inputMetadata = next.inputMetadata?.[name];
+      const dims = inputMetadata?.dimensions ?? [];
+      if (inputMetadata?.type && inputMetadata.type !== "float32") throw new Error("Select an FP32 YOLO26-seg ONNX export; FP16 input is not supported by this first adapter.");
       if (next.inputNames.length !== 1 || dims.length !== 4 || dims[0] !== 1 || dims[1] !== 3
         || !Number.isInteger(dims[2]) || !Number.isInteger(dims[3])) {
         throw new Error("Unsupported YOLO input. Select a static batch-1 NCHW RGB segmentation export.");
@@ -63,7 +65,7 @@ async function initialize(id: number, model: ArrayBuffer) {
       const outputs = Object.values(sample);
       const rows = outputs.find(value => value.dims.length === 3 && value.dims[0] === 1 && value.dims[2] === 38);
       const proto = outputs.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
-      if (!rows || !proto) throw new Error("Unsupported output contract. This adapter currently requires YOLO26-seg exported with nms=False: detections [1,N,38] and prototypes [1,32,H,W].");
+      if (!rows || !proto || !(rows.data instanceof Float32Array) || !(proto.data instanceof Float32Array)) throw new Error("Unsupported output contract. This adapter currently requires YOLO26-seg exported with nms=False: detections [1,N,38] and prototypes [1,32,H,W].");
       session = next;
       next = null;
       inputName = name;
@@ -116,7 +118,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   const protoTensor = tensors.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
   const rows = rowsTensor?.data as Float32Array | undefined;
   const protos = protoTensor?.data as Float32Array | undefined;
-  if (!rows || !protos || !rowsTensor || !protoTensor) {
+  if (!rows || !protos || !rowsTensor || !protoTensor || !(rowsTensor.data instanceof Float32Array) || !(protoTensor.data instanceof Float32Array)) {
     bitmap.close();
     throw new Error("YOLO output tensors changed after initialization; expected [1,N,38] and [1,32,H,W].");
   }
@@ -134,7 +136,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   }
   selected.sort((a, b) => b.score - a.score);
   const candidates: Candidate[] = [];
-  for (const item of selected.slice(0, 30)) {
+  for (const item of selected.slice(0, 20)) {
     const rowOffset = item.query * 38;
     const x1m = rows[rowOffset], y1m = rows[rowOffset + 1];
     const x2m = rows[rowOffset + 2], y2m = rows[rowOffset + 3];
