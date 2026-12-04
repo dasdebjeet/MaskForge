@@ -419,7 +419,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   }, [imageRect, viewport, rasterMasks, classes, showAnnotations, selectedRasterMaskId, annotations, rasterEditMode]);
 
   const selectedRasterMask = rasterMasks.find(mask => mask.id === selectedRasterMaskId) ?? null;
-  const selected = annotations.find(a => a.id === selectedId) ?? null;
   const selectedIdSet = new Set([...selectedIds, ...(selectedId ? [selectedId] : [])]);
   // Model-generated masks retain vector contours for export, but their contours are not node-editable.
   const modelGeneratedInstanceIds = new Set(rasterMasks.map(mask => mask.instanceId));
