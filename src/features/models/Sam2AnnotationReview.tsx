@@ -166,16 +166,56 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
           <div style={{fontSize:10,color:"#9299a3"}}>Backend: {backend?.toUpperCase()??"not loaded"}<br/>Mask score: {score===null?"—":score.toFixed(3)}<br/>Image: {size.width?size.width+" × "+size.height:"loading"}</div>
         </aside>
       </div>}
-      {embedded&&<><div className="sam2-toolkit-section sam2-prompt-section"><div className="sam2-section-heading"><span className="sam2-toolkit-kicker">01 / PROMPT</span><span className="sam2-section-meta">{points.length} point{points.length===1?"":"s"}{box?" · box set":""}</span></div><div className="sam2-prompt-modes">{(["positive","negative","box"] as const).map(item=><button key={item} className={mode===item?"active":""} onClick={()=>setMode(item)} disabled={phase==="decoding"}>{item==="positive"?<CirclePlus size={14}/>:item==="negative"?<CircleMinus size={14}/>:<Scan size={14}/>}<span>{item==="positive"?"Positive Point":item==="negative"?"Negative Point":"Bounding Box"}</span></button>)}</div><button className="sam2-clear-prompts" onClick={clearPrompts} disabled={!points.length&&!box&&!mask}><RotateCcw size={13}/> Clear prompts</button><div className="sam2-prompt-guidance" role="status"><span className="sam2-prompt-guidance-icon">ⓘ</span><span>{mode==="positive"?"Click on the object you want to segment. This tells the AI what to include in the mask.":mode==="negative"?"Click on an unwanted area. This tells the AI what to exclude from the mask.":"Draw a rectangle around the object. This tells the AI which region to segment."}</span></div>{(phase==="loading"||phase==="encoding")&&<div className="sam2-toolkit-progress" role="progressbar" aria-label={phase==="loading"?"Loading AI model":"Preparing image"}><span style={{width:phase==="loading"?progress+"%":"65%"}}/></div>}<div className="sam2-toolkit-runtime" role="status"><span>{status}</span>{inferenceDetails&&<small>{inferenceDetails}</small>}{phase==="error"&&<button type="button" onClick={loadModel}>Retry model setup</button>}</div></div>{embedded&&<div className="sam2-toolkit-actions"><button className="primary" onClick={()=>void saveCandidate()} disabled={!mask||busy}><Save size={13}/> {busy?"Saving…":"Save suggestion"}</button></div>}<div className="sam2-toolkit-hint">Click to add a prompt point. Switch to Box prompt and drag to define an object region. The mask preview tracks canvas zoom and pan.</div></>}
+      {embedded&&<>
+        <div className="sam2-model-status">
+          <div className="sam2-section-heading">
+            <span className="sam2-toolkit-kicker">MODEL STATUS</span>
+            <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase==="loading"?"LOADING":phase==="encoding"?"PREPARING":phase==="decoding"?"RUNNING":phase==="error"?"ERROR":phase==="ready"?"READY":"IDLE"}{backend? ` · ${backend.toUpperCase()}`:""}</span>
+          </div>
+          <div className="sam2-toolkit-runtime" role="status">
+            <span>{status}</span>
+            {inferenceDetails&&<small>{inferenceDetails}</small>}
+            {phase==="error"&&<button type="button" onClick={loadModel}>Retry model setup</button>}
+          </div>
+          {(phase==="loading"||phase==="encoding")&&<div className="sam2-toolkit-progress" role="progressbar" aria-label={phase==="loading"?"Loading AI model":"Preparing image"}><span style={{width:phase==="loading"?progress+"%":"65%"}}/></div>}
+        </div>
+        <div className="sam2-toolkit-section sam2-prompt-section">
+          <div className="sam2-section-heading">
+            <span className="sam2-toolkit-kicker">PROMPT</span>
+            <span className="sam2-section-meta">{points.length} point{points.length===1?"":"s"}{box?" · box set":""}</span>
+          </div>
+          <div className="sam2-prompt-modes">
+            {(["positive","negative","box"] as const).map(item=><button key={item} className={`sam2-prompt-control ${mode===item?"active":""}`} onClick={()=>setMode(item)} disabled={phase==="decoding"}>
+              {item==="positive"?<CirclePlus size={14}/>:item==="negative"?<CircleMinus size={14}/>:<Scan size={14}/>}
+              {item==="negative"?<strong>Negative Point</strong>:<span>{item==="positive"?"Positive Point":"Bounding Box"}</span>}
+            </button>)}
+          </div>
+          <button className="sam2-prompt-control sam2-clear-prompts" onClick={clearPrompts} disabled={!points.length&&!box&&!mask}>
+            <RotateCcw size={14}/><span>Clear Prompts</span>
+          </button>
+          <div className="sam2-prompt-guidance" role="status">
+            {mode==="positive"?"Click on the object you want to segment. Add positive points to include areas in the mask.":mode==="negative"?"Click on an unwanted area to exclude it from the mask.":"Draw a rectangle around the object you want to segment."}
+          </div>
+        </div>
+        {error&&<div className="sam2-toolkit-error" role="alert">
+          <strong>AI Assist error</strong>
+          <span>{error}</span>
+          {phase==="ready"&&<small>The prompt was received, but no usable mask was returned. Try another point or a tighter box.</small>}
+        </div>}
+        <div className="sam2-toolkit-actions">
+          <button className="primary" onClick={()=>void saveCandidate()} disabled={!mask||busy}><Save size={13}/> {busy?"Saving…":"Save suggestion"}</button>
+        </div>
+        <div className="sam2-toolkit-hint">Click to add a prompt point. Switch to Bounding Box and drag to define an object region. The mask preview tracks canvas zoom and pan.</div>
+      </>}
       <div className="sam2-suggestions-section">
-        <div className="sam2-section-heading"><strong>03 / SAVED SUGGESTIONS</strong><span className="sam2-section-meta">{candidates.length} saved</span></div>
+        <div className="sam2-section-heading"><strong>SAVED SUGGESTIONS</strong><span className="sam2-section-meta">{candidates.length} saved</span></div>
         <div className="sam2-suggestions-list">{candidates.length===0?<span style={{fontSize:10,color:"#858c96"}}>No suggestions saved for this image yet.</span>:candidates.map(candidate=><div key={candidate.id} className="sam2-suggestion-row">
           <div className="sam2-suggestion-info"><strong>{candidate.modelName}</strong><div>{new Date(candidate.createdAt).toLocaleString()} · {candidate.prediction.score===undefined?"score unavailable":"score "+candidate.prediction.score.toFixed(3)} · {candidate.status}</div></div>
           {candidate.status==="pending"?<div style={{display:"flex",gap:5}}><button style={button} disabled={busy} onClick={()=>void review(candidate,"accepted")}>Accept</button><button style={button} disabled={busy} onClick={()=>void review(candidate,"rejected")}>Reject</button></div>:<span className={"sam2-suggestion-status "+candidate.status}>{candidate.status}</span>}
         </div>)}</div>
       </div>
       <p style={{fontSize:10,color:"#818894",lineHeight:1.5,margin:0}}>Accept creates a native raster-mask annotation in the editor using the currently active class, preserving exact pixels and model provenance. The mask remains raster data; it is not polygonized. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
-      {error&&<div role="alert" style={{fontSize:10,color:"#f09b8e",background:"#2b2020",border:"1px solid #69413b",borderRadius:5,padding:"8px 10px"}}>{error}{phase==="ready"&&<div style={{marginTop:5,color:"#d5b2a9"}}>The prompt was received, but no usable mask was returned. Try another point or a tighter box.</div>}</div>}
+      {!embedded&&error&&<div role="alert" style={{fontSize:10,color:"#f09b8e",background:"#2b2020",border:"1px solid #69413b",borderRadius:5,padding:"8px 10px"}}>{error}</div>}
     </section>}
   </>;
 }

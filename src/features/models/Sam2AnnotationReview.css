@@ -261,8 +261,9 @@
 .sam2-suggestion-status.accepted { color:#a6d3ae; }
 .sam2-suggestion-status.rejected { color:#d7a49b; }
 .sam2-floating-toolkit > p {
-  margin-top:10px !important; margin-bottom:13px !important;
-  color:var(--muted) !important; font-size:9px !important;
+  color:var(--muted) !important;
+  font-size:9px !important;
+  margin:0 13px 13px !important;
 }
 .sam2-floating-toolkit > [role="alert"] {
   margin-top:10px; margin-bottom:13px; font-size:10px !important;
@@ -309,3 +310,81 @@
 .annotation-studio .studio-tool-dock .studio-dock-button:disabled { opacity:.35; cursor:not-allowed; }
 @media(max-width:760px) { .annotation-studio .studio-tool-dock .studio-dock-brush { flex:0 0 auto; flex-direction:row; gap:6px; padding:0 0 0 7px; border-top:0; border-left:1px solid #353a42; } .annotation-studio .studio-tool-dock .studio-dock-brush input { width:64px; height:18px; margin:0; transform:none; } }
 @media(max-width:560px) { .annotation-studio .studio-tool-dock .studio-dock-brush { display:flex; } .annotation-studio .studio-tool-dock .studio-dock-brush input { width:54px; } }
+
+
+/* AI Assist: status-first hierarchy and unified prompt controls */
+.sam2-floating-toolkit > .sam2-model-status,
+.sam2-floating-toolkit > .sam2-toolkit-error { margin-left:13px; margin-right:13px; }
+.sam2-floating-toolkit > .sam2-model-status { display:grid; gap:7px; margin-top:13px; }
+.sam2-model-status > .sam2-section-heading { padding:0 1px; }
+.sam2-model-status .sam2-toolkit-runtime {
+  display:grid; gap:5px; padding:9px 10px;
+  border:1px solid var(--line-soft); border-left:2px solid var(--orange);
+  border-radius:5px; background:#202329;
+  color:#c5c3bc; font-size:10px; line-height:1.5;
+}
+.sam2-model-status .sam2-toolkit-runtime small {
+  color:var(--muted); font:9px var(--mono); line-height:1.5; overflow-wrap:anywhere;
+}
+.sam2-model-status .sam2-toolkit-runtime button {
+  justify-self:start; padding:5px 8px; border:1px solid var(--line);
+  border-radius:4px; color:var(--bone); background:var(--panel-raised); font-size:10px;
+}
+.sam2-model-status .sam2-phase-error { color:#e59a8d; }
+.sam2-floating-toolkit > .sam2-prompt-section { margin-top:11px; }
+.sam2-prompt-modes { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.sam2-prompt-modes button.sam2-prompt-control,
+.sam2-clear-prompts.sam2-prompt-control {
+  min-width:0; min-height:37px; display:inline-flex; flex-direction:row;
+  align-items:center; justify-content:center; gap:5px;
+  padding:7px 5px; border:1px solid var(--line); border-radius:5px;
+  color:#c7c3bb; background:var(--panel-raised);
+  font-size:9px; font-weight:550; line-height:1.2; white-space:nowrap;
+  transition:background 130ms ease,border-color 130ms ease,color 130ms ease;
+}
+.sam2-prompt-modes button.sam2-prompt-control svg,
+.sam2-clear-prompts.sam2-prompt-control svg {
+  width:14px; height:14px; flex:0 0 14px; color:var(--orange);
+}
+.sam2-prompt-modes button.sam2-prompt-control:hover:not(:disabled),
+.sam2-clear-prompts.sam2-prompt-control:hover:not(:disabled) {
+  color:var(--bone); border-color:#705342; background:#292724;
+}
+.sam2-prompt-modes button.sam2-prompt-control.active {
+  color:var(--bone); border-color:var(--orange); background:#35251f;
+  box-shadow:inset 0 0 0 1px #ff70481c;
+}
+.sam2-prompt-modes button.sam2-prompt-control strong { font-weight:700; }
+.sam2-prompt-modes button.sam2-prompt-control:disabled,
+.sam2-clear-prompts.sam2-prompt-control:disabled { opacity:.42; cursor:not-allowed; }
+.sam2-clear-prompts.sam2-prompt-control {
+  width:100%; min-height:37px; justify-self:stretch;
+}
+.sam2-prompt-guidance {
+  min-height:0; padding:0; border:0; border-radius:0;
+  color:var(--muted); background:transparent;
+  font-size:9px; line-height:1.55;
+}
+.sam2-floating-toolkit > .sam2-toolkit-error {
+  display:grid; gap:4px; margin-top:10px; padding:10px 11px;
+  border:1px solid #69413b; border-radius:5px;
+  color:#e5a99c; background:#2b2020;
+  font-size:10px; line-height:1.5;
+}
+.sam2-toolkit-error strong { color:#f0b6a8; font-size:10px; font-weight:650; }
+.sam2-toolkit-error small { color:#c99d92; font-size:9px; line-height:1.5; }
+.sam2-floating-toolkit > .sam2-toolkit-actions { margin-top:10px; }
+@media(max-width:760px) {
+  .sam2-floating-toolkit > .sam2-model-status,
+  .sam2-floating-toolkit > .sam2-toolkit-error { margin-left:10px; margin-right:10px; }
+  .sam2-floating-toolkit > .sam2-model-status { margin-top:10px; }
+  .sam2-prompt-modes { gap:4px; }
+  .sam2-prompt-modes button.sam2-prompt-control,
+  .sam2-clear-prompts.sam2-prompt-control { min-height:36px; gap:4px; padding-inline:3px; font-size:8px; }
+  .sam2-prompt-modes button.sam2-prompt-control svg,
+  .sam2-clear-prompts.sam2-prompt-control svg { width:12px; height:12px; flex-basis:12px; }
+}
+@media(max-width:370px) {
+  .sam2-prompt-modes button.sam2-prompt-control { flex-direction:row !important; gap:3px; font-size:7.5px; }
+  .sam2-prompt-modes button.sam2-prompt-control svg { width:11px; height:11px; flex-basis:11px; }
+}
