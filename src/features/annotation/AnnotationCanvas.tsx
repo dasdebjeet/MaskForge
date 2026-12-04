@@ -484,6 +484,9 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     if (rasterEditMode !== "select") {
       setCursor(point);
       setShowRasterSizePopup(false);
+      const bitmap = bitmapRef.current;
+      const insideImage = !!bitmap && point.x >= 0 && point.y >= 0 && point.x < bitmap.width && point.y < bitmap.height;
+      if (!insideImage) return;
       const target = rasterMasksRef.current.find(mask => mask.id === selectedRasterMaskId);
       if (!target) { setError("Select a raster mask before refining it."); return; }
       pushRasterHistory();
@@ -563,7 +566,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     const rawPoint=imagePoint(event);
     const point={x:Math.max(0,Math.min(bitmapRef.current.width,rawPoint.x)),y:Math.max(0,Math.min(bitmapRef.current.height,rawPoint.y))};
-    setCursor(point);
+    // Keep the brush preview in canvas coordinates, even when the pointer is outside the image.
+    setCursor(rasterEditMode !== "select" ? rawPoint : point);
     const drag=dragRef.current;
     if(drag?.pointerId===event.pointerId){
       if(drag.kind==="pan"){const deltaX=event.clientX-drag.last.x,deltaY=event.clientY-drag.last.y;drag.last={x:event.clientX,y:event.clientY};setOffset(v=>({x:v.x+deltaX,y:v.y+deltaY}));return;}
@@ -590,9 +594,11 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       }
       if(drag.kind==="raster-brush" && drag.originalRaster){
         const current=rasterMasksRef.current.find(mask=>mask.id===drag.originalRaster!.id);if(!current)return;
-        const dx=point.x-drag.last.x,dy=point.y-drag.last.y,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/Math.max(1,rasterBrushSize/4)));let next=current;
+        const insideImage=rawPoint.x>=0&&rawPoint.y>=0&&rawPoint.x<bitmapRef.current.width&&rawPoint.y<bitmapRef.current.height;
+        if(!insideImage){drag.last=rawPoint;return;}
+        const dx=rawPoint.x-drag.last.x,dy=rawPoint.y-drag.last.y,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/Math.max(1,rasterBrushSize/4)));let next=current;
         for(let step=1;step<=steps;step++)next=paintRasterMask(next,{x:drag.last.x+dx*step/steps,y:drag.last.y+dy*step/steps},rasterEditMode==="erase");
-        rasterMasksRef.current=rasterMasksRef.current.map(mask=>mask.id===next.id?next:mask);setRasterMasks([...rasterMasksRef.current]);drag.last=point;return;
+        rasterMasksRef.current=rasterMasksRef.current.map(mask=>mask.id===next.id?next:mask);setRasterMasks([...rasterMasksRef.current]);drag.last=rawPoint;return;
       }
       if(drag.kind==="resize" && drag.original && drag.annotationId && drag.handle){const next=resizeVectorObject(drag.original,drag.handle,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);drag.moved=true;return;}
       if(drag.kind==="move" && drag.original && drag.annotationId){const originals=drag.originals??[drag.original];const byId=new Map(originals.map(original=>[original.id,translateVectorAnnotation(original,{x:point.x-drag.start.x,y:point.y-drag.start.y})]));annotationsRef.current=annotationsRef.current.map(a=>byId.get(a.id)??a);setAnnotations([...annotationsRef.current]);drag.moved=true;return;}
@@ -912,7 +918,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       </nav>
       {(rasterEditMode==="brush"||rasterEditMode==="erase")&&selectedRasterMask&&<>
         <button type="button" className="studio-raster-size-trigger" onClick={()=>setShowRasterSizePopup(value=>!value)} aria-expanded={showRasterSizePopup} aria-label="Brush size settings" title="Brush size"><CircleDashed size={15}/><span>{rasterBrushSize}px</span></button>
-        {showRasterSizePopup&&<div className="studio-raster-size-popup" role="group" aria-label="Brush size control"><div><span>{rasterEditMode==="erase"?"ERASER SIZE":"BRUSH SIZE"}</span><output>{rasterBrushSize}px</output></div><input aria-label="Raster brush size" type="range" min="1" max="100" value={rasterBrushSize} onChange={event=>setRasterBrushSize(Number(event.target.value))}/><small>Drag on canvas to {rasterEditMode==="erase"?"erase":"paint"}</small></div>}
+        {showRasterSizePopup&&<div className="studio-raster-size-popup" role="group" aria-label="Brush size control"><input aria-label="Raster brush size" type="range" min="1" max="100" value={rasterBrushSize} onChange={event=>setRasterBrushSize(Number(event.target.value))}/><output>{rasterBrushSize}px</output></div>}
       </>}
       <div className="studio-zoom-controls"><button className="studio-fullscreen-button" aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen (F / Esc)":"Fullscreen (F)"} onClick={()=>void toggleFullscreen()}>{isFullscreen?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(MIN_ZOOM,v/1.2))}><Minus size={14}/></button><span>{Math.round(zoom*100)}%</span><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(MAX_ZOOM,v*1.2))}><Plus size={14}/></button><button aria-label="Reset view" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}}><RotateCcw size={13}/></button></div>
       {selectedRasterMask&&<div className="studio-raster-selection-label">SELECTED AI MASK · {selectedRasterMask.provenance.modelName}</div>}
