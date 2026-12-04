@@ -317,7 +317,7 @@
 .sam2-model-status > .sam2-section-heading { padding:0 1px; }
 .sam2-model-status .sam2-toolkit-runtime {
   display:grid; align-content:center; gap:5px;
-  min-height:40px; box-sizing:border-box; padding:8px 10px;
+  min-height:70px; box-sizing:border-box; padding:8px 10px;
   border-radius:5px; background:#202329;
   color:#c5c3bc; font-size:10px; line-height:1.5;
 }
@@ -446,12 +446,12 @@
 .sam2-help-done:hover { background:#ff8a69; }
 
 
-/* Anchor AI Assist to the canvas bottom-right corner */
+/* Anchor AI Assist to the canvas top-right corner */
 .sam2-floating-toolkit {
   position: absolute !important;
-  top: auto !important;
+  top: 14px !important;
   right: 14px !important;
-  bottom: 14px !important;
+  bottom: auto !important;
   left: auto !important;
   z-index: 30;
 }
