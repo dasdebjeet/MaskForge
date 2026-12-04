@@ -99,14 +99,19 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
     throw new Error("The ONNX output tensor contract is not a supported RF-DETR-Seg export (dets [1,Q,4], labels [1,Q,C], masks [1,Q,H,W]).");
   }
   const queryCount = boxDims[1], classCount = labelDims[2], maskHeight = maskDims[2], maskWidth = maskDims[3];
-  const candidates: Array<{ query: number; classIndex: number; score: number; box: { x: number; y: number; width: number; height: number }; mask: Uint8Array }> = [];
+  const selected: Array<{ query: number; classIndex: number; score: number }> = [];
   for (let query = 0; query < queryCount; query++) {
     let classIndex = 0, score = 0;
     for (let cls = 0; cls < classCount; cls++) {
       const current = sigmoid(logits[query * classCount + cls]);
       if (current > score) { score = current; classIndex = cls; }
     }
-    if (score < threshold) continue;
+    if (score >= threshold) selected.push({ query, classIndex, score });
+  }
+  selected.sort((a, b) => b.score - a.score);
+  const candidates: Array<{ query: number; classIndex: number; score: number; box: { x: number; y: number; width: number; height: number }; mask: Uint8Array }> = [];
+  for (const item of selected.slice(0, 50)) {
+    const { query, classIndex, score } = item;
     const base = query * 4;
     const cx = boxes[base], cy = boxes[base + 1], bw = boxes[base + 2], bh = boxes[base + 3];
     if (![cx, cy, bw, bh].every(Number.isFinite) || bw <= 0 || bh <= 0) continue;
