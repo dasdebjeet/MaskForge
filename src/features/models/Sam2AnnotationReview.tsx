@@ -159,7 +159,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
             <button type="button" className="sam2-toolkit-close" onClick={() => setHelpOpen(false)} aria-label="Close guide"><X size={16} /></button>
           </div>
           <p className="sam2-help-intro">Guide SAM 2.1 with prompts, then refine the accepted mask with the canvas tools.</p>
-          <p className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p>
+          <div className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p>
 
           <p className="sam2-help-step"><span>Step 02</span>
             <strong>Guide the model with prompts</strong>
@@ -169,9 +169,9 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
                 <li><b>Bounding Box:</b> choose it, then click and drag a rectangle around the object.</li>
               </ul>
               Combine positive and negative points to clarify the object boundary. Use Clear Prompts to start over.
-          </p>
+          </div>
 
-          <p className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p>
+          <div className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p>
 
           <p className="sam2-help-step">
             <span>Step 04</span>
@@ -183,7 +183,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
                 <li><b>Brush Size:</b> adjust the slider in the canvas toolbar. Use a smaller size for edges and details, and a larger size for broad corrections.</li>
             </ul>
             Switch back to Select when you are finished refining the mask.            
-          </p>
+          </div>
 
           <div className="sam2-help-note">Tip: start with one clear positive point, add a negative point only where the mask spills into the background, and use a bounding box when the object is difficult to isolate.</div>
           <button type="button" className="sam2-help-done" onClick={() => setHelpOpen(false)}>Got it</button>
