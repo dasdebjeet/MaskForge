@@ -159,9 +159,9 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
             <button type="button" className="sam2-toolkit-close" onClick={() => setHelpOpen(false)} aria-label="Close guide"><X size={16} /></button>
           </div>
           <p className="sam2-help-intro">Guide SAM 2.1 with prompts, then refine the accepted mask with the canvas tools.</p>
-          <div className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p>
+          <p className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p>
 
-          <p className="sam2-help-step"><span>Step 02</span>
+          <div className="sam2-help-step"><span>Step 02</span>
             <strong>Guide the model with prompts</strong>
             <ul>
                 <li><b>Positive Point:</b> choose it, then click inside the object to include that region. Add points on separate parts if needed.</li>
@@ -171,9 +171,9 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
               Combine positive and negative points to clarify the object boundary. Use Clear Prompts to start over.
           </div>
 
-          <div className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p>
+          <p className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p>
 
-          <p className="sam2-help-step">
+          <div className="sam2-help-step">
             <span>Step 04</span>
             <strong>Refine it with the outside toolbar</strong>
             <ul>
