@@ -209,7 +209,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const [selectedRasterMaskId, setSelectedRasterMaskId] = useState<string | null>(null);
   const [rasterEditMode, setRasterEditMode] = useState<"select" | "brush" | "erase">("select");
   const [rasterBrushSize, setRasterBrushSize] = useState(18);
-  const [showRasterSizePopup, setShowRasterSizePopup] = useState(false);
   const [bitmapReady, setBitmapReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -913,8 +912,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       <nav className="studio-tool-dock" aria-label="Annotation tools">
         {([["select",MousePointer2,"Select (S)"],["pan",Hand,"Pan (V)"],["polyline",Spline,"Polyline (L)"],["polygon",Pentagon,"Polygon (P)"],["rectangle",Square,"Rectangle (R)"],["circle",Circle,"Circle (C)"],["ellipse",CircleDashed,"Ellipse (O)"],["point",Circle,"Point (.)"]] as const).map(([id,Icon,label])=><button key={id} className={tool===id&&rasterEditMode==="select"?"studio-dock-button active":"studio-dock-button"} onClick={()=>changeTool(id)} aria-label={label} title={label} aria-pressed={tool===id&&rasterEditMode==="select"}><Icon size={id==="point"?5:16} strokeWidth={id==="point"?2.5:2}/></button>)}
         <span className="studio-dock-divider" aria-hidden="true"/>
-        <button className={rasterEditMode==="brush"?"studio-dock-button active":"studio-dock-button"} onClick={()=>{changeTool("select");setRasterEditMode("brush");setShowRasterSizePopup(true);}} disabled={!selectedRasterMask} aria-label="Brush raster mask" title={selectedRasterMask?"Brush raster mask":"Select a raster mask first"} aria-pressed={rasterEditMode==="brush"}><Brush size={15}/></button>
-        <button className={rasterEditMode==="erase"?"studio-dock-button active":"studio-dock-button"} onClick={()=>{changeTool("select");setRasterEditMode("erase");setShowRasterSizePopup(true);}} disabled={!selectedRasterMask} aria-label="Erase raster mask" title={selectedRasterMask?"Erase raster mask":"Select a raster mask first"} aria-pressed={rasterEditMode==="erase"}><Eraser size={15}/></button>
+        <button className={rasterEditMode==="brush"?"studio-dock-button active":"studio-dock-button"} onClick={()=>{changeTool("select");setRasterEditMode("brush");}} disabled={!selectedRasterMask} aria-label="Brush raster mask" title={selectedRasterMask?"Brush raster mask":"Select a raster mask first"} aria-pressed={rasterEditMode==="brush"}><Brush size={15}/></button>
+        <button className={rasterEditMode==="erase"?"studio-dock-button active":"studio-dock-button"} onClick={()=>{changeTool("select");setRasterEditMode("erase");}} disabled={!selectedRasterMask} aria-label="Erase raster mask" title={selectedRasterMask?"Erase raster mask":"Select a raster mask first"} aria-pressed={rasterEditMode==="erase"}><Eraser size={15}/></button>
       </nav>
       {(rasterEditMode==="brush"||rasterEditMode==="erase")&&selectedRasterMask&&<>
         <div className="studio-raster-size-popup" role="group" aria-label="Brush size control"><input aria-label="Raster brush size" type="range" min="1" max="100" value={rasterBrushSize} onChange={event=>setRasterBrushSize(Number(event.target.value))}/><output>{rasterBrushSize}px</output></div>
