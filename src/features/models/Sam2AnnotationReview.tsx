@@ -5,7 +5,7 @@ import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 
 type CanvasRect = { x: number; y: number; scale: number };
-type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number } };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
 type WorkerReply = { id: number; type: string; message?: string; stage?: string; backend?: "webgpu" | "wasm"; encoderMs?: number; inferenceMs?: number; mask?: Uint8Array; width?: number; height?: number; score?: number; bytes?: number; totalBytes?: number; nonZeroPixels?: number; candidateIndex?: number; candidateCount?: number; encoderOutputs?: string[]; decoderInputs?: string[] };
@@ -13,7 +13,7 @@ type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
-export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, canvasRect, viewport }: Props) {
+export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, canvasRect, viewport, promptEnabled = true }: Props) {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -150,7 +150,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
   return <>
     {embedded && open && imageUrl && <img ref={imageRef} src={imageUrl} alt="" onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} style={{ display: "none" }} />}
-    {embedded && open && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="sam2-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded ? "auto" : "none" }} aria-label="SAM 2.1 prompt layer" />}
+    {embedded && open && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="sam2-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded && promptEnabled ? "auto" : "none" }} aria-label="SAM 2.1 prompt layer" />}
     {!embedded && <div className="sam2-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
     {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label="SAM 2.1 assisted annotation" className={embedded ? "sam2-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: embedded ? "hidden" : "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
       <header className={embedded ? "sam2-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
