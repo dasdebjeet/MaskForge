@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Check, Pencil, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Brush, Eraser, Download, FileUp, FileDown, ScanEye, Sparkles, Maximize2, Minimize2, X, LoaderCircle } from "lucide-react";
 import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImagesForProject, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations, vectorizeBinaryMask } from "./vectorOperations";
@@ -255,6 +255,21 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [showAiAssist, setShowAiAssist] = useState(false);
   const [aiAssistPreparing, setAiAssistPreparing] = useState(false);
+
+  // Native non-passive wheel listener is required because zoom intentionally
+  // prevents the browser's default scroll/zoom behavior over the annotation canvas.
+  useEffect(() => {
+    const element = svgRef.current;
+    if (!element) return;
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0018));
+      setZoom(value => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value * factor)));
+    };
+    element.addEventListener("wheel", handleWheel, { passive: false });
+    return () => element.removeEventListener("wheel", handleWheel);
+  }, [bitmapReady, image.id]);
+
 
   const changeTool = useCallback((next: Tool) => {
     setTool(next);
@@ -1045,7 +1060,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       {selectedRasterMask&&<div className="studio-raster-selection-label">SELECTED AI MASK · {selectedRasterMask.provenance.modelName}</div>}
       {loading&&<div className="studio-state">Loading original image and vector annotations…</div>}{error&&<div className="studio-state studio-error">{error}</div>}
       <canvas ref={imageCanvasRef} className={bitmapReady?"studio-canvas":"studio-canvas is-hidden"} aria-label={`Original image ${image.name}`}/>
-      {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} aria-label="Vector annotation interaction layer" viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={event=>{if(event.ctrlKey||event.metaKey)event.preventDefault();}} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
+      {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} aria-label="Vector annotation interaction layer" viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={event=>{if(event.ctrlKey||event.metaKey)event.preventDefault();}} onPointerLeave={()=>setCursor(null)}>
         <g transform={`translate(${rect.x} ${rect.y}) scale(${rect.scale})`}>
         {showAnnotations&&annotations.filter(annotation=>!(rasterEditMode!=="select"&&selectedRasterMask?.instanceId===annotation.instanceId)).map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,selectedIdSet.has(annotation.id),rect.scale))}
         {rasterEditMode!=="select"&&selectedRasterMask&&cursor&&<circle className="studio-raster-brush-cursor" cx={cursor.x} cy={cursor.y} r={rasterBrushSize/2} strokeWidth={1/rect.scale} vectorEffect="non-scaling-stroke"/>}
