@@ -43,18 +43,19 @@ jobs:
           size=$(stat -c%s yolo26n-seg.onnx)
           echo "ONNX size: $size bytes"
           test "$size" -lt 100000000
-          mkdir -p models/yolo26n-seg
-          mv yolo26n-seg.onnx models/yolo26n-seg/yolo26n-seg.onnx
+          mkdir -p public/models/yolo26n-seg
+          mv yolo26n-seg.onnx public/models/yolo26n-seg/yolo26n-seg.onnx
+          rm -f models/yolo26n-seg/yolo26n-seg.onnx
 
       - name: Commit generated ONNX model to this branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add models/yolo26n-seg/yolo26n-seg.onnx
+          git add -A models/yolo26n-seg/yolo26n-seg.onnx public/models/yolo26n-seg/yolo26n-seg.onnx
           git commit -m "chore(models): add exported YOLO26n-seg ONNX weights"
           git push origin HEAD:chore/add-yolo26n-seg-weights
 
       - name: Report model location
         run: |
           echo "### YOLO26n-seg model generated" >> "$GITHUB_STEP_SUMMARY"
-          echo 'Stored at `models/yolo26n-seg/yolo26n-seg.onnx` on this branch.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Stored at `public/models/yolo26n-seg/yolo26n-seg.onnx` on this branch.' >> "$GITHUB_STEP_SUMMARY"
