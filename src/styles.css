@@ -5546,3 +5546,9 @@ body {
   .sam2-prompt-modes button { font-size:7px; }
   .sam2-prompt-modes button svg { width:11px; height:11px; flex-basis:11px; }
 }
+
+
+/* AI Assist header and prompt control alignment */
+.studio-ai-assist-trigger { max-width:160px; box-sizing:border-box; white-space:nowrap; overflow:hidden; }
+.sam2-clear-prompts { width:100%; min-height:34px; height:34px; box-sizing:border-box; justify-self:stretch; }
+.sam2-floating-toolkit > p { margin:0 13px; }
