@@ -31,7 +31,7 @@ const actionStyle: React.CSSProperties = {
   border: "1px solid #3b414a", borderRadius: 5, padding: "7px 9px",
   background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer",
 };
-export function YoloAnnotationReview({ image, projectId, onAccept, open, embedded = false }: Props) {
+export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props) {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const pending = useRef(new Map<number, { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void; timer: number }>());
