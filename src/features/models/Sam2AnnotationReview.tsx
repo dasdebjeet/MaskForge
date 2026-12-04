@@ -15,7 +15,6 @@ const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #
 
 export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, canvasRect, viewport, promptEnabled = true }: Props) {
   const adapterRef = useRef<ReturnType<typeof createSam21Adapter> | null>(null);
-  const requestId = useRef(0);
   const imageRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
