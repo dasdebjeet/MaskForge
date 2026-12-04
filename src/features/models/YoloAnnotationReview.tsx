@@ -28,10 +28,6 @@ type Props = {
   open: boolean;
   embedded?: boolean;
 };
-const actionStyle: React.CSSProperties = {
-  border: "1px solid #3b414a", borderRadius: 5, padding: "7px 9px",
-  background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer",
-};
 export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props) {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
@@ -167,36 +163,60 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
   }
 
   if (!open) return null;
-  return <div className="sam2-toolkit-section sam2-yolo-section" style={{ display: "grid", gap: 12 }}>
-    <span className="sam2-toolkit-kicker">YOLO26 SEG · AUTOMATIC INSTANCE PROPOSALS</span>
-    <p style={{ margin: 0, color: "#bdb9b0", lineHeight: 1.5 }}>MaskForge loads its bundled YOLO26n-seg ONNX checkpoint automatically. Inference and mask reconstruction run locally in this browser; model weights are not uploaded. Each detection is reviewed independently and accepted through MaskForge's existing vector workflow.</p>
-    <div style={{ color: "#a6a39b", fontSize: 11 }}>MODEL · Bundled YOLO26n-seg · ONNX · Runs locally in this browser</div>
-    <label style={{ display: "grid", gap: 6 }}>
-      <span>CONFIDENCE THRESHOLD · {threshold.toFixed(2)}</span>
-      <input type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
-    </label>
-    <button type="button" style={{ ...actionStyle, opacity: !modelReady || running ? 0.5 : 1 }} disabled={!modelReady || running} onClick={() => void runInference()}>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><Play size={13}/>{running ? "Running…" : "Run segmentation"}</span>
-    </button>
-    <div role="status" style={{ color: "#bdb9b0" }}>{status}</div>
-    {backend && modelReady && <div style={{ color: "#8eaa9a", fontSize: 10 }}>RUNTIME · {backend.toUpperCase()}</div>}
-    {error && <div role="alert" style={{ color: "#ff9b83", display: "flex", gap: 6 }}><AlertCircle size={14}/>{error}</div>}
-    <div style={{ borderTop: "1px solid #343941", paddingTop: 10, display: "grid", gap: 8 }}>
-      <strong>PROPOSAL REVIEW · {candidates.filter(item => item.modelId === "yolo-seg-local" && item.status === "pending").length}</strong>
-      {candidates.filter(item => item.modelId === "yolo-seg-local" && item.status === "pending").map(candidate =>
-        <div key={candidate.id} style={{ display: "grid", gap: 6, padding: 9, background: "#22272e", borderRadius: 5 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-            <span>{candidate.prediction.className} · detection {String(candidate.prediction.metadata?.query ?? "—")}</span>
-            <strong>{Math.round((candidate.prediction.score ?? 0) * 100)}%</strong>
-          </div>
-          <div style={{ display: "flex", gap: 7 }}>
-            <button type="button" style={actionStyle} disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={12}/> Accept as vectors</button>
-            <button type="button" style={actionStyle} disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
-          </div>
-        </div>
-      )}
-      {!candidates.some(item => item.modelId === "yolo-seg-local" && item.status === "pending") && <span style={{ color: "#a6a39b" }}>No pending YOLO proposals for this image.</span>}
+  const pendingCandidates = candidates.filter(item => item.modelId === "yolo-seg-local" && item.status === "pending");
+  return <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
+    <div className="sam2-yolo-intro">
+      <div className="sam2-yolo-heading">
+        <span className="sam2-toolkit-kicker">INSTANCE SEGMENTATION</span>
+        <span className="sam2-yolo-experimental">EXPERIMENTAL</span>
+      </div>
+      <p>Generate object proposals locally with the bundled YOLO26n-seg model. Review each instance before accepting it into MaskForge's vector annotation workflow.</p>
+      <div className="sam2-yolo-model-line">
+        <span className="sam2-yolo-model-mark">YOLO</span>
+        <span><strong>YOLO26n-seg</strong><small>ONNX checkpoint · Browser inference · Local processing</small></span>
+      </div>
     </div>
-    <small style={{ color: "#89867f", lineHeight: 1.4 }}>Experimental · YOLO26-seg and the Ultralytics runtime are AGPL-3.0. This first adapter accepts the YOLO26 NMS-free segmentation output contract only; other YOLO export layouts are rejected.</small>
-  </div>;
+
+    <div className="sam2-yolo-controls">
+      <div className="sam2-yolo-control-heading">
+        <label htmlFor="sam2-yolo-threshold">CONFIDENCE THRESHOLD</label>
+        <output htmlFor="sam2-yolo-threshold">{threshold.toFixed(2)}</output>
+      </div>
+      <input id="sam2-yolo-threshold" className="sam2-yolo-range" type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
+      <div className="sam2-yolo-range-labels"><span>More proposals</span><span>Higher confidence</span></div>
+      <button type="button" className="sam2-yolo-run" disabled={!modelReady || running} onClick={() => void runInference()}>
+        <Play size={14}/><span>{running ? "Running segmentation…" : "Run segmentation"}</span>
+      </button>
+    </div>
+
+    <div className={`sam2-yolo-status ${error ? "has-error" : modelReady ? "is-ready" : ""}`} role="status">
+      <span className="sam2-yolo-status-indicator" aria-hidden="true"/>
+      <span>{status}</span>
+    </div>
+    {backend && modelReady && <div className="sam2-yolo-runtime"><span>RUNTIME</span><strong>{backend.toUpperCase()}</strong></div>}
+    {error && <div className="sam2-yolo-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
+
+    <div className="sam2-yolo-review">
+      <div className="sam2-yolo-review-heading">
+        <div><span className="sam2-toolkit-kicker">PROPOSAL REVIEW</span><small>Accept or reject each detected instance</small></div>
+        <span className="sam2-yolo-count">{pendingCandidates.length}</span>
+      </div>
+      {pendingCandidates.length ? <div className="sam2-yolo-candidate-list">
+        {pendingCandidates.map(candidate =>
+          <article className="sam2-yolo-candidate" key={candidate.id}>
+            <div className="sam2-yolo-candidate-top">
+              <div><strong>{candidate.prediction.className}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")}</span></div>
+              <span className="sam2-yolo-confidence">{Math.round((candidate.prediction.score ?? 0) * 100)}<small>%</small></span>
+            </div>
+            <div className="sam2-yolo-candidate-actions">
+              <button type="button" className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept as vectors</button>
+              <button type="button" className="sam2-yolo-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
+            </div>
+          </article>
+        )}
+      </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No pending YOLO proposals for this image.</span></div>}
+    </div>
+
+    <p className="sam2-yolo-license">YOLO26-seg · AGPL-3.0. This adapter supports the YOLO26 NMS-free segmentation export contract.</p>
+  </section>;
 }
