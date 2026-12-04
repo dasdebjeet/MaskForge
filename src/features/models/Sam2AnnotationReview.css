@@ -313,8 +313,7 @@
 
 
 /* AI Assist: status-first hierarchy and unified prompt controls */
-.sam2-floating-toolkit > .sam2-model-status,
-.sam2-floating-toolkit > .sam2-toolkit-error { margin-left:13px; margin-right:13px; }
+.sam2-floating-toolkit > .sam2-model-status { margin-left:13px; margin-right:13px; }
 .sam2-floating-toolkit > .sam2-model-status { display:grid; gap:7px; margin-top:13px; }
 .sam2-model-status > .sam2-section-heading { padding:0 1px; }
 .sam2-model-status .sam2-toolkit-runtime {
@@ -365,18 +364,9 @@
   color:var(--muted); background:transparent;
   font-size:9px; line-height:1.55;
 }
-.sam2-floating-toolkit > .sam2-toolkit-error {
-  display:grid; gap:4px; margin-top:10px; padding:10px 11px;
-  border:1px solid #69413b; border-radius:5px;
-  color:#e5a99c; background:#2b2020;
-  font-size:10px; line-height:1.5;
-}
-.sam2-toolkit-error strong { color:#f0b6a8; font-size:10px; font-weight:650; }
-.sam2-toolkit-error small { color:#c99d92; font-size:9px; line-height:1.5; }
 .sam2-floating-toolkit > .sam2-toolkit-actions { margin-top:10px; }
 @media(max-width:760px) {
-  .sam2-floating-toolkit > .sam2-model-status,
-  .sam2-floating-toolkit > .sam2-toolkit-error { margin-left:10px; margin-right:10px; }
+  .sam2-floating-toolkit > .sam2-model-status { margin-left:10px; margin-right:10px; }
   .sam2-floating-toolkit > .sam2-model-status { margin-top:10px; }
   .sam2-prompt-modes { gap:4px; }
   .sam2-prompt-modes button.sam2-prompt-control,
@@ -387,4 +377,19 @@
 @media(max-width:370px) {
   .sam2-prompt-modes button.sam2-prompt-control { flex-direction:row !important; gap:3px; font-size:7.5px; }
   .sam2-prompt-modes button.sam2-prompt-control svg { width:11px; height:11px; flex-basis:11px; }
+}
+
+/* Final AI Assist control cleanup */
+.sam2-prompt-modes button.sam2-prompt-control-box,
+.sam2-prompt-modes button.sam2-prompt-control-box:hover,
+.sam2-prompt-modes button.sam2-prompt-control-box.active {
+  border-color:transparent !important;
+  box-shadow:none !important;
+}
+.sam2-model-status .sam2-model-error {
+  display:block;
+  color:#e5a99c;
+  font-size:9px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
 }
