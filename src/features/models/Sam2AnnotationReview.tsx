@@ -5,7 +5,7 @@ import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 
 type CanvasRect = { x: number; y: number; scale: number };
-type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number } };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number } };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
 type WorkerReply = { id: number; type: string; message?: string; stage?: string; backend?: "webgpu" | "wasm"; encoderMs?: number; inferenceMs?: number; mask?: Uint8Array; width?: number; height?: number; score?: number; bytes?: number; totalBytes?: number; nonZeroPixels?: number; candidateIndex?: number; candidateCount?: number; encoderOutputs?: string[]; decoderInputs?: string[] };
@@ -13,7 +13,7 @@ type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
-export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = false, open: openProp, onClose, onPreparationStateChange, canvasRect, viewport }: Props) {
+export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, canvasRect, viewport }: Props) {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -101,13 +101,14 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
     ctx.setTransform(dpr * canvasRect.scale, 0, 0, dpr * canvasRect.scale, dpr * canvasRect.x, dpr * canvasRect.y);
     if (mask && mask.length === size.width * size.height) {
       const rgba = new Uint8ClampedArray(mask.length * 4);
-      for (let i = 0; i < mask.length; i++)if (mask[i]) { rgba[i * 4] = 255; rgba[i * 4 + 1] = 112; rgba[i * 4 + 2] = 72; rgba[i * 4 + 3] = 115; }
+      const color = classColor.match(/[\da-f]{2}/gi)?.slice(0, 3).map(value => parseInt(value, 16)) ?? [255, 112, 72];
+      for (let i = 0; i < mask.length; i++)if (mask[i]) { rgba[i * 4] = color[0]; rgba[i * 4 + 1] = color[1]; rgba[i * 4 + 2] = color[2]; rgba[i * 4 + 3] = 115; }
       const maskCanvas = document.createElement("canvas"); maskCanvas.width = size.width; maskCanvas.height = size.height;
       const maskContext = maskCanvas.getContext("2d"); if (maskContext) { maskContext.putImageData(new ImageData(rgba, size.width, size.height), 0, 0); ctx.drawImage(maskCanvas, 0, 0); }
     }
-    ctx.lineWidth = Math.max(2, 2 / canvasRect.scale); ctx.strokeStyle = "#f4d7c9";
+    ctx.lineWidth = Math.max(2, 2 / canvasRect.scale); ctx.strokeStyle = classColor;
     if (box) ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
-    points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = p.label ? "#77d69a" : "#ef7777"; ctx.fill(); ctx.strokeStyle = "#17191d"; ctx.stroke(); });
+    points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
   }, [mask, points, box, size, embedded, open, canvasRect, viewport]);
 
   function send(type: string, payload: Record<string, unknown> = {}) { workerRef.current?.postMessage({ id: ++requestId.current, type, ...payload }); }
