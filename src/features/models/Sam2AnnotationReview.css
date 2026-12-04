@@ -288,3 +288,24 @@
   .sam2-prompt-modes button svg { width:14px; height:14px; flex-basis:14px; }
   .sam2-suggestion-row { align-items:flex-start; }
 }
+
+
+/* AI Assist prompt controls and independently scrollable saved suggestions */
+.sam2-floating-toolkit { overflow:hidden !important; overscroll-behavior:contain; }
+.sam2-clear-prompts { display:inline-flex; align-items:center; justify-content:center; gap:7px; justify-self:start; min-height:31px; padding:6px 10px; border:1px solid var(--line); border-radius:5px; color:#c7c3bb; background:var(--panel-raised); font-size:10px; font-weight:550; }
+.sam2-clear-prompts:hover:not(:disabled) { color:var(--bone); border-color:#705342; background:#292724; }
+.sam2-clear-prompts:disabled { opacity:.42; cursor:not-allowed; }
+.sam2-toolkit-actions { grid-template-columns:minmax(0,1fr); }
+.sam2-suggestions-section { min-height:0; }
+.sam2-suggestions-list { display:grid; gap:7px; min-height:0; max-height:190px; overflow-y:auto; overflow-x:hidden; padding:1px 4px 3px 1px; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#555b64 transparent; }
+.sam2-suggestions-list::-webkit-scrollbar { width:5px; }
+.sam2-suggestions-list::-webkit-scrollbar-thumb { border-radius:5px; background:#555b64; }
+.sam2-suggestion-row { flex-wrap:nowrap; }
+.sam2-suggestion-info { flex:1 1 auto; }
+@media(max-height:680px) { .sam2-suggestions-list { max-height:120px; } }
+.annotation-studio .studio-tool-dock .studio-dock-brush { display:flex; flex-direction:column; align-items:center; gap:4px; padding:7px 0 2px; border-top:1px solid #353a42; color:#a5a9b0; font:7px var(--mono); }
+.annotation-studio .studio-tool-dock .studio-dock-brush input { width:82px; height:16px; margin:34px 0; accent-color:var(--orange); transform:rotate(-90deg); }
+.annotation-studio .studio-tool-dock .studio-dock-brush output { color:var(--bone); font-size:8px; }
+.annotation-studio .studio-tool-dock .studio-dock-button:disabled { opacity:.35; cursor:not-allowed; }
+@media(max-width:760px) { .annotation-studio .studio-tool-dock .studio-dock-brush { flex:0 0 auto; flex-direction:row; gap:6px; padding:0 0 0 7px; border-top:0; border-left:1px solid #353a42; } .annotation-studio .studio-tool-dock .studio-dock-brush input { width:64px; height:18px; margin:0; transform:none; } }
+@media(max-width:560px) { .annotation-studio .studio-tool-dock .studio-dock-brush { display:flex; } .annotation-studio .studio-tool-dock .studio-dock-brush input { width:54px; } }
