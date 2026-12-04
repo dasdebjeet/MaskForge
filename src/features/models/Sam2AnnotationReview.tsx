@@ -220,8 +220,6 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
           </div>
           <div className="sam2-toolkit-runtime" role="status">
             <span>{status}</span>
-            {error&&<small className="sam2-model-error">{error}</small>}
-            {inferenceDetails&&<small>{inferenceDetails}</small>}
             {phase==="error"&&<button type="button" onClick={loadModel}>Retry model setup</button>}
           </div>
           {(phase==="loading"||phase==="encoding")&&<div className="sam2-toolkit-progress" role="progressbar" aria-label={phase==="loading"?"Loading AI model":"Preparing image"}><span style={{width:phase==="loading"?progress+"%":"65%"}}/></div>}
