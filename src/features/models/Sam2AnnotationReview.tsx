@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { CircleMinus, CirclePlus, Scan, Sparkles, X, RotateCcw, Save } from "lucide-react";
+import { CircleMinus, CirclePlus, Scan, X, RotateCcw, Save } from "lucide-react";
 import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
