@@ -218,14 +218,23 @@ export function vectorizeBinaryMask(data: Uint8Array, width: number, height: num
       area += a.x * b.y - b.x * a.y;
     }
     if (area <= 0) continue; // Ignore inner hole contours; outer boundaries are clockwise.
-    const smooth: VectorPoint[] = [];
-    for (let i = 0; i < points.length; i += 1) {
-      const a = points[i], b = points[(i + 1) % points.length];
-      smooth.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
-      smooth.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+    // Repeated Chaikin corner-cutting turns pixel-step corners into a smooth
+    // closed polyline. Two passes preserve small details; larger contours get
+    // a third pass for a visibly softer silhouette.
+    let reduced = points;
+    const smoothingPasses = points.length > 48 ? 3 : 2;
+    for (let pass = 0; pass < smoothingPasses; pass += 1) {
+      const softened: VectorPoint[] = [];
+      for (let i = 0; i < reduced.length; i += 1) {
+        const a = reduced[i], b = reduced[(i + 1) % reduced.length];
+        softened.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+        softened.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+      }
+      reduced = softened;
     }
-    let reduced = smooth, changed = true;
-    while (changed && reduced.length > 12) {
+    // Drop near-collinear samples without reintroducing the original pixel corners.
+    let changed = true;
+    while (changed && reduced.length > 18) {
       changed = false;
       const kept: VectorPoint[] = [];
       for (let i = 0; i < reduced.length; i += 1) {
@@ -233,7 +242,7 @@ export function vectorizeBinaryMask(data: Uint8Array, width: number, height: num
         const p = reduced[i], b = reduced[(i + 1) % reduced.length];
         const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
         const distance = Math.abs(dy * p.x - dx * p.y + b.x * a.y - b.y * a.x) / length;
-        if (distance > 0.45) kept.push(p); else changed = true;
+        if (distance > 0.7) kept.push(p); else changed = true;
       }
       if (kept.length < 3) break;
       reduced = kept;
