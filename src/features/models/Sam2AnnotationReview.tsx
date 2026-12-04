@@ -4,6 +4,7 @@ import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, upd
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 import { sam21InteractiveProvider, type Sam21WorkerReply } from "./sam21Adapter";
+import { RfdetrAnnotationReview } from "./RfdetrAnnotationReview";
 import { getInteractiveModelProvider, listInteractiveModelProviders, registerInteractiveModelProvider } from "./modelRegistry";
 
 type CanvasRect = { x: number; y: number; scale: number };
@@ -22,6 +23,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [selectedModelId, setSelectedModelId] = useState(DEFAULT_INTERACTIVE_MODEL_ID);
   const activeProvider = getInteractiveModelProvider(selectedModelId) ?? sam21InteractiveProvider;
   const activeModel = activeProvider.descriptor;
+  const isRfdetrSelected = selectedModelId === "rf-detr-seg";
   const promptCapabilities = activeModel.capabilities;
   const availablePromptModes = ([
     ...(promptCapabilities.positivePoint ? ["positive" as const] : []),
@@ -71,6 +73,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
+    if (isRfdetrSelected) { setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); return; }
     let cancelled = false;
     let url = "";
     let adapter: ReturnType<typeof sam21InteractiveProvider.createAdapter> | undefined;
@@ -92,12 +95,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       setPhase("idle"); setEncoded(false); setError(""); setStatus("Image ready. AI Assist will prepare " + activeModel.name + " when opened.");
     }).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load the original image."));
     return () => { cancelled = true; adapter?.dispose(); adapterRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); };
-  }, [image.id, selectedModelId]);
+  }, [image.id, selectedModelId, isRfdetrSelected]);
 
   useEffect(() => {
-    if (!open || !imageUrl || !adapterRef.current || modelInitRequested.current || phase !== "idle") return;
+    if (isRfdetrSelected || !open || !imageUrl || !adapterRef.current || modelInitRequested.current || phase !== "idle") return;
     modelInitRequested.current = true; setError(""); setPhase("loading"); setProgress(0); setStatus("Loading " + activeModel.name + " in the background…"); adapterRef.current?.initialize();
-  }, [open, imageUrl, phase, activeModel.name]);
+  }, [open, imageUrl, phase, activeModel.name, isRfdetrSelected]);
 
   useEffect(() => {
     if (phase !== "ready" || encoded || !imageUrl || !size.width) return;
@@ -166,7 +169,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     {!embedded && <div className="sam2-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
     {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${activeModel.name} assisted annotation`} className={embedded ? "sam2-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: embedded ? "hidden" : "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
       <header className={embedded ? "sam2-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {activeModel.name}</span></strong><small>Single-image segmentation workspace</small></div></div>
+        <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {isRfdetrSelected ? "RF-DETR Seg" : activeModel.name}</span></strong><small>Single-image segmentation workspace</small></div></div>
         <div className="sam2-toolkit-head-actions">
           {embedded && <button className="sam2-toolkit-help" type="button" onClick={() => setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16} /></button>}
           <button className="sam2-toolkit-close" onClick={() => setOpen(false)} aria-label="Close AI Assist"><X size={16} /></button>
@@ -230,16 +233,17 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <div className="sam2-model-picker" aria-label="AI Assist model selection">
           <div className="sam2-section-heading">
             <label className="sam2-toolkit-kicker" htmlFor="sam2-model-select">SEGMENTATION MODEL</label>
-            <span className="sam2-section-meta">{registeredInteractiveModels.length} AVAILABLE</span>
+            <span className="sam2-section-meta">{registeredInteractiveModels.length + 1} AVAILABLE</span>
           </div>
           <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
             {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name} · Active</option>)}
             <option value="sam3" disabled>SAM 3 · Not integrated yet</option>
-            <option value="rf-detr-seg" disabled>RF-DETR Seg · Not integrated yet</option>
+            <option value="rf-detr-seg">RF-DETR Seg · Local ONNX</option>
             <option value="yolo-seg" disabled>YOLO Seg · Optional integration</option>
           </select>
-          <p id="sam2-model-availability" className="sam2-model-availability">{activeModel.description} Additional models appear here only after their adapters and raster-mask outputs are validated.</p>
+          <p id="sam2-model-availability" className="sam2-model-availability">{isRfdetrSelected ? "Automatic instance proposals using a compatible local RF-DETR-Seg ONNX checkpoint. Accepted masks use the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters and raster-mask outputs are validated."}</p>
         </div>
+        {isRfdetrSelected ? <RfdetrAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : <>
         <div className="sam2-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>
@@ -274,6 +278,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <button className="primary" onClick={() => void saveCandidate()} disabled={!mask || busy}><Save size={13} /> {busy ? "Saving…" : "Save suggestion"}</button>
         </div>
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The mask preview tracks canvas zoom and pan.</div>
+      </>}
       </>}
       <div className="sam2-suggestions-section">
         <div className="sam2-section-heading"><strong>SAVED SUGGESTIONS</strong><span className="sam2-section-meta">{candidates.length} saved</span></div>
