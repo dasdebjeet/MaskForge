@@ -316,7 +316,8 @@
 .sam2-floating-toolkit > .sam2-model-status { display:grid; gap:7px; margin-top:13px; }
 .sam2-model-status > .sam2-section-heading { padding:0 1px; }
 .sam2-model-status .sam2-toolkit-runtime {
-  display:grid; gap:5px; padding:9px 10px;
+  display:grid; align-content:center; gap:5px;
+  min-height:40px; box-sizing:border-box; padding:8px 10px;
   border-radius:5px; background:#202329;
   color:#c5c3bc; font-size:10px; line-height:1.5;
 }
