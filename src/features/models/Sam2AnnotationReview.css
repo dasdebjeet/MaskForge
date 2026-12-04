@@ -424,7 +424,9 @@
   padding:10px; border:1px solid var(--line-soft); border-radius:6px;
   background:var(--panel);
 }
-.sam2-help-number { color:var(--orange); font:10px var(--mono); padding-top:2px; }
+.sam2-help-step-title { display:flex; flex-direction:column; gap:4px; }
+.sam2-help-step-title > span { color:var(--orange); font:9px var(--mono); letter-spacing:.7px; text-transform:uppercase; }
+.sam2-help-step-title > strong { color:var(--bone); font-size:10px; }
 .sam2-help-step strong { color:var(--bone); font-size:10px; }
 .sam2-help-step p, .sam2-help-step li {
   color:#b9b6ae; font-size:9px; line-height:1.6;
