@@ -467,9 +467,9 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     draftRef.current=null; setDraft(null);
   };
 
-  function pushRasterHistory(snapshot = rasterMasksRef.current) {
+  function pushRasterHistory(snapshot = rasterMasksRef.current, annotationSnapshot = annotationsRef.current) {
     undoRasterRef.current.push(snapshot.map(item => ({ ...item, mask: { ...item.mask, data: item.mask.data.slice() } })));
-    undoRasterAnnotationsRef.current.push(annotationsRef.current.map(item => structuredClone(item)));
+    undoRasterAnnotationsRef.current.push(annotationSnapshot.map(item => structuredClone(item)));
     undoRasterInstancesRef.current.push(instances.map(item => structuredClone(item)));
     undoOrderRef.current.push("raster");
     trimUndoHistory();
@@ -663,7 +663,12 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         if(updated)syncVectorGeometryFromRaster(updated);
       }
       if(drag.kind==="raster-move" && drag.moved && drag.originalRaster){
-        pushRasterHistory([...rasterMasksRef.current.map(mask => mask.id === drag.originalRaster!.id ? drag.originalRaster! : mask)]);
+        const originalVectors = new Map((drag.originalVectors ?? []).map(item => [item.id, item]));
+        const previousVectors = annotationsRef.current.map(item => originalVectors.get(item.id) ?? item);
+        pushRasterHistory(
+          rasterMasksRef.current.map(mask => mask.id === drag.originalRaster!.id ? drag.originalRaster! : mask),
+          previousVectors,
+        );
         setSaveMessage("UNSAVED CHANGES");
       }
       if(drag.kind==="move" || drag.kind==="vertex" || drag.kind==="resize"){
