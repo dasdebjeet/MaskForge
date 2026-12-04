@@ -69,10 +69,7 @@ export async function disposeModelAdapters(): Promise<void> {
 export function registerInteractiveModelProvider(provider: InteractiveModelProvider): void {
   const id = provider.descriptor.id.trim();
   if (!id) throw new Error("An interactive model provider must have a stable id.");
-  if (interactiveProviders.has(id)) {
-    if (interactiveProviders.get(id) === provider) return;
-    throw new Error(`An interactive model provider with id "${id}" is already registered.`);
-  }
+  if (interactiveProviders.has(id)) return;
   interactiveProviders.set(id, provider);
 }
 
