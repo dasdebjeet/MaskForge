@@ -179,7 +179,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
               Combine positive and negative points to clarify the object boundary. Use Clear Prompts to start over.
           </div>
 
-          <p className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p>
+          <p className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as smoothed vector polygons. Reject discards a suggestion from review.</p>
 
           <div className="sam2-help-step">
             <span>Step 04</span>
