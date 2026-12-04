@@ -292,7 +292,7 @@
 
 
 /* AI Assist prompt controls and independently scrollable saved suggestions */
-.sam2-floating-toolkit { overflow:hidden !important; overscroll-behavior:contain; }
+.sam2-floating-toolkit { position:relative; overflow:hidden !important; overscroll-behavior:contain; }
 .sam2-clear-prompts { display:inline-flex; align-items:center; justify-content:center; gap:7px; justify-self:start; min-height:31px; padding:6px 10px; border:1px solid var(--line); border-radius:5px; color:#c7c3bb; background:var(--panel-raised); font-size:10px; font-weight:550; }
 .sam2-clear-prompts:hover:not(:disabled) { color:var(--bone); border-color:#705342; background:#292724; }
 .sam2-clear-prompts:disabled { opacity:.42; cursor:not-allowed; }
