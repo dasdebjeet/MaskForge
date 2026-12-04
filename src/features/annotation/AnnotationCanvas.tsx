@@ -423,7 +423,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const selectedIdSet = new Set([...selectedIds, ...(selectedId ? [selectedId] : [])]);
   // Model-generated masks retain vector contours for export, but their contours are not node-editable.
   const modelGeneratedInstanceIds = new Set(rasterMasks.map(mask => mask.instanceId));
-  const selectedAnnotations = annotations.filter(annotation => selectedIdSet.has(annotation.id) && !modelGeneratedInstanceIds.has(annotation.instanceId));
+  const selectedAnnotations = annotations.filter(annotation => selectedIdSet.has(annotation.id) && (!annotation.instanceId || !modelGeneratedInstanceIds.has(annotation.instanceId)));
   const activeClass = classes.find(c => c.id === activeClassId) ?? DEFAULT_CLASS;
   const visibleInstances = instances.filter(instance => annotations.some(annotation => annotation.instanceId === instance.id) || rasterMasks.some(annotation => annotation.instanceId === instance.id));
   const imagePoint = (event: ReactPointerEvent<SVGSVGElement>): VectorPoint => {
