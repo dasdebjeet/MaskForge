@@ -41,7 +41,6 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
   const [candidates,setCandidates] = useState<PredictionCandidate[]>([]);
   const [busy,setBusy] = useState(false);
   const [helpOpen,setHelpOpen] = useState(false);
-  const [inferenceDetails,setInferenceDetails] = useState("");
   const modelInitRequested = useRef(false);
   useEffect(()=>{ onPreparationStateChange?.(phase==="loading"||phase==="encoding"); },[phase,onPreparationStateChange]);
 
@@ -65,8 +64,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
         const reply=event.data;
         if(reply.type==="progress"){setProgress(reply.totalBytes?Math.round((reply.bytes??0)/reply.totalBytes*100):0);setStatus(reply.message??"Loading model…");}
         else if(reply.type==="ready"){setBackend(reply.backend??null);setPhase("ready");setProgress(100);setError("");setStatus("Model initialized on "+(reply.backend??"unknown").toUpperCase()+". Preparing image embedding…");}
-        else if(reply.type==="encoded"){setEncoded(true);setPhase("ready");setError("");setInferenceDetails("Encoder "+(reply.encoderMs?.toFixed(0)??"—")+" ms · "+(reply.encoderOutputs?.join(" · ")??"embedding outputs verified")+" · decoder inputs "+(reply.decoderInputs?.length??0));setStatus("Image encoded successfully. Add a positive/negative point or draw a bounding box.");}
-        else if(reply.type==="mask"){setMask(reply.mask??null);setScore(reply.score??null);setPhase("ready");setError("");setInferenceDetails("Inference "+(reply.inferenceMs?.toFixed(0)??"—")+" ms · candidate "+((reply.candidateIndex??0)+1)+"/"+(reply.candidateCount??"—")+" · "+(reply.nonZeroPixels?.toLocaleString()??"—")+" mask pixels");setStatus("Mask generated successfully. Review it on the canvas, then save the suggestion.");}
+        else if(reply.type==="encoded"){setEncoded(true);setPhase("ready");setError("");setStatus("Image encoded successfully. Add a positive/negative point or draw a bounding box.");}
+        else if(reply.type==="mask"){setMask(reply.mask??null);setScore(reply.score??null);setPhase("ready");setError("");setStatus("Mask generated successfully. Review it on the canvas, then save the suggestion.");}
         else if(reply.type==="error"){const isPromptError=reply.stage==="decode";setError(reply.message??"SAM 2.1 inference failed.");setPhase(isPromptError?"ready":"error");setStatus(isPromptError?"Prompt inference failed. Adjust the prompt and try again.":"Model setup failed. Retry initialization.");}
       };
       worker.onerror=e=>{setError(e.message||"The model worker stopped unexpectedly.");setPhase("error");setStatus("The model worker stopped. Retry model initialization.");setEncoded(false);};
@@ -105,7 +104,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
   },[mask,points,box,size,embedded,open,canvasRect,viewport]);
 
   function send(type:string,payload:Record<string,unknown>={}){workerRef.current?.postMessage({id:++requestId.current,type,...payload});}
-  function loadModel(){modelInitRequested.current=true;setError("");setEncoded(false);setMask(null);setScore(null);setInferenceDetails("");setPhase("loading");setProgress(0);setStatus("Retrying SAM 2.1 Tiny model initialization…");send("init");}
+  function loadModel(){modelInitRequested.current=true;setError("");setEncoded(false);setMask(null);setScore(null);setPhase("loading");setProgress(0);setStatus("Retrying SAM 2.1 Tiny model initialization…");send("init");}
   async function encode(){
     const image=imageRef.current;if(!image||!image.complete||!image.naturalWidth)return;
     setPhase("encoding");setStatus("Computing image embedding…");
