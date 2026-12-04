@@ -5556,10 +5556,10 @@ body {
 
 /* Raster brush sizing — compact popup outside the tool dock */
 .annotation-studio .studio-raster-size-popup {
-  position:absolute; z-index:6; left:74px; top:50%; width:42px; height:174px;
+  position:absolute; z-index:6; left:70px; top:70%; width:42px; height:174px;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
-  box-sizing:border-box; padding:9px 6px; border:1px solid #46515b; border-radius:6px;
-  color:#dce2e5; background:#1b2229f5; box-shadow:0 12px 28px #0009; backdrop-filter:blur(12px);
+  box-sizing:border-box; padding:9px 6px; background:#181b21; border:1px solid #46515b;
+  outline:0; border-radius:6px; color:#dce2e5; box-shadow:0 12px 28px #0009; backdrop-filter:blur(12px);
   transform:translateY(-50%);
 }
 .annotation-studio .studio-raster-size-popup output { flex:0 0 auto; color:#e1c1ac; font:9px var(--mono); white-space:nowrap; }
