@@ -81,11 +81,16 @@ jobs:
         run: |
           if [[ "${{ steps.pages.outputs.destination }}" == "production" ]]; then
             # Replace production files while preserving the entire /dev tree.
-            rsync -a --delete --exclude='/.git/' --exclude='/dev/' dist/ pages/
+            rsync -a --delete --exclude='/.git/' --exclude='/dev/' --exclude='/assets/' dist/ pages/
+            # Keep previously published fingerprinted bundles available to cached HTML.
+            rsync -a dist/assets/ pages/assets/
           else
             # Replace preview files without touching production at the root.
             mkdir -p pages/dev
-            rsync -a --delete dist/ pages/dev/
+            rsync -a --delete --exclude='/assets/' dist/ pages/dev/
+            # Keep previously published fingerprinted bundles available to cached HTML.
+            mkdir -p pages/dev/assets
+            rsync -a dist/assets/ pages/dev/assets/
           fi
 
       - name: Commit and publish Pages content
