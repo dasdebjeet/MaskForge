@@ -1,10 +1,10 @@
-import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
+import type { AnnotationClass, AnnotationInstance, RasterMaskAnnotation } from "../datasets/types";
 import { importAnnotationFile } from "./annotationFormats";
 import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 
 export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
-export type DatasetImage = { id:string; name:string; width:number; height:number; mimeType:string; original:Blob; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
-export type ImportedDatasetItem = { imageName:string; width:number; height:number; sourceHash?:string; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
+export type DatasetImage = { id:string; name:string; width:number; height:number; mimeType:string; original:Blob; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[];rasterMasks?:RasterMaskAnnotation[]} };
+export type ImportedDatasetItem = { imageName:string; width:number; height:number; sourceHash?:string; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[];rasterMasks?:RasterMaskAnnotation[]} };
 type ZipEntry = { name:string; data:Uint8Array };
 const encoder = new TextEncoder();
 const blobPart = (bytes:Uint8Array):ArrayBuffer => bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
@@ -290,14 +290,17 @@ async function unzip(file:File):Promise<Map<string,Uint8Array>> {
   return files;
 }
 const fileBySuffix=(files:Map<string,Uint8Array>,suffix:string) => [...files].find(([name])=>name.toLowerCase().endsWith(suffix.toLowerCase()));
-function bundleFor(imageName:string,width:number,height:number,annotations:VectorAnnotation[],classes:AnnotationClass[],instances:AnnotationInstance[]=[]):ImportedDatasetItem {
-  return {imageName:baseName(imageName),width,height,bundle:{annotations:annotations.filter(validateVectorAnnotation),classes,instances}};
+function bundleFor(imageName:string,width:number,height:number,annotations:VectorAnnotation[],classes:AnnotationClass[],instances:AnnotationInstance[]=[],rasterMasks:RasterMaskAnnotation[]=[]):ImportedDatasetItem {
+  const validMasks = rasterMasks.filter(mask => mask.id && mask.classId && mask.instanceId
+    && mask.mask?.width === width && mask.mask?.height === height
+    && mask.mask.data instanceof Uint8Array && mask.mask.data.length === width * height);
+  return {imageName:baseName(imageName),width,height,bundle:{annotations:annotations.filter(validateVectorAnnotation),classes,instances,rasterMasks:validMasks}};
 }
 function readmaskforgeBundle(raw:Record<string,unknown>,fallbackClasses:AnnotationClass[]=[]):ImportedDatasetItem[] {
   const data=raw as Record<string,any>;
-  if(Array.isArray(data.images)&&data.format==="maskforge-vector-dataset")return data.images.map((i:any)=>({...bundleFor(i.name,i.width,i.height,i.bundle?.annotations??[],i.bundle?.classes??fallbackClasses,i.bundle?.instances??[]),sourceHash:typeof i.sha256==="string"?i.sha256:undefined}));
+  if(Array.isArray(data.images)&&data.format==="maskforge-vector-dataset")return data.images.map((i:any)=>({...bundleFor(i.name,i.width,i.height,i.bundle?.annotations??[],i.bundle?.classes??fallbackClasses,i.bundle?.instances??[],i.bundle?.rasterMasks??[]),sourceHash:typeof i.sha256==="string"?i.sha256:undefined}));
   const image=data.image as Record<string,any>|undefined;
-  if(image&&Array.isArray(data.annotations))return [bundleFor(image.name,image.width,image.height,data.annotations,data.classes??fallbackClasses,data.instances??[])];
+  if(image&&Array.isArray(data.annotations))return [bundleFor(image.name,image.width,image.height,data.annotations,data.classes??fallbackClasses,data.instances??[],data.rasterMasks??[])];
   return [];
 }
 function parseCsvRows(input:string):string[][] {
