@@ -5570,7 +5570,64 @@ body {
 }
 .annotation-studio .studio-raster-brush-cursor { fill:#d18d6c18; stroke:#fff1e8; pointer-events:none; }
 .annotation-studio .studio-vector-layer:has(.studio-raster-brush-cursor) { cursor:none; }
-@media(max-width:760px) {
-  .annotation-studio .studio-raster-size-popup { left:58px; width:38px; height:160px; padding:8px 5px; }
-  .annotation-studio .studio-raster-size-popup input { height:100px; min-height:100px; }
+/* Match the horizontal annotation dock used on tablet and phone layouts. */
+@media (max-width: 899px) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 760px) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 66px;
+    width: 38px;
+    height: 160px;
+    padding: 8px 5px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    height: 100px;
+    min-height: 100px;
+  }
+}
+@media (max-width: 560px) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 62px;
+    width: 36px;
+    height: 146px;
+    padding: 7px 4px;
+    gap: 6px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    width: 14px;
+    height: 88px;
+    min-height: 88px;
+  }
+}
+@media (max-width: 380px) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 60px;
+    width: 34px;
+    height: 136px;
+    padding: 6px 3px;
+    gap: 5px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    width: 14px;
+    height: 80px;
+    min-height: 80px;
+  }
+}
+/* Keep the popup compact on short landscape touch screens. */
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 56px;
+    height: 128px;
+    padding-block: 5px;
+    gap: 4px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    height: 76px;
+    min-height: 76px;
+  }
 }
