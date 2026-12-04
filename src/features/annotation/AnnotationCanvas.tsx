@@ -340,6 +340,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
           geometry: { type: "polygon" as const, points }, createdAt: mask.createdAt, updatedAt: Date.now(),
         })));
       vectors = [...vectors, ...migratedVectors];
+      if (migratedVectors.length) setSaveMessage("AI MASKS VECTORISED · SAVE TO UPGRADE");
       if (cancelled) { source.close(); return; }
       setClasses(nextClasses); setInstances(nextInstances); rasterMasksRef.current = nextRasterMasks; setRasterMasks(nextRasterMasks);
       annotationsRef.current = vectors; setAnnotations(vectors); 
