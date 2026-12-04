@@ -45,6 +45,7 @@ async function loadRuntime(): Promise<OrtLike> {
 }
 async function initialize(id: number, model: ArrayBuffer) {
   const runtime = await loadRuntime();
+  if (session) { await session.release(); session = null; }
   const attempts: Backend[] = "gpu" in navigator ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
@@ -63,8 +64,8 @@ async function initialize(id: number, model: ArrayBuffer) {
       const rows = outputs.find(value => value.dims.length === 3 && value.dims[0] === 1 && value.dims[2] === 38);
       const proto = outputs.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
       if (!rows || !proto) throw new Error("Unsupported output contract. This adapter currently requires YOLO26-seg exported with nms=False: detections [1,N,38] and prototypes [1,32,H,W].");
-      await next.release();
-      session = await runtime.InferenceSession.create(model, { executionProviders: [candidate], logSeverityLevel: 3 });
+      session = next;
+      next = null;
       inputName = name;
       inputHeight = dims[2];
       inputWidth = dims[3];
