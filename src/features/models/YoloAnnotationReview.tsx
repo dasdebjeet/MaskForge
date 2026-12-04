@@ -174,7 +174,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, embedde
     {fileName && <div style={{ color: "#a6a39b", overflowWrap: "anywhere" }}>{fileName}</div>}
     <label style={{ display: "grid", gap: 6 }}>
       <span>CONFIDENCE THRESHOLD · {threshold.toFixed(2)}</span>
-      <input type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value)}/>
+      <input type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
     </label>
     <button type="button" style={{ ...actionStyle, opacity: !modelReady || running ? 0.5 : 1 }} disabled={!modelReady || running} onClick={() => void runInference()}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><Play size={13}/>{running ? "Running…" : "Run segmentation"}</span>
