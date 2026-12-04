@@ -49,7 +49,11 @@ async function loadOrt(): Promise<OrtModule> {
   const moduleUrl = `${ORT_BASE}ort.webgpu.min.mjs`;
   const loaded = await import(/* @vite-ignore */ moduleUrl) as OrtModule;
   loaded.env.wasm.wasmPaths = ORT_BASE;
-  // SharedArrayBuffer-backed WASM threads require cross-origin isolation.\n  // GitHub Pages does not currently provide the headers needed to enable it.\n  loaded.env.wasm.numThreads = self.crossOriginIsolated\n    ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2))\n    : 1;
+  // SharedArrayBuffer-backed WASM threads require cross-origin isolation.
+  // GitHub Pages does not currently provide the headers needed to enable it.
+  loaded.env.wasm.numThreads = self.crossOriginIsolated
+    ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2))
+    : 1;
   ort = loaded;
   return loaded;
 }
@@ -86,12 +90,15 @@ async function createSessions(id: number, selectedBackend: Backend, files: reado
   const encoderBuffer = await fetchModel(MODEL_BASE + files[0], id, 0);
   const decoderBuffer = await fetchModel(MODEL_BASE + files[1], id, 1);
   // WebGPU sessions must be created sequentially to avoid provider initialization races.
-  // Keep expected provider-partitioning and constant-folding diagnostics out of the\n  // browser console; real session/inference failures still reject and reach the UI.\n  const sessionOptions = { executionProviders: [selectedBackend], logSeverityLevel: 3 };\n  const nextEncoder = await runtime.InferenceSession.create(encoderBuffer, sessionOptions);
+  // Keep expected provider-partitioning and constant-folding diagnostics out of the
+  // browser console; real session/inference failures still reject and reach the UI.
+  const sessionOptions = { executionProviders: [selectedBackend], logSeverityLevel: 3 };
+  const nextEncoder = await runtime.InferenceSession.create(encoderBuffer, sessionOptions);
   try {
     const nextDecoder = await runtime.InferenceSession.create(decoderBuffer, sessionOptions);
     encoderSession = nextEncoder;
     decoderSession = nextDecoder;
-    } catch (error) {
+  } catch (error) {
     await nextEncoder.release();
     throw error;
   }
