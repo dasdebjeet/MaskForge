@@ -233,15 +233,15 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <div className="sam2-model-picker" aria-label="AI Assist model selection">
           <div className="sam2-section-heading">
             <label className="sam2-toolkit-kicker" htmlFor="sam2-model-select">SEGMENTATION MODEL</label>
-            <span className="sam2-section-meta">{registeredInteractiveModels.length + 1} AVAILABLE</span>
+            <span className="sam2-section-meta">{registeredInteractiveModels.length} AVAILABLE</span>
           </div>
           <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
             {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name} · Active</option>)}
             <option value="sam3" disabled>SAM 3 · Not integrated yet</option>
-            <option value="rf-detr-seg">RF-DETR Seg · Local ONNX</option>
+            <option value="rf-detr-seg" disabled>RF-DETR Seg · Disabled pending validation</option>
             <option value="yolo-seg" disabled>YOLO Seg · Optional integration</option>
           </select>
-          <p id="sam2-model-availability" className="sam2-model-availability">{isRfdetrSelected ? "Automatic instance proposals using a compatible local RF-DETR-Seg ONNX checkpoint. Accepted masks use the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters and raster-mask outputs are validated."}</p>
+          <p id="sam2-model-availability" className="sam2-model-availability">{isRfdetrSelected ? "Automatic instance proposals using a compatible local RF-DETR-Seg ONNX checkpoint. Accepted masks use the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
         </div>
         {isRfdetrSelected ? <RfdetrAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : <>
         <div className="sam2-model-status">
