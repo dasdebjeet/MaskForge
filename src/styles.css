@@ -5712,3 +5712,20 @@ body {
     padding:5px 8px;
   }
 }
+
+
+/* Keep the custom range track vertical on desktop layouts. */
+@media (min-width:900px) {
+  .annotation-studio .studio-raster-size-popup input::-webkit-slider-runnable-track {
+    width:4px;
+    height:100%;
+  }
+  .annotation-studio .studio-raster-size-popup input::-moz-range-track {
+    width:4px;
+    height:100%;
+  }
+  .annotation-studio .studio-raster-size-popup input::-webkit-slider-thumb {
+    margin-top:0;
+    margin-left:-5px;
+  }
+}
