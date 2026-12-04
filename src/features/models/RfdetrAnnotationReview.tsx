@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, FileUp, Play, X, AlertCircle } from "lucide-react";
+import { Check, Play, X, AlertCircle } from "lucide-react";
 import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
@@ -26,7 +26,8 @@ type Props = {
   projectId: string;
   onAccept: (candidate: PredictionCandidate) => Promise<string>;
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
+  embedded?: boolean;
 };
 const panelStyle: React.CSSProperties = {
   position: "absolute", zIndex: 30, top: 12, right: 12, width: "min(390px, calc(100% - 24px))",
@@ -38,7 +39,7 @@ const actionStyle: React.CSSProperties = {
   border: "1px solid #3b414a", borderRadius: 5, padding: "7px 9px",
   background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer",
 };
-export function RfdetrAnnotationReview({ image, projectId, onAccept, open, onClose }: Props) {
+export function RfdetrAnnotationReview({ image, projectId, onAccept, open, onClose, embedded = false }: Props) {
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const pending = useRef(new Map<number, (reply: WorkerReply) => void>());
@@ -166,11 +167,12 @@ export function RfdetrAnnotationReview({ image, projectId, onAccept, open, onClo
   }
 
   if (!open) return null;
-  return <section role="dialog" aria-label="RF-DETR instance segmentation" style={panelStyle}>
-    <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+  const content = <>
+    {!embedded && <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
       <div><strong>RF-DETR SEG</strong><div style={{ color: "#a6a39b", fontSize: 10, marginTop: 3 }}>AUTOMATIC INSTANCE PROPOSALS · LOCAL ONNX</div></div>
       <button type="button" style={actionStyle} onClick={onClose} aria-label="Close RF-DETR"><X size={14}/></button>
-    </header>
+    </header>}
+    {embedded && <span className="sam2-toolkit-kicker">RF-DETR SEG · AUTOMATIC INSTANCE PROPOSALS</span>}
     <p style={{ margin: 0, color: "#bdb9b0", lineHeight: 1.5 }}>Select an RF-DETR-Seg ONNX export. The model runs in this browser; weights are not uploaded. This first adapter accepts the documented named outputs <code>dets</code>, <code>labels</code> and <code>masks</code>.</p>
     <label style={{ display: "grid", gap: 6 }}>
       <span>LOCAL MODEL FILE</span>
@@ -204,5 +206,8 @@ export function RfdetrAnnotationReview({ image, projectId, onAccept, open, onClo
       {!candidates.some(item => item.modelId === "rfdetr-seg-local" && item.status === "pending") && <span style={{ color: "#a6a39b" }}>No pending RF-DETR proposals for this image.</span>}
     </div>
     <small style={{ color: "#89867f", lineHeight: 1.4 }}>Experimental adapter. Check the checkpoint's license and export metadata before use. Unknown output contracts are rejected rather than guessed.</small>
-  </section>;
+  </>;
+  return embedded
+    ? <div className="sam2-toolkit-section sam2-rfdetr-section" style={{ display: "grid", gap: 12 }}>{content}</div>
+    : <section role="dialog" aria-label="RF-DETR instance segmentation" style={panelStyle}>{content}</section>;
 }
