@@ -5631,3 +5631,84 @@ body {
     min-height: 76px;
   }
 }
+
+
+/* Raster size control — custom range styling and horizontal mobile layout */
+.annotation-studio .studio-raster-size-popup input {
+  appearance:none;
+  -webkit-appearance:none;
+  border:0;
+  border-radius:999px;
+  background:transparent;
+  accent-color:transparent;
+  touch-action:pan-x;
+}
+.annotation-studio .studio-raster-size-popup input::-webkit-slider-runnable-track {
+  height:4px;
+  border-radius:999px;
+  background:#46545f;
+}
+.annotation-studio .studio-raster-size-popup input::-moz-range-track {
+  height:4px;
+  border-radius:999px;
+  background:#46545f;
+}
+.annotation-studio .studio-raster-size-popup input::-webkit-slider-thumb {
+  appearance:none;
+  -webkit-appearance:none;
+  width:14px;
+  height:14px;
+  margin-top:-5px;
+  border:2px solid #f2d6c7;
+  border-radius:50%;
+  background:#cf8b69;
+  box-shadow:0 1px 5px #0008;
+}
+.annotation-studio .studio-raster-size-popup input::-moz-range-thumb {
+  width:10px;
+  height:10px;
+  border:2px solid #f2d6c7;
+  border-radius:50%;
+  background:#cf8b69;
+  box-shadow:0 1px 5px #0008;
+}
+@media (max-width:899px) {
+  .annotation-studio .studio-raster-size-popup {
+    width: min(220px, calc(100% - 24px));
+    height: 42px;
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+    padding: 7px 10px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    writing-mode:horizontal-tb;
+    direction:ltr;
+    width:auto;
+    min-width:0;
+    height:18px;
+    min-height:18px;
+    flex:1 1 auto;
+    cursor:ew-resize;
+  }
+  .annotation-studio .studio-raster-size-popup input::-webkit-slider-runnable-track { height:4px; }
+  .annotation-studio .studio-raster-size-popup input::-moz-range-track { height:4px; }
+  .annotation-studio .studio-raster-size-popup input::-webkit-slider-thumb { margin-top:-5px; }
+}
+@media (max-width:560px) {
+  .annotation-studio .studio-raster-size-popup {
+    width:min(196px,calc(100% - 20px));
+    height:40px;
+    gap:8px;
+    padding:6px 9px;
+  }
+  .annotation-studio .studio-raster-size-popup input { height:18px; min-height:18px; }
+}
+@media (max-width:380px) {
+  .annotation-studio .studio-raster-size-popup {
+    width:min(176px,calc(100% - 16px));
+    height:38px;
+    gap:7px;
+    padding:5px 8px;
+  }
+}
