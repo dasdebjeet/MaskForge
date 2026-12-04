@@ -1,9 +1,10 @@
 type Backend = "webgpu" | "wasm";
 type TensorLike = { data: Float32Array | Uint8Array; dims: number[]; type?: string };
+type InputTensorMetadata = { name: string; isTensor: boolean; shape: readonly (number | string)[]; type?: string };
 type SessionLike = {
   inputNames: string[];
   outputNames: string[];
-  inputMetadata?: Record<string, { dimensions?: number[]; type?: string }>;
+  inputMetadata?: readonly InputTensorMetadata[];
   run(feeds: Record<string, TensorLike>): Promise<Record<string, TensorLike>>;
   release(): Promise<void>;
 };
@@ -52,16 +53,23 @@ async function initialize(id: number, model: ArrayBuffer) {
     let next: SessionLike | null = null;
     try {
       next = await runtime.InferenceSession.create(model, { executionProviders: [candidate], logSeverityLevel: 3 });
+      if (next.inputNames.length !== 1) throw new Error(`Expected one image input, found ${next.inputNames.length}.`);
       const name = next.inputNames[0];
-      const inputMetadata = next.inputMetadata?.[name];
-      const dims = inputMetadata?.dimensions ?? [];
+      // ONNX Runtime Web exposes inputMetadata as an array of ValueMetadata; it is not keyed by input name.
+      // Its tensor shape is exposed as `shape` (not `dimensions`).
+      const inputMetadata = next.inputMetadata?.find(value => value.name === name);
+      const dims = inputMetadata?.isTensor ? inputMetadata.shape : [];
+      const height = dims[2];
+      const width = dims[3];
       if (inputMetadata?.type && inputMetadata.type !== "float32") throw new Error("Select an FP32 YOLO26-seg ONNX export; FP16 input is not supported by this first adapter.");
-      if (next.inputNames.length !== 1 || dims.length !== 4 || dims[0] !== 1 || dims[1] !== 3
-        || !Number.isInteger(dims[2]) || !Number.isInteger(dims[3])) {
-        throw new Error("Unsupported YOLO input. Select a static batch-1 NCHW RGB segmentation export.");
+      if (dims.length !== 4 || dims[0] !== 1 || dims[1] !== 3
+        || typeof height !== "number" || typeof width !== "number"
+        || !Number.isInteger(height) || !Number.isInteger(width)) {
+        const observed = inputMetadata?.isTensor ? `${inputMetadata.type} [${dims.join(", ")}]` : "missing or non-tensor metadata";
+        throw new Error(`Unsupported YOLO input (${observed}). Expected static FP32 [1, 3, height, width] NCHW RGB.`);
       }
       if (next.outputNames.length < 2) throw new Error("Unsupported YOLO segmentation export: expected detection rows and mask prototypes.");
-      const sample = await next.run({ [name]: new runtime.Tensor("float32", new Float32Array(3 * dims[2] * dims[3]), [1, 3, dims[2], dims[3]]) });
+      const sample = await next.run({ [name]: new runtime.Tensor("float32", new Float32Array(3 * height * width), [1, 3, height, width]) });
       const outputs = Object.values(sample);
       const rows = outputs.find(value => value.dims.length === 3 && value.dims[0] === 1 && value.dims[2] === 38);
       const proto = outputs.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
