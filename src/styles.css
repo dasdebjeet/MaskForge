@@ -5552,3 +5552,30 @@ body {
 .studio-ai-assist-trigger { max-width:160px; box-sizing:border-box; white-space:nowrap; overflow:hidden; }
 .sam2-clear-prompts { width:100%; min-height:34px; height:34px; box-sizing:border-box; justify-self:stretch; }
 .sam2-floating-toolkit > p { margin:0 13px; }
+
+
+/* Raster brush sizing — compact popup outside the tool dock */
+.annotation-studio .studio-raster-size-trigger {
+  position:absolute; z-index:5; top:14px; left:70px; display:flex; align-items:center; gap:7px;
+  min-height:34px; padding:0 10px; border:1px solid #46515b; border-radius:6px;
+  color:#d4dce1; background:#1b2229ed; box-shadow:0 8px 24px #0006; cursor:pointer;
+  font:9px var(--mono); backdrop-filter:blur(10px);
+}
+.annotation-studio .studio-raster-size-trigger:hover,
+.annotation-studio .studio-raster-size-trigger[aria-expanded="true"] { border-color:#b17a5d; color:#fff0e8; background:#302820; }
+.annotation-studio .studio-raster-size-trigger svg { color:#d19a7c; }
+.annotation-studio .studio-raster-size-popup {
+  position:absolute; z-index:6; top:56px; left:70px; width:220px; display:grid; gap:10px;
+  box-sizing:border-box; padding:12px; border:1px solid #46515b; border-radius:7px;
+  color:#dce2e5; background:#1b2229f5; box-shadow:0 14px 36px #0009; backdrop-filter:blur(12px);
+}
+.annotation-studio .studio-raster-size-popup > div { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#b18b76; font:8px var(--mono); letter-spacing:.8px; }
+.annotation-studio .studio-raster-size-popup output { color:#e1c1ac; font-size:10px; letter-spacing:0; }
+.annotation-studio .studio-raster-size-popup input { width:100%; margin:0; accent-color:#d18d6c; cursor:pointer; }
+.annotation-studio .studio-raster-size-popup small { color:#929fa8; font-size:8px; }
+.annotation-studio .studio-raster-brush-cursor { fill:#d18d6c18; stroke:#fff1e8; pointer-events:none; }
+.annotation-studio .studio-vector-layer:has(.studio-raster-brush-cursor) { cursor:none; }
+@media(max-width:760px) {
+  .annotation-studio .studio-raster-size-trigger { top:9px; left:56px; min-height:32px; padding-inline:8px; }
+  .annotation-studio .studio-raster-size-popup { top:48px; left:56px; width:min(220px,calc(100% - 66px)); }
+}
