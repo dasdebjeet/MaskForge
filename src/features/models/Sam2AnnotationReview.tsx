@@ -161,12 +161,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
           </div>
           <p className="sam2-help-intro">Guide SAM 2.1 with prompts, then refine the accepted mask with the canvas tools.</p>
           <section className="sam2-help-step">
-            <span className="sam2-help-number">01</span>
-            <div><strong>Prepare the image</strong><p>Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p></div>
+            <div className="sam2-help-step-title"><span>Step 01</span><strong>Prepare the image</strong></div>
+            <div><p>Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p></div>
           </section>
           <section className="sam2-help-step">
-            <span className="sam2-help-number">02</span>
-            <div><strong>Guide the model with prompts</strong>
+            <div className="sam2-help-step-title"><span>Step 02</span><strong>Guide the model with prompts</strong></div>
+            <div>
               <ul>
                 <li><b>Positive Point:</b> choose it, then click inside the object to include that region. Add points on separate parts if needed.</li>
                 <li><b>Negative Point:</b> choose it, then click on background or unwanted areas to exclude them.</li>
@@ -176,12 +176,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
             </div>
           </section>
           <section className="sam2-help-step">
-            <span className="sam2-help-number">03</span>
-            <div><strong>Save and accept a suggestion</strong><p>When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p></div>
+            <div className="sam2-help-step-title"><span>Step 03</span><strong>Save and accept a suggestion</strong></div>
+            <div><p>When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p></div>
           </section>
           <section className="sam2-help-step">
-            <span className="sam2-help-number">04</span>
-            <div><strong>Refine it with the outside toolbar</strong>
+            <div className="sam2-help-step-title"><span>Step 04</span><strong>Refine it with the outside toolbar</strong></div>
+            <div>
               <ul>
                 <li><b>Select:</b> choose the accepted mask on the canvas before editing it.</li>
                 <li><b>Brush:</b> paint onto the selected mask to add or restore mask area.</li>
