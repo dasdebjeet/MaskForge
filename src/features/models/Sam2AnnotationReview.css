@@ -420,18 +420,14 @@
 }
 .sam2-help-intro { margin:0; color:var(--muted); font-size:10px; line-height:1.6; }
 .sam2-help-step {
-  display:grid; grid-template-columns:25px minmax(0,1fr); gap:9px;
-  padding:10px; border:1px solid var(--line-soft); border-radius:6px;
-  background:var(--panel);
+  margin:0; padding:10px; border:1px solid var(--line-soft); border-radius:6px;
+  background:var(--panel); color:#b9b6ae; font-size:9px; line-height:1.6;
 }
-.sam2-help-step-title { display:flex; flex-direction:column; gap:4px; }
-.sam2-help-step-title > span { color:var(--orange); font:9px var(--mono); letter-spacing:.7px; text-transform:uppercase; }
-.sam2-help-step-title > strong { color:var(--bone); font-size:10px; }
-.sam2-help-step strong { color:var(--bone); font-size:10px; }
-.sam2-help-step p, .sam2-help-step li {
+.sam2-help-step > span { display:block; margin-bottom:4px; color:var(--orange); font:9px var(--mono); letter-spacing:.7px; text-transform:uppercase; }
+.sam2-help-step > strong { display:block; margin-bottom:5px; color:var(--bone); font-size:10px; }
+.sam2-help-step li {
   color:#b9b6ae; font-size:9px; line-height:1.6;
 }
-.sam2-help-step p { margin:5px 0 0; }
 .sam2-help-step ul { display:grid; gap:4px; margin:7px 0 0; padding-left:15px; }
 .sam2-help-step li b { color:#e5d8c8; font-weight:600; }
 .sam2-help-note {
