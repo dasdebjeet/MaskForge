@@ -150,10 +150,22 @@ async function encode(id: number, bitmap: ImageBitmap) {
   const output = await encoderSession.run({
     [inputName]: new ort.Tensor("float32", tensor, [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]),
   });
+  const outputNames = Object.keys(output);
+  if (!outputNames.length) throw new Error("The SAM image encoder returned no embeddings.");
+  for (const name of outputNames) {
+    const tensorOutput = output[name];
+    if (!tensorOutput?.data?.length || !tensorOutput.dims?.length) {
+      throw new Error(`The SAM image encoder returned an invalid embedding: ${name}.`);
+    }
+  }
   embeddings = output;
   const encoderMs = performance.now() - started;
   bitmap.close();
-  reply(id, "encoded", { encoderMs });
+  reply(id, "encoded", {
+    encoderMs,
+    encoderOutputs: outputNames.map(name => `${name} [${output[name].dims.join("×")}]`),
+    decoderInputs: decoderSession?.inputNames ?? [],
+  });
 }
 
 function buildPrompt(points: PromptPoint[], box: PromptBox | null, width: number, height: number) {
@@ -189,13 +201,18 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
   const started = performance.now();
   const prompt = buildPrompt(points, box, width, height);
   const feeds: Record<string, OrtTensor> = {};
+  const missingEmbeddings: string[] = [];
   for (const name of decoderSession.inputNames) {
     if (name in embeddings) feeds[name] = embeddings[name];
     else if (name === "input_points") feeds[name] = new ort.Tensor("float32", prompt.coords, [1, 1, prompt.count, 2]);
     else if (name === "input_labels") feeds[name] = new ort.Tensor("int64", prompt.labels, [1, 1, prompt.count]);
     else if (name === "input_masks") feeds[name] = new ort.Tensor("float32", new Float32Array(MASK_SIZE * MASK_SIZE), [1, 1, MASK_SIZE, MASK_SIZE]);
     else if (name === "has_mask_input") feeds[name] = new ort.Tensor("float32", new Float32Array([0]), [1]);
-    else throw new Error(`Unsupported SAM 2.1 decoder input: ${name}`);
+    else if (name.startsWith("image_embeddings.")) missingEmbeddings.push(name);
+    else throw new Error(`Unsupported SAM 2.1 decoder input: ${name}. Available encoder outputs: ${Object.keys(embeddings).join(", ") || "none"}.`);
+  }
+  if (missingEmbeddings.length) {
+    throw new Error(`The image encoder/decoder contract does not match. Missing embeddings: ${missingEmbeddings.join(", ")}. Encoder outputs: ${Object.keys(embeddings).join(", ")}.`);
   }
   const result = await decoderSession.run(feeds);
   const maskTensor = result.pred_masks;
@@ -206,7 +223,13 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
   const dims = maskTensor.dims;
   const maskHeight = dims[dims.length - 2];
   const maskWidth = dims[dims.length - 1];
+  if (!maskWidth || !maskHeight || logits.length < maskWidth * maskHeight) {
+    throw new Error(`The SAM decoder returned an invalid mask tensor: [${dims.join("×")}].`);
+  }
   const maskCount = Math.max(1, Math.floor(logits.length / (maskWidth * maskHeight)));
+  if (scores.length < maskCount) {
+    throw new Error(`The SAM decoder returned ${maskCount} masks but only ${scores.length} quality scores.`);
+  }
   let best = 0;
   for (let i = 1; i < maskCount; i += 1) if ((scores[i] ?? 0) > (scores[best] ?? 0)) best = i;
   const output = new Uint8Array(width * height);
@@ -217,8 +240,17 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
       output[y * width + x] = sampleBilinear(logits, offset, maskWidth, maskHeight, x * scale, y * scale) > 0 ? 1 : 0;
     }
   }
+  let nonZeroPixels = 0;
+  for (let i = 0; i < output.length; i += 1) if (output[i]) nonZeroPixels += 1;
   const inferenceMs = performance.now() - started;
-  reply(id, "mask", { mask: output, width, height, score: scores[best] ?? 0, inferenceMs }, [output.buffer]);
+  if (!nonZeroPixels) {
+    throw new Error(`SAM decoder completed but produced an empty mask (candidate ${best + 1}/${maskCount}, score ${(scores[best] ?? 0).toFixed(3)}, output [${dims.join("×")}]). Try a point inside the object or a tighter box.`);
+  }
+  reply(id, "mask", {
+    mask: output, width, height, score: scores[best] ?? 0, inferenceMs,
+    nonZeroPixels, candidateIndex: best, candidateCount: maskCount,
+    decoderInputs: decoderSession.inputNames,
+  }, [output.buffer]);
 }
 
 async function releaseSessions() {
@@ -241,7 +273,10 @@ workerScope.onmessage = (event: MessageEvent<WorkerMessage>) => {
         reply(message.id, "disposed");
       }
     } catch (error) {
-      reply(message.id, "error", { message: error instanceof Error ? error.message : String(error) });
+      reply(message.id, "error", {
+        message: error instanceof Error ? error.message : String(error),
+        stage: message.type,
+      });
     }
   });
   busy = task.then(() => undefined, () => undefined);
