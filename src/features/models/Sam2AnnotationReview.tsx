@@ -3,19 +3,18 @@ import { CircleMinus, CirclePlus, Scan, X, RotateCcw, Save, CircleHelp } from "l
 import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
+import { createSam21Adapter, type Sam21WorkerReply } from "./sam21Adapter";
 
 type CanvasRect = { x: number; y: number; scale: number };
 type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
-type WorkerReply = { id: number; type: string; message?: string; stage?: string; backend?: "webgpu" | "wasm"; encoderMs?: number; inferenceMs?: number; mask?: Uint8Array; width?: number; height?: number; score?: number; bytes?: number; totalBytes?: number; nonZeroPixels?: number; candidateIndex?: number; candidateCount?: number; encoderOutputs?: string[]; decoderInputs?: string[] };
 type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
 export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, canvasRect, viewport, promptEnabled = true }: Props) {
-  const workerRef = useRef<Worker | null>(null);
-  const requestId = useRef(0);
+  const adapterRef = useRef<ReturnType<typeof createSam21Adapter> | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
@@ -60,30 +59,30 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   useEffect(() => {
     let cancelled = false;
     let url = "";
-    let worker: Worker | undefined;
+    let adapter: ReturnType<typeof createSam21Adapter> | undefined;
     void getOriginalImage(image.id).then(async blob => {
       if (!blob) throw new Error("The original image is unavailable in local storage.");
       if (cancelled) return;
       url = URL.createObjectURL(blob); setImageUrl(url);
-      worker = new Worker(new URL("./sam21.worker.ts", import.meta.url), { type: "module" });
-      workerRef.current = worker;
-      worker.onmessage = (event: MessageEvent<WorkerReply>) => {
-        const reply = event.data;
-        if (reply.type === "progress") { setProgress(reply.totalBytes ? Math.round((reply.bytes ?? 0) / reply.totalBytes * 100) : 0); setStatus(reply.message ?? "Loading model…"); }
-        else if (reply.type === "ready") { setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
-        else if (reply.type === "encoded") { setEncodingMs(reply.encoderMs ?? null); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. Add a positive/negative point or draw a bounding box."); }
-        else if (reply.type === "mask") { setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then save the suggestion."); }
-        else if (reply.type === "error") { const isPromptError = reply.stage === "decode"; setError(reply.message ?? "SAM 2.1 inference failed."); setPhase(isPromptError ? "ready" : "error"); setStatus(isPromptError ? "Prompt inference failed. Adjust the prompt and try again." : "Model setup failed. Retry initialization."); }
-      };
-      worker.onerror = e => { setError(e.message || "The model worker stopped unexpectedly."); setPhase("error"); setStatus("The model worker stopped. Retry model initialization."); setEncoded(false); };
+      adapter = createSam21Adapter({
+        onMessage: (reply: Sam21WorkerReply) => {
+          if (reply.type === "progress") { setProgress(reply.totalBytes ? Math.round((reply.bytes ?? 0) / reply.totalBytes * 100) : 0); setStatus(reply.message ?? "Loading model…"); }
+          else if (reply.type === "ready") { setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
+          else if (reply.type === "encoded") { setEncodingMs(reply.encoderMs ?? null); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. Add a positive/negative point or draw a bounding box."); }
+          else if (reply.type === "mask") { setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then save the suggestion."); }
+          else if (reply.type === "error") { const isPromptError = reply.stage === "decode"; setError(reply.message ?? "SAM 2.1 inference failed."); setPhase(isPromptError ? "ready" : "error"); setStatus(isPromptError ? "Prompt inference failed. Adjust the prompt and try again." : "Model setup failed. Retry initialization."); }
+        },
+        onError: message => { setError(message || "The model worker stopped unexpectedly."); setPhase("error"); setStatus("The model worker stopped. Retry model initialization."); setEncoded(false); },
+      });
+      adapterRef.current = adapter;
       setPhase("idle"); setEncoded(false); setError(""); setStatus("Image ready. AI Assist will prepare the model when opened.");
     }).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load the original image."));
-    return () => { cancelled = true; if (worker) { worker.postMessage({ id: ++requestId.current, type: "dispose" }); worker.terminate(); } workerRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); };
+    return () => { cancelled = true; adapter?.dispose(); adapterRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); };
   }, [image.id]);
 
   useEffect(() => {
-    if (!open || !imageUrl || !workerRef.current || modelInitRequested.current || phase !== "idle") return;
-    modelInitRequested.current = true; setError(""); setPhase("loading"); setProgress(0); setStatus("Loading SAM 2.1 model in the background…"); send("init");
+    if (!open || !imageUrl || !adapterRef.current || modelInitRequested.current || phase !== "idle") return;
+    modelInitRequested.current = true; setError(""); setPhase("loading"); setProgress(0); setStatus("Loading SAM 2.1 model in the background…"); adapterRef.current?.initialize();
   }, [open, imageUrl, phase]);
 
   useEffect(() => {
@@ -111,15 +110,14 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
   }, [mask, points, box, size, embedded, open, canvasRect, viewport]);
 
-  function send(type: string, payload: Record<string, unknown> = {}) { workerRef.current?.postMessage({ id: ++requestId.current, type, ...payload }); }
-  function loadModel() { modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying SAM 2.1 Tiny model initialization…"); send("init"); }
+  function loadModel() { modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying SAM 2.1 Tiny model initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
     const image = imageRef.current; if (!image || !image.complete || !image.naturalWidth) return;
     setPhase("encoding"); setEncodingMs(null); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
-    try { const bitmap = await createImageBitmap(image); workerRef.current?.postMessage({ id: ++requestId.current, type: "encode", bitmap }, [bitmap]); }
+    try { const bitmap = await createImageBitmap(image); adapterRef.current?.encode(bitmap); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not encode the image."); setPhase("error"); }
   }
-  function decode(nextPoints: PromptPoint[], nextBox: PromptBox | null) { setPoints(nextPoints); setBox(nextBox); setMask(null); setInferenceMs(null); setScore(null); setError(""); setPhase("decoding"); setStatus("Running SAM 2.1 prompt decoder…"); send("decode", { points: nextPoints, box: nextBox, width: size.width, height: size.height }); }
+  function decode(nextPoints: PromptPoint[], nextBox: PromptBox | null) { setPoints(nextPoints); setBox(nextBox); setMask(null); setInferenceMs(null); setScore(null); setError(""); setPhase("decoding"); setStatus("Running SAM 2.1 prompt decoder…"); adapterRef.current?.decode(nextPoints, nextBox, size.width, size.height); }
   function coordinates(event: PointerEvent<HTMLCanvasElement>) { const bounds = event.currentTarget.getBoundingClientRect(); if (embedded && canvasRect) return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left - canvasRect.x) / canvasRect.scale)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top - canvasRect.y) / canvasRect.scale)) }; return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left) * size.width / bounds.width)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top) * size.height / bounds.height)) }; }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) { if (phase !== "ready" || !encoded || !size.width) return; if (mode === "box") { dragStart.current = coordinates(event); event.currentTarget.setPointerCapture(event.pointerId); } }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
