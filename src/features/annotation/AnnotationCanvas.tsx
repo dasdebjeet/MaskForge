@@ -536,8 +536,11 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     if (tool==="rectangle" || tool==="circle" || tool==="ellipse") { const next={tool,start:point,end:point} as Draft; draftRef.current=next; setDraft(next); return; }
     const tolerance=8/(imageRect?.scale ?? 1);
+    // SVG paints annotations in array order, so the last matching vector is visually on top.
+    // Resolve that layer before considering handles to prevent a selected lower layer from stealing clicks.
+    const topmostVectorHit=findTopmostVectorAt(annotationsRef.current,point,tolerance);
     if (!event.ctrlKey && !event.metaKey) {
-      const editableSelection = selectedAnnotations;
+      const editableSelection = selectedAnnotations.filter(candidate => !topmostVectorHit || candidate.id === topmostVectorHit.id);
       for (const candidate of [...editableSelection].reverse()) {
         const handle=geometryHandles(candidate.geometry).find(item=>Math.hypot(item.point.x-point.x,item.point.y-point.y)<=tolerance);
         if(handle){
@@ -567,7 +570,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       }; return;
     }
     if (!rasterHit && !event.ctrlKey && !event.metaKey) setSelectedRasterMaskId(null);
-    const hit=findTopmostVectorAt(annotationsRef.current,point,tolerance);
+    const hit=topmostVectorHit;
     if(event.ctrlKey || event.metaKey){if(hit){const next=selectedIds.includes(hit.id)?selectedIds.filter(id=>id!==hit.id):[...selectedIds,hit.id];setSelectedIds(next);setSelectedId(next[next.length-1]??null);}return;}
     if(hit){const group=selectedIds.includes(hit.id)?annotationsRef.current.filter(item=>selectedIds.includes(item.id)):[hit];if(!selectedIds.includes(hit.id)){setSelectedId(hit.id);setSelectedIds([hit.id]);}dragRef.current={pointerId:event.pointerId,kind:"move",start:point,last:point,annotationId:hit.id,original:structuredClone(hit),originals:group.map(item=>structuredClone(item))};return;}
     setSelectedId(null);setSelectedIds([]);setMarquee({x:point.x,y:point.y,width:0,height:0});
