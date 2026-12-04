@@ -77,8 +77,8 @@ async function initialize(id: number, model: ArrayBuffer) {
       session = next;
       next = null;
       inputName = name;
-      inputHeight = dims[2];
-      inputWidth = dims[3];
+      inputHeight = height;
+      inputWidth = width;
       backend = candidate;
       reply(id, "ready", { backend: candidate, inputWidth, inputHeight, contract: "yolo26-seg-nms-free" });
       return;
