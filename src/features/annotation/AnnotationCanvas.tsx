@@ -10,7 +10,7 @@ import { createDatasetArchive, downloadArchive, hashBlob, importDatasetArchive, 
 import { Sam2AnnotationReview } from "../models/Sam2AnnotationReview";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
-type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee" | "raster-move" | "raster-brush"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; handle?: string; original?: VectorAnnotation; originals?: VectorAnnotation[]; originalRaster?: RasterMaskAnnotation; moved?: boolean };
+type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee" | "raster-move" | "raster-brush"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; handle?: string; original?: VectorAnnotation; originals?: VectorAnnotation[]; originalRaster?: RasterMaskAnnotation; originalVectors?: VectorAnnotation[]; moved?: boolean };
 type Draft = { tool: "polyline" | "polygon"; points: VectorPoint[] } | { tool: "rectangle" | "circle" | "ellipse"; start: VectorPoint; end: VectorPoint } | null;
 type Props = { image: ImportedImage; images: ImportedImage[]; onNavigate: (image: ImportedImage) => void; onClose: () => void; backLabel?: string };
 const DEFAULT_CLASS: AnnotationClass = { id: "foreground", value: 1, name: "Foreground", color: "#ff7048" };
@@ -529,7 +529,11 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     const rasterHit = [...rasterMasksRef.current].reverse().find(mask => mask.mask.data[Math.floor(point.y) * mask.mask.width + Math.floor(point.x)] > 0);
     if (rasterHit && !event.ctrlKey && !event.metaKey) {
       setSelectedRasterMaskId(rasterHit.id); setSelectedId(null); setSelectedIds([]); pushRasterHistory();
-      dragRef.current = { pointerId: event.pointerId, kind: "raster-move", start: point, last: point, originalRaster: { ...rasterHit, mask: { ...rasterHit.mask, data: rasterHit.mask.data.slice() } } }; return;
+      dragRef.current = {
+        pointerId: event.pointerId, kind: "raster-move", start: point, last: point,
+        originalRaster: { ...rasterHit, mask: { ...rasterHit.mask, data: rasterHit.mask.data.slice() } },
+        originalVectors: annotationsRef.current.filter(item => item.instanceId === rasterHit.instanceId).map(item => structuredClone(item)),
+      }; return;
     }
     if (!rasterHit && !event.ctrlKey && !event.metaKey) setSelectedRasterMaskId(null);
     const hit=findTopmostVectorAt(annotationsRef.current,point,tolerance);
@@ -572,8 +576,12 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         const moved={...original,mask:{...original.mask,data},updatedAt:Date.now()};
         rasterMasksRef.current=rasterMasksRef.current.map(mask=>mask.id===original.id?moved:mask);setRasterMasks([...rasterMasksRef.current]);
         const delta={x:dx,y:dy};
-        const nextVectors=annotationsRef.current.map(item=>item.instanceId===original.instanceId?translateVectorAnnotation(item,delta):item);
-        annotationsRef.current=nextVectors;setAnnotations(nextVectors);
+        const originalVectors=drag.originalVectors??[];
+        if(originalVectors.length){
+          const translated=new Map(originalVectors.map(item=>[item.id,translateVectorAnnotation(item,delta)]));
+          const nextVectors=annotationsRef.current.map(item=>translated.get(item.id)??item);
+          annotationsRef.current=nextVectors;setAnnotations(nextVectors);
+        }
         drag.moved=dx!==0||dy!==0;return;
       }
       if(drag.kind==="raster-brush" && drag.originalRaster){
