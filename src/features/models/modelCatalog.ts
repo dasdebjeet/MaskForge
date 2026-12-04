@@ -30,6 +30,29 @@ export const MODEL_CATALOG: ModelDescriptor[] = [
     },
   },
   {
+    id: "facebookresearch/sam3",
+    name: "SAM 3 / SAM 3.1",
+    provider: "Meta AI",
+    version: "SAM 3.1",
+    description: "Open-vocabulary concept segmentation with text, exemplar, point, box, and mask prompts. Browser runtime and license evidence require separate validation.",
+    tasks: ["promptable-segmentation", "instance-segmentation"],
+    // No browser runtime is claimed: the official implementation currently
+    // documents a PyTorch/CUDA path, not an ONNX Runtime Web deployment.
+    runtimes: [],
+    availability: "candidate",
+    license: {
+      code: "SAM License",
+      weights: "SAM License",
+      trainingData: null,
+      runtime: null,
+      sources: [
+        "https://github.com/facebookresearch/sam3",
+        "https://github.com/facebookresearch/sam3/blob/main/LICENSE",
+        "https://huggingface.co/facebook/sam3",
+      ],
+    },
+  },
+  {
     id: "facebookresearch/sam2",
     name: "SAM 2",
     provider: "Meta AI",
