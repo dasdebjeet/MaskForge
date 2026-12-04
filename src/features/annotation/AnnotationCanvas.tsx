@@ -548,11 +548,19 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     if (tool==="rectangle" || tool==="circle" || tool==="ellipse") { const next={tool,start:point,end:point} as Draft; draftRef.current=next; setDraft(next); return; }
     const tolerance=8/(imageRect?.scale ?? 1);
-    // SVG paints annotations in array order, so the last matching vector is visually on top.
-    // Resolve that layer before considering handles to prevent a selected lower layer from stealing clicks.
-    const topmostVectorHit=findTopmostVectorAt(annotationsRef.current,point,tolerance);
+    // Model-generated contours belong to their raster mask, not to the independently selectable vector stack.
+    // Resolve only editable vectors in reverse paint order so a foreground vector wins over a mask underneath.
+    const modelMaskInstanceIds = new Set(rasterMasksRef.current.map(mask => mask.instanceId));
+    const topmostVectorHit=findTopmostVectorAt(
+      annotationsRef.current.filter(annotation => !modelMaskInstanceIds.has(annotation.instanceId)),
+      point,
+      tolerance,
+    );
+    const rasterHit = [...rasterMasksRef.current].reverse().find(mask => mask.mask.data[Math.floor(point.y) * mask.mask.width + Math.floor(point.x)] > 0);
     if (!event.ctrlKey && !event.metaKey) {
-      const editableSelection = selectedAnnotations.filter(candidate => !topmostVectorHit || candidate.id === topmostVectorHit.id);
+      const editableSelection = selectedAnnotations.filter(candidate =>
+        topmostVectorHit ? candidate.id === topmostVectorHit.id : !rasterHit,
+      );
       for (const candidate of [...editableSelection].reverse()) {
         const handle=geometryHandles(candidate.geometry).find(item=>Math.hypot(item.point.x-point.x,item.point.y-point.y)<=tolerance);
         if(handle){
@@ -571,8 +579,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         }
       }
     }
-    const rasterHit = [...rasterMasksRef.current].reverse().find(mask => mask.mask.data[Math.floor(point.y) * mask.mask.width + Math.floor(point.x)] > 0);
-    if (rasterHit && !event.ctrlKey && !event.metaKey) {
+    if (rasterHit && !topmostVectorHit && !event.ctrlKey && !event.metaKey) {
       const rasterVectors = annotationsRef.current.filter(item => item.instanceId === rasterHit.instanceId);
       setSelectedRasterMaskId(rasterHit.id); setSelectedIds(rasterVectors.map(item => item.id)); setSelectedId(rasterVectors[rasterVectors.length - 1]?.id ?? null);
       dragRef.current = {
