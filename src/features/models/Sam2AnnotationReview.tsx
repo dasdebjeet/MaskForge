@@ -101,7 +101,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     ctx.setTransform(dpr * canvasRect.scale, 0, 0, dpr * canvasRect.scale, dpr * canvasRect.x, dpr * canvasRect.y);
     if (mask && mask.length === size.width * size.height) {
       const rgba = new Uint8ClampedArray(mask.length * 4);
-      const color = classColor.match(/[\da-f]{2}/gi)?.slice(0, 3).map(value => parseInt(value, 16)) ?? [255, 112, 72];\n      for (let i = 0; i < mask.length; i++)if (mask[i]) { rgba[i * 4] = color[0]; rgba[i * 4 + 1] = color[1]; rgba[i * 4 + 2] = color[2]; rgba[i * 4 + 3] = 115; }
+      const color = classColor.match(/[\da-f]{2}/gi)?.slice(0, 3).map(value => parseInt(value, 16)) ?? [255, 112, 72];
+      for (let i = 0; i < mask.length; i++)if (mask[i]) { rgba[i * 4] = color[0]; rgba[i * 4 + 1] = color[1]; rgba[i * 4 + 2] = color[2]; rgba[i * 4 + 3] = 115; }
       const maskCanvas = document.createElement("canvas"); maskCanvas.width = size.width; maskCanvas.height = size.height;
       const maskContext = maskCanvas.getContext("2d"); if (maskContext) { maskContext.putImageData(new ImageData(rgba, size.width, size.height), 0, 0); ctx.drawImage(maskCanvas, 0, 0); }
     }
