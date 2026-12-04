@@ -440,3 +440,14 @@
   font-size:10px; font-weight:650;
 }
 .sam2-help-done:hover { background:#ff8a69; }
+
+
+/* Anchor AI Assist to the canvas bottom-right corner */
+.sam2-floating-toolkit {
+  position: absolute !important;
+  top: auto !important;
+  right: 14px !important;
+  bottom: 14px !important;
+  left: auto !important;
+  z-index: 30;
+}
