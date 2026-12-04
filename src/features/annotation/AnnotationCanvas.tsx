@@ -392,7 +392,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,viewport.width,viewport.height);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap,rect.x,rect.y,rect.width,rect.height);
-    if (showAnnotations) {
+    {
       for (const annotation of rasterMasks) {
                 const color = classes.find(item => item.id === annotation.classId)?.color ?? DEFAULT_CLASS.color;
         const rgb = color.replace("#","").match(/../g)?.map(value => parseInt(value,16)) ?? [255,112,72];
@@ -972,6 +972,16 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   function exportMasks(){
     const bitmap=bitmapRef.current;if(!bitmap)return;
     const {semanticMask,instanceMask,instanceValues}=rasterizeVectorAnnotations(annotationsRef.current,bitmap.width,bitmap.height);
+    let nextInstanceValue = Math.max(0, ...instanceValues.values()) + 1;
+    for (const mask of rasterMasksRef.current) {
+      let instanceValue = instanceValues.get(mask.instanceId);
+      if (instanceValue === undefined) { instanceValue = nextInstanceValue++; instanceValues.set(mask.instanceId, instanceValue); }
+      for (let index = 0; index < mask.mask.data.length; index++) {
+        if (mask.mask.data[index] === 0) continue;
+        semanticMask[index] = mask.classValue;
+        instanceMask[index] = instanceValue;
+      }
+    }
     const download=(data:Uint8Array|Uint32Array,name:string,channels:1|4)=>{const c=document.createElement("canvas");c.width=bitmap.width;c.height=bitmap.height;const ctx=c.getContext("2d");if(!ctx)return;const pixels=ctx.createImageData(c.width,c.height);for(let i=0;i<data.length;i++){const value=data[i];if(channels===1){pixels.data[i*4]=value;pixels.data[i*4+1]=value;pixels.data[i*4+2]=value;pixels.data[i*4+3]=value?255:0;}else{pixels.data[i*4]=value&255;pixels.data[i*4+1]=(value>>>8)&255;pixels.data[i*4+2]=(value>>>16)&255;pixels.data[i*4+3]=value?255:0;}}ctx.putImageData(pixels,0,0);c.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);},"image/png");};
     download(semanticMask,`${image.name.replace(/\.[^.]+$/,"")}-semantic.png`,1);download(instanceMask,`${image.name.replace(/\.[^.]+$/,"")}-instances.png`,4);
     const mapping = {
