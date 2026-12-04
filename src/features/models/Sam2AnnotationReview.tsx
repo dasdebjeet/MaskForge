@@ -232,7 +232,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             <label className="sam2-toolkit-kicker" htmlFor="sam2-model-select">SEGMENTATION MODEL</label>
             <span className="sam2-section-meta">1 AVAILABLE</span>
           </div>
-          <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { setSelectedModelId(event.target.value); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
+          <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
             {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name} · Active</option>)}
             <option value="sam3" disabled>SAM 3 · Not integrated yet</option>
             <option value="rf-detr-seg" disabled>RF-DETR Seg · Not integrated yet</option>
