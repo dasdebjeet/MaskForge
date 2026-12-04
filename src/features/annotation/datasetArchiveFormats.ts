@@ -395,6 +395,7 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
   });
   return (raw.images||[]).map((image:any)=>{
     const annotations:VectorAnnotation[]=[];
+    const rasterMasks:RasterMaskAnnotation[]=[];
     const instances:AnnotationInstance[]=[];
     const seenInstances=new Set<string>();
     const imageAnnotations=(raw.annotations||[]).filter((annotation:any)=>Number(annotation.image_id)===Number(image.id));
@@ -420,6 +421,31 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
         return;
       }
       const segmentation=annotation.segmentation;
+      if(segmentation && !Array.isArray(segmentation) && Array.isArray(segmentation.counts)
+        && Array.isArray(segmentation.size) && Number(segmentation.size[0])===Number(image.height)
+        && Number(segmentation.size[1])===Number(image.width)) {
+        const counts=segmentation.counts.map(Number);
+        const total=counts.reduce((sum:number,count:number)=>sum+count,0);
+        if(counts.every((count:number)=>Number.isInteger(count)&&count>=0) && total===image.width*image.height) {
+          const data=new Uint8Array(image.width*image.height);
+          let offset=0,foreground=false;
+          for(const count of counts){
+            if(foreground)for(let index=offset;index<offset+count;index++){
+              const y=index%image.height,x=Math.floor(index/image.height);
+              data[y*image.width+x]=1;
+            }
+            offset+=count;foreground=!foreground;
+          }
+          addInstance();
+          rasterMasks.push({
+            id:String(mf.id??crypto.randomUUID()),classId:cls.id,classValue:cls.value,instanceId,
+            mask:{width:image.width,height:image.height,data},
+            provenance:mf.provenance??{predictionId:"coco-import-"+String(annotation.id),modelId:"external-coco",modelName:"COCO raster import",modelVersion:"external",runtime:"external"},
+            createdAt:Date.now(),updatedAt:Date.now(),
+          });
+          return;
+        }
+      }
       const polygons=Array.isArray(segmentation)?segmentation.filter((segment:any)=>Array.isArray(segment)&&segment.length>=6&&segment.length%2===0):[];
       let importedPolygon=false;
       polygons.forEach((segment:number[],partIndex:number)=>{
@@ -443,7 +469,7 @@ function parseCoco(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
         if([x,y,width,height].every(Number.isFinite)&&width>0&&height>0)addGeometry({type:"rectangle",x,y,width,height},mf.id?String(mf.id):undefined);
       }
     });
-    return bundleFor(image.file_name,image.width,image.height,annotations,classes,instances);
+    return bundleFor(image.file_name,image.width,image.height,annotations,classes,instances,rasterMasks);
   });
 }
 function parseCvat(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
