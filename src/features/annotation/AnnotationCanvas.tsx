@@ -552,7 +552,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     // Resolve only editable vectors in reverse paint order so a foreground vector wins over a mask underneath.
     const modelMaskInstanceIds = new Set(rasterMasksRef.current.map(mask => mask.instanceId));
     const topmostVectorHit=findTopmostVectorAt(
-      annotationsRef.current.filter(annotation => !modelMaskInstanceIds.has(annotation.instanceId)),
+      annotationsRef.current.filter(annotation => !annotation.instanceId || !modelMaskInstanceIds.has(annotation.instanceId)),
       point,
       tolerance,
     );
