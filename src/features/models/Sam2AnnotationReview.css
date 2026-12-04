@@ -393,3 +393,54 @@
   line-height:1.5;
   overflow-wrap:anywhere;
 }
+
+
+/* In-panel AI Assist quick guide */
+.sam2-toolkit-head-actions { display:flex; align-items:center; gap:6px; }
+.sam2-toolkit-help {
+  display:grid; place-items:center; width:30px; height:30px; padding:0;
+  border:1px solid var(--line); border-radius:6px;
+  color:var(--muted); background:var(--panel);
+}
+.sam2-toolkit-help:hover {
+  color:var(--orange); border-color:#705342; background:var(--panel-raised);
+}
+.sam2-help-overlay {
+  position:absolute; inset:0; z-index:20; display:flex; align-items:stretch;
+  padding:10px; overflow:hidden; border-radius:inherit;
+  background:#111419eF; backdrop-filter:blur(8px);
+}
+.sam2-help-panel {
+  display:flex; flex-direction:column; gap:12px; width:100%; min-height:0;
+  overflow-y:auto; padding:5px 4px 3px; scrollbar-width:thin;
+  scrollbar-color:#555b64 transparent;
+}
+.sam2-help-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.sam2-help-heading h2 {
+  margin:5px 0 0; color:var(--bone); font-size:16px; font-weight:650;
+  letter-spacing:-.2px;
+}
+.sam2-help-intro { margin:0; color:var(--muted); font-size:10px; line-height:1.6; }
+.sam2-help-step {
+  display:grid; grid-template-columns:25px minmax(0,1fr); gap:9px;
+  padding:10px; border:1px solid var(--line-soft); border-radius:6px;
+  background:var(--panel);
+}
+.sam2-help-number { color:var(--orange); font:10px var(--mono); padding-top:2px; }
+.sam2-help-step strong { color:var(--bone); font-size:10px; }
+.sam2-help-step p, .sam2-help-step li {
+  color:#b9b6ae; font-size:9px; line-height:1.6;
+}
+.sam2-help-step p { margin:5px 0 0; }
+.sam2-help-step ul { display:grid; gap:4px; margin:7px 0 0; padding-left:15px; }
+.sam2-help-step li b { color:#e5d8c8; font-weight:600; }
+.sam2-help-note {
+  padding:9px 10px; border-left:2px solid var(--orange);
+  background:#24211e; color:#c7bdb0; font-size:9px; line-height:1.6;
+}
+.sam2-help-done {
+  flex:0 0 auto; min-height:35px; margin-top:auto; border:1px solid var(--orange);
+  border-radius:5px; color:#17191d; background:var(--orange);
+  font-size:10px; font-weight:650;
+}
+.sam2-help-done:hover { background:#ff8a69; }
