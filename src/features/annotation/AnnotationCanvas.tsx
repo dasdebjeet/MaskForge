@@ -587,6 +587,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       setSelectedId(groupIds[groupIds.length - 1] ?? null);
       dragRef.current = {
         pointerId: event.pointerId, kind: "move", start: point, last: point,
+        annotationId: groupVectors[groupVectors.length - 1]?.id ?? rasterVectors[0]?.id,
         original: structuredClone(groupVectors[groupVectors.length - 1] ?? rasterVectors[0]),
         originals: groupVectors.map(item => structuredClone(item)),
         originalRaster: { ...rasterHit, mask: { ...rasterHit.mask, data: rasterHit.mask.data.slice() } },
@@ -663,19 +664,15 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       }
       if(drag.kind==="resize" && drag.original && drag.annotationId && drag.handle){const next=resizeVectorObject(drag.original,drag.handle,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);drag.moved=true;return;}
       if(drag.kind==="move" && drag.original && drag.annotationId){
-        const delta={x:point.x-drag.start.x,y:point.y-drag.start.y};
-        const originals=drag.originals??[drag.original];
-        const byId=new Map(originals.map(original=>[original.id,translateVectorAnnotation(original,delta)]));
-        annotationsRef.current=annotationsRef.current.map(a=>byId.get(a.id)??a);
-        setAnnotations([...annotationsRef.current]);
+        let delta={x:point.x-drag.start.x,y:point.y-drag.start.y};
         if(drag.originalRaster){
           const original=drag.originalRaster;
           let minX=original.mask.width,minY=original.mask.height,maxX=-1,maxY=-1;
           for(let y=0;y<original.mask.height;y++)for(let x=0;x<original.mask.width;x++)if(original.mask.data[y*original.mask.width+x]){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
           if(maxX>=0){
-            const requestedX=Math.round(delta.x),requestedY=Math.round(delta.y);
-            const dx=Math.max(-minX,Math.min(original.mask.width-1-maxX,requestedX));
-            const dy=Math.max(-minY,Math.min(original.mask.height-1-maxY,requestedY));
+            const dx=Math.max(-minX,Math.min(original.mask.width-1-maxX,Math.round(delta.x)));
+            const dy=Math.max(-minY,Math.min(original.mask.height-1-maxY,Math.round(delta.y)));
+            delta={x:dx,y:dy};
             const data=new Uint8Array(original.mask.data.length);
             for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++)if(original.mask.data[y*original.mask.width+x])data[(y+dy)*original.mask.width+x+dx]=1;
             const moved={...original,mask:{...original.mask,data},updatedAt:Date.now()};
@@ -683,7 +680,11 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
             setRasterMasks([...rasterMasksRef.current]);
           }
         }
-        drag.moved=true;return;
+        const originals=drag.originals??[drag.original];
+        const byId=new Map(originals.map(original=>[original.id,translateVectorAnnotation(original,delta)]));
+        annotationsRef.current=annotationsRef.current.map(a=>byId.get(a.id)??a);
+        setAnnotations([...annotationsRef.current]);
+        drag.moved=delta.x!==0||delta.y!==0;return;
       }
       if(drag.kind==="vertex" && drag.original && drag.annotationId && drag.vertexIndex!==undefined){const next=moveVectorVertex(drag.original,drag.vertexIndex,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setVertexPreview({id:drag.annotationId,index:drag.vertexIndex,point});drag.moved=true;return;}
       if(drag.kind==="marquee"){setMarquee({x:Math.min(drag.start.x,point.x),y:Math.min(drag.start.y,point.y),width:Math.abs(point.x-drag.start.x),height:Math.abs(point.y-drag.start.y)});return;}
