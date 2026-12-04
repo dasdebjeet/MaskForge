@@ -1,0 +1,148 @@
+/* AI Assist Studio — uses the shared MaskForge design tokens */
+.sam2-floating-toolkit {
+  width: min(370px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  padding: 13px !important;
+  gap: 11px !important;
+  color: var(--bone) !important;
+  background: var(--panel) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 7px !important;
+  box-shadow: 0 16px 42px #0009 !important;
+  backdrop-filter: blur(12px);
+  scrollbar-width: thin;
+  scrollbar-color: #454a52 transparent;
+}
+.sam2-toolkit-header {
+  margin: -13px -13px 0;
+  padding: 12px 13px;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-raised);
+  cursor: grab;
+}
+.sam2-toolkit-brand { display:flex; align-items:center; gap:10px; }
+.sam2-toolkit-brand-icon {
+  display:grid; place-items:center; width:30px; height:30px;
+  border:1px solid #60483d; border-radius:5px;
+  color:var(--orange); background:#29231f;
+}
+.sam2-toolkit-brand strong {
+  display:block; color:var(--bone); font:600 10px var(--mono);
+  letter-spacing:.9px;
+}
+.sam2-toolkit-brand strong span { color:var(--muted); font-weight:400; }
+.sam2-toolkit-brand small {
+  display:block; margin-top:4px; color:var(--muted); font-size:9px;
+}
+.sam2-toolkit-close {
+  display:grid; place-items:center; width:28px; height:28px; padding:0;
+  border:1px solid var(--line); border-radius:4px;
+  color:var(--muted); background:var(--panel);
+}
+.sam2-toolkit-close:hover {
+  color:var(--bone); border-color:#655044; background:var(--panel-raised);
+}
+.sam2-toolkit-section {
+  display:grid; gap:9px; padding:10px;
+  border:1px solid var(--line); border-radius:5px;
+  background:var(--bg);
+}
+.sam2-toolkit-kicker {
+  color:var(--muted); font:9px var(--mono); letter-spacing:1px;
+}
+.sam2-prompt-modes {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;
+}
+.sam2-prompt-modes button {
+  min-width:0; min-height:36px; display:flex; flex-direction:row;
+  flex-wrap:nowrap; align-items:center; justify-content:center; gap:5px;
+  padding:6px 5px; border:1px solid var(--line); border-radius:4px;
+  color:#b9bbc0; background:var(--panel-raised);
+  font-size:9px; font-weight:550; white-space:nowrap;
+  transition:background 130ms ease,border-color 130ms ease,color 130ms ease;
+}
+.sam2-prompt-modes button svg {
+  width:13px; height:13px; flex:0 0 13px; color:var(--orange);
+}
+.sam2-prompt-modes button span { overflow:visible; text-overflow:clip; white-space:nowrap; }
+.sam2-prompt-modes button:hover {
+  color:var(--bone); border-color:#6b5143; background:#292724;
+}
+.sam2-prompt-modes button.active {
+  color:var(--bone); border-color:var(--orange);
+  background:#35251f; box-shadow:inset 0 0 0 1px #ff70481c;
+}
+.sam2-prompt-guidance {
+  display:flex; align-items:flex-start; gap:8px; min-height:40px;
+  padding:9px 10px; border:1px solid var(--line-soft); border-radius:4px;
+  color:#b9b6ae; background:var(--panel);
+  font-size:9px; line-height:1.55;
+}
+.sam2-prompt-guidance-icon {
+  display:grid; place-items:center; width:16px; height:16px; flex:0 0 16px;
+  margin-top:1px; border-radius:50%; color:var(--orange);
+  background:#34251f; font-size:10px;
+}
+.sam2-toolkit-progress { height:3px; overflow:hidden; border-radius:3px; background:var(--line); }
+.sam2-toolkit-progress span { display:block; height:100%; border-radius:3px; background:var(--orange); }
+.sam2-raster-edit-section .studio-raster-edit-toolbar { gap:6px; }
+.sam2-raster-edit-section .studio-raster-edit-toolbar button {
+  min-height:33px; border:1px solid var(--line); border-radius:4px;
+  color:#c2bfb7; background:var(--panel-raised); font-size:9px;
+}
+.sam2-raster-edit-section .studio-raster-edit-toolbar button svg { color:var(--orange); }
+.sam2-raster-edit-section .studio-raster-edit-toolbar button:hover:not(:disabled),
+.sam2-raster-edit-section .studio-raster-edit-toolbar button.active {
+  color:var(--bone); border-color:var(--orange); background:#35251f;
+}
+.sam2-raster-edit-section .studio-raster-edit-toolbar input { accent-color:var(--orange); }
+.sam2-raster-edit-section .studio-raster-edit-toolbar output { color:var(--bone); }
+.sam2-toolkit-actions { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.sam2-toolkit-actions button {
+  min-height:35px; display:flex; align-items:center; justify-content:center; gap:6px;
+  border:1px solid var(--line); border-radius:4px;
+  color:#c7c3bb; background:var(--panel-raised); font-size:9px; font-weight:600;
+}
+.sam2-toolkit-actions button:hover:not(:disabled) {
+  color:var(--bone); border-color:#625044; background:#292724;
+}
+.sam2-toolkit-actions button.primary {
+  border-color:var(--orange); color:#17191d; background:var(--orange);
+}
+.sam2-toolkit-actions button.primary:hover:not(:disabled) {
+  border-color:#ff8a69; background:#ff8a69;
+}
+.sam2-toolkit-actions button:disabled { opacity:.4; cursor:not-allowed; }
+.sam2-toolkit-hint { color:var(--muted); font-size:9px; line-height:1.55; }
+.sam2-floating-toolkit > div[style*="borderTop"] {
+  padding-top:10px !important; border-top:1px solid var(--line) !important;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > strong { color:var(--bone) !important; }
+.sam2-floating-toolkit > div[style*="borderTop"] > span { color:var(--muted) !important; }
+.sam2-floating-toolkit > div[style*="borderTop"] > div { border-bottom:1px solid var(--line-soft) !important; }
+.sam2-floating-toolkit > div[style*="borderTop"] > div strong { color:var(--bone); }
+.sam2-floating-toolkit > div[style*="borderTop"] > div div { color:var(--muted) !important; }
+.sam2-floating-toolkit > div[style*="borderTop"] button {
+  border:1px solid var(--line) !important; border-radius:4px !important;
+  color:var(--bone) !important; background:var(--panel-raised) !important;
+}
+.sam2-floating-toolkit button:focus-visible {
+  outline:2px solid var(--orange); outline-offset:2px;
+}
+@media(max-width:760px) {
+  .sam2-floating-toolkit {
+    width:min(360px,calc(100% - 20px));
+    max-height:calc(100% - 20px);
+    padding:11px !important; gap:10px !important;
+  }
+  .sam2-toolkit-header { margin:-11px -11px 0; padding:11px; }
+  .sam2-prompt-modes { gap:4px; }
+  .sam2-prompt-modes button { min-height:35px; gap:3px; padding-inline:3px; font-size:8px; }
+  .sam2-prompt-modes button svg { width:12px; height:12px; flex-basis:12px; }
+  .sam2-toolkit-section { padding:9px; }
+}
+@media(max-width:370px) {
+  .sam2-prompt-modes button { font-size:7px; }
+  .sam2-prompt-modes button svg { width:11px; height:11px; flex-basis:11px; }
+}
