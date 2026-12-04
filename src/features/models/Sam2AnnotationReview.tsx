@@ -179,7 +179,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
               Combine positive and negative points to clarify the object boundary. Use Clear Prompts to start over.
           </div>
 
-          <p className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p>
+          <p className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as smoothed vector polygons. Reject discards a suggestion from review.</p>
 
           <div className="sam2-help-step">
             <span>Step 04</span>
@@ -257,7 +257,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           {candidate.status === "pending" ? <div style={{ display: "flex", gap: 5 }}><button style={button} disabled={busy} onClick={() => void review(candidate, "accepted")}>Accept</button><button style={button} disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button></div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
         </div>)}</div>
       </div>
-      <p style={{ fontSize: 10, color: "#818894", lineHeight: 1.5, margin: 0 }}>Accept creates a native raster-mask annotation in the editor using the currently active class, preserving exact pixels and model provenance. The mask remains raster data; it is not polygonized. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
+      <p style={{ fontSize: 10, color: "#818894", lineHeight: 1.5, margin: 0 }}>Accept creates smoothed vector polygons using the currently active class. A raster source is retained as an editing buffer for Brush/Eraser refinement, and vector contours are regenerated after each stroke. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
       {!embedded && error && <div role="alert" style={{ fontSize: 10, color: "#f09b8e", background: "#2b2020", border: "1px solid #69413b", borderRadius: 5, padding: "8px 10px" }}>{error}</div>}
     </section>}
   </>;
