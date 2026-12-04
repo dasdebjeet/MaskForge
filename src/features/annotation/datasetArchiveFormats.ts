@@ -576,7 +576,7 @@ export async function importSingleImageDatasetFormat(files: File[], format: Data
   const item = items.find(entry => entry.imageName.toLowerCase() === name.toLowerCase()) || items[0];
   if (!item) throw new Error("No annotations for the selected image were found in this file.");
   if (item.width && image.width && item.width !== image.width || item.height && image.height && item.height !== image.height) throw new Error("The annotation image dimensions do not match the currently open image.");
-  if (!item.bundle.annotations.length) throw new Error("No valid vector annotations were found in this file.");
+  if (!item.bundle.annotations.length && !item.bundle.rasterMasks?.length) throw new Error("No valid vector annotations or raster masks were found in this file.");
   return item.bundle;
 }
 
