@@ -28,6 +28,16 @@ const polygon = (g:VectorGeometry,steps=64):VectorPoint[] => {
 };
 const clampPolygon=(g:VectorGeometry,w:number,h:number) => polygon(g).map(p=>[Math.max(0,Math.min(w,p.x)),Math.max(0,Math.min(h,p.y))] as [number,number]);
 const classOrder=(classes:AnnotationClass[])=>[...classes].sort((a,b)=>a.value-b.value);
+function rasterMaskCocoRle(mask:RasterMaskAnnotation["mask"]){
+  const counts:number[]=[];let previous=0,run=0,area=0,minX=mask.width,minY=mask.height,maxX=-1,maxY=-1;
+  for(let x=0;x<mask.width;x++)for(let y=0;y<mask.height;y++){
+    const value=mask.data[y*mask.width+x]?1:0;
+    if(value){area++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
+    if(value===previous)run++;else{counts.push(run);run=1;previous=value;}
+  }
+  counts.push(run);
+  return {segmentation:{size:[mask.height,mask.width],counts},area,bbox:maxX<0?[0,0,0,0]:[minX,minY,maxX-minX+1,maxY-minY+1]};
+}
 const stableNameHash=(value:string)=>{let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619)>>>0;return hash;};
 const yoloClassMap=(classes:AnnotationClass[])=>new Map(classOrder(classes).map((c,i)=>[c.id,i]));
 function yoloLine(a:VectorAnnotation,classes:AnnotationClass[],w:number,h:number,segmentation:boolean) {
@@ -49,7 +59,7 @@ function cocoBundle(images:DatasetImage[], includeSegmentation = true, classPale
   const categories=orderedClasses.map((cls,index)=>({id:index+1,name:cls.name,supercategory:"object",maskforge_id:cls.id,maskforge_value:cls.value}));
   const imageIds=new Map(images.map((image,index)=>[image.id,index+1]));
   let annotationId=1;
-  const annotations=images.flatMap(image=>image.bundle.annotations.map(annotation=>{
+  const vectorAnnotations=images.flatMap(image=>image.bundle.annotations.map(annotation=>{
     const b=bounds(annotation.geometry),pts=clampPolygon(annotation.geometry,image.width,image.height);
     const flat=pts.length>=3?pts.flat():[];
     const x0=Math.max(0,Math.min(image.width,b.x)),y0=Math.max(0,Math.min(image.height,b.y));
@@ -59,6 +69,12 @@ function cocoBundle(images:DatasetImage[], includeSegmentation = true, classPale
     return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(annotation.classId)??1,segmentation:includeSegmentation&&flat.length?[flat]:[],bbox,area:includeSegmentation?area:bbox[2]*bbox[3],iscrowd:0,
       maskforge:{id:annotation.id,classId:annotation.classId,classValue:annotation.classValue,instanceId:annotation.instanceId??null,geometry:annotation.geometry}};
   }));
+  const rasterAnnotations=includeSegmentation?images.flatMap(image=>(image.bundle.rasterMasks??[]).map(mask=>{
+    const rle=rasterMaskCocoRle(mask.mask);
+    return {id:annotationId++,image_id:imageIds.get(image.id),category_id:categoryIds.get(mask.classId)??1,segmentation:rle.segmentation,bbox:rle.bbox,area:rle.area,iscrowd:1,
+      maskforge:{id:mask.id,classId:mask.classId,classValue:mask.classValue,instanceId:mask.instanceId,kind:"raster",provenance:mask.provenance}};
+  })):[];
+  const annotations=[...vectorAnnotations,...rasterAnnotations];
   return {info:{year:new Date().getFullYear(),version:"1.0",description:"maskforge vector annotation dataset",contributor:"maskforge",url:"https://github.com/dasdebjeet/maskforge",date_created:new Date().toISOString()},
     licenses:[{id:0,name:"Unknown License",url:""}],
     images:images.map((image,index)=>({id:index+1,file_name:preserveImagePaths?image.name:baseName(image.name),width:image.width,height:image.height,license:0,date_captured:""})),
