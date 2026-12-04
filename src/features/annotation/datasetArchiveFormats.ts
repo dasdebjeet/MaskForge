@@ -291,9 +291,16 @@ async function unzip(file:File):Promise<Map<string,Uint8Array>> {
 }
 const fileBySuffix=(files:Map<string,Uint8Array>,suffix:string) => [...files].find(([name])=>name.toLowerCase().endsWith(suffix.toLowerCase()));
 function bundleFor(imageName:string,width:number,height:number,annotations:VectorAnnotation[],classes:AnnotationClass[],instances:AnnotationInstance[]=[],rasterMasks:RasterMaskAnnotation[]=[]):ImportedDatasetItem {
-  const validMasks = rasterMasks.filter(mask => mask.id && mask.classId && mask.instanceId
-    && mask.mask?.width === width && mask.mask?.height === height
-    && mask.mask.data instanceof Uint8Array && mask.mask.data.length === width * height);
+  const validMasks = rasterMasks.flatMap(mask => {
+    const rawData = (mask.mask as unknown as { data: unknown })?.data;
+    const data = rawData instanceof Uint8Array ? rawData
+      : Array.isArray(rawData) ? Uint8Array.from(rawData as number[])
+      : rawData && typeof rawData === "object" ? Uint8Array.from(Object.values(rawData as Record<string, number>))
+      : new Uint8Array();
+    const normalized = { ...mask, mask: { ...mask.mask, data } };
+    return mask.id && mask.classId && mask.instanceId && mask.mask?.width === width && mask.mask?.height === height
+      && data.length === width * height ? [normalized] : [];
+  });
   return {imageName:baseName(imageName),width,height,bundle:{annotations:annotations.filter(validateVectorAnnotation),classes,instances,rasterMasks:validMasks}};
 }
 function readmaskforgeBundle(raw:Record<string,unknown>,fallbackClasses:AnnotationClass[]=[]):ImportedDatasetItem[] {
