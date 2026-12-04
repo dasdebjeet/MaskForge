@@ -683,7 +683,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
           previousVectors,
         );
         setSaveMessage("UNSAVED CHANGES");
-      }
       } else if(drag.kind==="move" || drag.kind==="vertex" || drag.kind==="resize"){
         if(drag.moved){const originals=new Map((drag.originals??(drag.original?[drag.original]:[])).map(item=>[item.id,item]));pushVectorHistory(annotationsRef.current.map(a=>originals.has(a.id)?originals.get(a.id)!:a));setSaveMessage("UNSAVED CHANGES");}
         setVertexPreview(null);
