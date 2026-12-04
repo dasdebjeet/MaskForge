@@ -174,6 +174,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
           </div>
           <div className="sam2-toolkit-runtime" role="status">
             <span>{status}</span>
+            {error&&<small className="sam2-model-error">{error}</small>}
             {inferenceDetails&&<small>{inferenceDetails}</small>}
             {phase==="error"&&<button type="button" onClick={loadModel}>Retry model setup</button>}
           </div>
@@ -185,7 +186,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
             <span className="sam2-section-meta">{points.length} point{points.length===1?"":"s"}{box?" · box set":""}</span>
           </div>
           <div className="sam2-prompt-modes">
-            {(["positive","negative","box"] as const).map(item=><button key={item} className={`sam2-prompt-control ${mode===item?"active":""}`} onClick={()=>setMode(item)} disabled={phase==="decoding"}>
+            {(["positive","negative","box"] as const).map(item=><button key={item} className={`sam2-prompt-control ${item==="box"?"sam2-prompt-control-box ":""}${mode===item?"active":""}`} onClick={()=>setMode(item)} disabled={phase==="decoding"}>
               {item==="positive"?<CirclePlus size={14}/>:item==="negative"?<CircleMinus size={14}/>:<Scan size={14}/>}
               {item==="negative"?<strong>Negative Point</strong>:<span>{item==="positive"?"Positive Point":"Bounding Box"}</span>}
             </button>)}
@@ -197,11 +198,6 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
             {mode==="positive"?"Click on the object you want to segment. Add positive points to include areas in the mask.":mode==="negative"?"Click on an unwanted area to exclude it from the mask.":"Draw a rectangle around the object you want to segment."}
           </div>
         </div>
-        {error&&<div className="sam2-toolkit-error" role="alert">
-          <strong>AI Assist error</strong>
-          <span>{error}</span>
-          {phase==="ready"&&<small>The prompt was received, but no usable mask was returned. Try another point or a tighter box.</small>}
-        </div>}
         <div className="sam2-toolkit-actions">
           <button className="primary" onClick={()=>void saveCandidate()} disabled={!mask||busy}><Save size={13}/> {busy?"Saving…":"Save suggestion"}</button>
         </div>
