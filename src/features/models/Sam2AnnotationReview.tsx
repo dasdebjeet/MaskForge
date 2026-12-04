@@ -160,10 +160,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
             <button type="button" className="sam2-toolkit-close" onClick={()=>setHelpOpen(false)} aria-label="Close guide"><X size={16}/></button>
           </div>
           <p className="sam2-help-intro">Guide SAM 2.1 with prompts, then refine the accepted mask with the canvas tools.</p>
-          <section className="sam2-help-step">
-            <div className="sam2-help-step-title"><span>Step 01</span><strong>Prepare the image</strong></div>
-            <div><p>Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p></div>
-          </section>
+          <p className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p>
           <section className="sam2-help-step">
             <div className="sam2-help-step-title"><span>Step 02</span><strong>Guide the model with prompts</strong></div>
             <div>
