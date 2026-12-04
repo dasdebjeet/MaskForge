@@ -280,6 +280,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The mask preview tracks canvas zoom and pan.</div>
       </>}
       </>}
+      {!isRfdetrSelected && <>
       <div className="sam2-suggestions-section">
         <div className="sam2-section-heading"><strong>SAVED SUGGESTIONS</strong><span className="sam2-section-meta">{candidates.length} saved</span></div>
         <div className="sam2-suggestions-list">{candidates.length === 0 ? <span style={{ fontSize: 10, color: "#858c96" }}>No suggestions saved for this image yet.</span> : candidates.map(candidate => <div key={candidate.id} className="sam2-suggestion-row">
@@ -289,6 +290,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       </div>
       <p style={{ fontSize: 10, color: "#818894", lineHeight: 1.5, margin: 0 }}>Accept creates smoothed vector polygons using the currently active class. A raster source is retained as an editing buffer for Brush/Eraser refinement, and vector contours are regenerated after each stroke. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
       {!embedded && error && <div role="alert" style={{ fontSize: 10, color: "#f09b8e", background: "#2b2020", border: "1px solid #69413b", borderRadius: 5, padding: "8px 10px" }}>{error}</div>}
+      </>}
     </section>}
   </>;
 }
