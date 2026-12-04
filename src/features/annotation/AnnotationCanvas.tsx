@@ -579,19 +579,46 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         }
       }
     }
-    if (rasterHit && !topmostVectorHit && !event.ctrlKey && !event.metaKey) {
+    if (rasterHit && !topmostVectorHit) {
       const rasterVectors = annotationsRef.current.filter(item => item.instanceId === rasterHit.instanceId);
-      setSelectedRasterMaskId(rasterHit.id); setSelectedIds(rasterVectors.map(item => item.id)); setSelectedId(rasterVectors[rasterVectors.length - 1]?.id ?? null);
+      if (additiveSelection) {
+        const alreadySelected = selectedRasterMaskId === rasterHit.id;
+        const nextMaskId = alreadySelected ? null : rasterHit.id;
+        const nextIds = alreadySelected
+          ? selectedIds.filter(id => !rasterVectors.some(item => item.id === id))
+          : [...new Set([...selectedIds, ...rasterVectors.map(item => item.id)])];
+        setSelectedRasterMaskId(nextMaskId);
+        setSelectedIds(nextIds);
+        setSelectedId(nextIds[nextIds.length - 1] ?? null);
+        return;
+      }
+      const groupIds = selectedIds.includes(rasterVectors[0]?.id) ? selectedIds : rasterVectors.map(item => item.id);
+      const groupVectors = annotationsRef.current.filter(item => groupIds.includes(item.id));
+      setSelectedRasterMaskId(rasterHit.id);
+      setSelectedIds(groupIds);
+      setSelectedId(groupIds[groupIds.length - 1] ?? null);
       dragRef.current = {
-        pointerId: event.pointerId, kind: "raster-move", start: point, last: point,
+        pointerId: event.pointerId, kind: "move", start: point, last: point,
+        original: structuredClone(groupVectors[groupVectors.length - 1] ?? rasterVectors[0]),
+        originals: groupVectors.map(item => structuredClone(item)),
         originalRaster: { ...rasterHit, mask: { ...rasterHit.mask, data: rasterHit.mask.data.slice() } },
-        originalVectors: annotationsRef.current.filter(item => item.instanceId === rasterHit.instanceId).map(item => structuredClone(item)),
-      }; return;
+      };
+      return;
     }
     if (!rasterHit && !event.ctrlKey && !event.metaKey) setSelectedRasterMaskId(null);
     const hit=topmostVectorHit;
     if(event.ctrlKey || event.metaKey){if(hit){const next=selectedIds.includes(hit.id)?selectedIds.filter(id=>id!==hit.id):[...selectedIds,hit.id];setSelectedIds(next);setSelectedId(next[next.length-1]??null);}return;}
-    if(hit){const group=selectedIds.includes(hit.id)?annotationsRef.current.filter(item=>selectedIds.includes(item.id)):[hit];if(!selectedIds.includes(hit.id)){setSelectedId(hit.id);setSelectedIds([hit.id]);}dragRef.current={pointerId:event.pointerId,kind:"move",start:point,last:point,annotationId:hit.id,original:structuredClone(hit),originals:group.map(item=>structuredClone(item))};return;}
+    if(hit){
+      const group=selectedIds.includes(hit.id)?annotationsRef.current.filter(item=>selectedIds.includes(item.id)):[hit];
+      const rasterSelection = selectedRasterMaskId ? rasterMasksRef.current.find(mask=>mask.id===selectedRasterMaskId) : undefined;
+      if(!selectedIds.includes(hit.id)){setSelectedId(hit.id);setSelectedIds([hit.id]);setSelectedRasterMaskId(null);}
+      dragRef.current={
+        pointerId:event.pointerId,kind:"move",start:point,last:point,annotationId:hit.id,
+        original:structuredClone(hit),originals:group.map(item=>structuredClone(item)),
+        originalRaster:rasterSelection?{...rasterSelection,mask:{...rasterSelection.mask,data:rasterSelection.mask.data.slice()}}:undefined,
+      };
+      return;
+    }
     setSelectedId(null);setSelectedIds([]);setMarquee({x:point.x,y:point.y,width:0,height:0});
     dragRef.current={pointerId:event.pointerId,kind:"marquee",start:point,last:point};
   }
@@ -647,7 +674,29 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         rasterMasksRef.current=rasterMasksRef.current.map(mask=>mask.id===next.id?next:mask);setRasterMasks([...rasterMasksRef.current]);drag.last=rawPoint;return;
       }
       if(drag.kind==="resize" && drag.original && drag.annotationId && drag.handle){const next=resizeVectorObject(drag.original,drag.handle,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);drag.moved=true;return;}
-      if(drag.kind==="move" && drag.original && drag.annotationId){const originals=drag.originals??[drag.original];const byId=new Map(originals.map(original=>[original.id,translateVectorAnnotation(original,{x:point.x-drag.start.x,y:point.y-drag.start.y})]));annotationsRef.current=annotationsRef.current.map(a=>byId.get(a.id)??a);setAnnotations([...annotationsRef.current]);drag.moved=true;return;}
+      if(drag.kind==="move" && drag.original && drag.annotationId){
+        const delta={x:point.x-drag.start.x,y:point.y-drag.start.y};
+        const originals=drag.originals??[drag.original];
+        const byId=new Map(originals.map(original=>[original.id,translateVectorAnnotation(original,delta)]));
+        annotationsRef.current=annotationsRef.current.map(a=>byId.get(a.id)??a);
+        setAnnotations([...annotationsRef.current]);
+        if(drag.originalRaster){
+          const original=drag.originalRaster;
+          let minX=original.mask.width,minY=original.mask.height,maxX=-1,maxY=-1;
+          for(let y=0;y<original.mask.height;y++)for(let x=0;x<original.mask.width;x++)if(original.mask.data[y*original.mask.width+x]){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
+          if(maxX>=0){
+            const requestedX=Math.round(delta.x),requestedY=Math.round(delta.y);
+            const dx=Math.max(-minX,Math.min(original.mask.width-1-maxX,requestedX));
+            const dy=Math.max(-minY,Math.min(original.mask.height-1-maxY,requestedY));
+            const data=new Uint8Array(original.mask.data.length);
+            for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++)if(original.mask.data[y*original.mask.width+x])data[(y+dy)*original.mask.width+x+dx]=1;
+            const moved={...original,mask:{...original.mask,data},updatedAt:Date.now()};
+            rasterMasksRef.current=rasterMasksRef.current.map(mask=>mask.id===original.id?moved:mask);
+            setRasterMasks([...rasterMasksRef.current]);
+          }
+        }
+        drag.moved=true;return;
+      }
       if(drag.kind==="vertex" && drag.original && drag.annotationId && drag.vertexIndex!==undefined){const next=moveVectorVertex(drag.original,drag.vertexIndex,point);annotationsRef.current=annotationsRef.current.map(a=>a.id===drag.annotationId?next:a);setAnnotations([...annotationsRef.current]);setVertexPreview({id:drag.annotationId,index:drag.vertexIndex,point});drag.moved=true;return;}
       if(drag.kind==="marquee"){setMarquee({x:Math.min(drag.start.x,point.x),y:Math.min(drag.start.y,point.y),width:Math.abs(point.x-drag.start.x),height:Math.abs(point.y-drag.start.y)});return;}
     }
@@ -678,7 +727,15 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         );
         setSaveMessage("UNSAVED CHANGES");
       }
-      if(drag.kind==="move" || drag.kind==="vertex" || drag.kind==="resize"){
+      if(drag.kind==="move" && drag.moved && drag.originalRaster){
+        const originals=new Map((drag.originals??[]).map(item=>[item.id,item]));
+        const previousVectors=annotationsRef.current.map(item=>originals.get(item.id)??item);
+        pushRasterHistory(
+          rasterMasksRef.current.map(mask=>mask.id===drag.originalRaster!.id?drag.originalRaster!:mask),
+          previousVectors,
+        );
+        setSaveMessage("UNSAVED CHANGES");
+      } else if(drag.kind==="move" || drag.kind==="vertex" || drag.kind==="resize"){
         if(drag.moved){const originals=new Map((drag.originals??(drag.original?[drag.original]:[])).map(item=>[item.id,item]));pushVectorHistory(annotationsRef.current.map(a=>originals.has(a.id)?originals.get(a.id)!:a));setSaveMessage("UNSAVED CHANGES");}
         setVertexPreview(null);
       }
@@ -696,7 +753,24 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   function redo(){const kind=redoOrderRef.current.pop();if(!kind)return;if(kind==="raster"){const next=redoRasterRef.current.pop();if(!next)return;const nextAnnotations=redoRasterAnnotationsRef.current.pop()??annotationsRef.current;const nextInstances=redoRasterInstancesRef.current.pop()??instances;undoRasterRef.current.push(rasterMasksRef.current.map(item=>({...item,mask:{...item.mask,data:item.mask.data.slice()}})));undoRasterAnnotationsRef.current.push(annotationsRef.current.map(item=>structuredClone(item)));undoRasterInstancesRef.current.push(instances.map(item=>structuredClone(item)));undoOrderRef.current.push("raster");rasterMasksRef.current=next;setRasterMasks(next);annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);setInstances(nextInstances);}else{const next=redoRef.current.pop();if(!next)return;const nextInstances=redoInstancesRef.current.pop()??instances;undoRef.current.push(annotationsRef.current.map(item=>structuredClone(item)));undoInstancesRef.current.push(instances.map(item=>structuredClone(item)));undoOrderRef.current.push("vector");annotationsRef.current=next;setAnnotations(next);setInstances(nextInstances);}setSelectedRasterMaskId(null);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
   function copySelected(){const bitmap=bitmapRef.current;const selected=annotationsRef.current.filter(item=>selectedIds.includes(item.id));if(!selected.length||!bitmap)return;const classNames=Object.fromEntries(selected.map(item=>[item.classId,classes.find(cls=>cls.id===item.classId)?.name??"Foreground"]));writeVectorClipboard({annotations:selected.map(item=>structuredClone(item)),sourceWidth:bitmap.width,sourceHeight:bitmap.height,classNames});setSaveMessage(selected.length+" VECTOR"+(selected.length===1?"":"S")+" COPIED · AVAILABLE ACROSS IMAGES");}
   function pasteCopied(){const payload=readVectorClipboard(),bitmap=bitmapRef.current;if(!payload||!bitmapReady||!bitmap||saving)return;let nextValue=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const newInstances:AnnotationInstance[]=[];const now=Date.now();const copies=payload.annotations.map(annotation=>{const className=payload.classNames[annotation.classId]??"Foreground";const cls=classes.find(item=>item.id===annotation.classId)??classes.find(item=>item.name.toLocaleLowerCase()===className.toLocaleLowerCase())??activeClass;const instanceId=crypto.randomUUID();const scaled=fitClipboardVectorToImage(annotation,payload.sourceWidth,payload.sourceHeight,bitmap.width,bitmap.height);const copy:VectorAnnotation={...structuredClone(scaled),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const value=nextValue++;newInstances.push({id:instanceId,value,classValue:cls.value,name:"Object "+value});return copy;});const bounds=copies.map(item=>getVectorBounds(item.geometry));const minX=Math.min(...bounds.map(item=>item.x)),minY=Math.min(...bounds.map(item=>item.y)),maxX=Math.max(...bounds.map(item=>item.x+item.width)),maxY=Math.max(...bounds.map(item=>item.y+item.height));const deltaX=Math.max(0,Math.min(Math.max(0,bitmap.width-(maxX-minX)),minX+12))-minX;const deltaY=Math.max(0,Math.min(Math.max(0,bitmap.height-(maxY-minY)),minY+12))-minY;const pasted=copies.map(item=>translateVectorAnnotation(item,{x:deltaX,y:deltaY}));setInstances(current=>[...current,...newInstances]);updateAnnotations([...annotationsRef.current,...pasted]);setSelectedIds(pasted.map(item=>item.id));setSelectedId(pasted[pasted.length-1]?.id??null);setSaveMessage(pasted.length+" VECTOR"+(pasted.length===1?"":"S")+" PASTED · UNSAVED");}
-  function deleteSelected(){if(selectedRasterMaskId){pushRasterHistory();const target=rasterMasksRef.current.find(mask=>mask.id===selectedRasterMaskId);if(target){const nextAnnotations=annotationsRef.current.filter(item=>item.instanceId!==target.instanceId);annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);const nextMasks=rasterMasksRef.current.filter(mask=>mask.id!==selectedRasterMaskId);rasterMasksRef.current=nextMasks;setRasterMasks(nextMasks);setSaveMessage("UNSAVED CHANGES");}setSelectedRasterMaskId(null);return;}if(!selectedIds.length)return;const ids=new Set(selectedIds);updateAnnotations(annotationsRef.current.filter(a=>!ids.has(a.id)));setSelectedId(null);setSelectedIds([]);}
+  function deleteSelected(){
+    if(!selectedIds.length&&!selectedRasterMaskId)return;
+    const selectedMask=rasterMasksRef.current.find(mask=>mask.id===selectedRasterMaskId);
+    if(selectedMask){
+      pushRasterHistory();
+      const ids=new Set(selectedIds);
+      const nextAnnotations=annotationsRef.current.filter(item=>!ids.has(item.id)&&item.instanceId!==selectedMask.instanceId);
+      const nextMasks=rasterMasksRef.current.filter(mask=>mask.id!==selectedMask.id);
+      annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);
+      rasterMasksRef.current=nextMasks;setRasterMasks(nextMasks);
+      setSelectedRasterMaskId(null);setSelectedIds([]);setSelectedId(null);setSaveMessage("UNSAVED CHANGES");
+      return;
+    }
+    if(!selectedIds.length)return;
+    const ids=new Set(selectedIds);
+    updateAnnotations(annotationsRef.current.filter(a=>!ids.has(a.id)));
+    setSelectedId(null);setSelectedIds([]);
+  }
   function clearAll(){if(!annotationsRef.current.length&&!rasterMasksRef.current.length)return;pushRasterHistory();updateAnnotations([],false);commitRasterMasks([],false);setSelectedRasterMaskId(null);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
   function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
   function updateClassColor(classId:string,color:string){setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setSaveMessage("UNSAVED CHANGES");}
@@ -986,9 +1060,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         <g transform={`translate(${rect.x} ${rect.y}) scale(${rect.scale})`}>
         {showAnnotations&&annotations.filter(annotation=>!(rasterEditMode!=="select"&&selectedRasterMask?.instanceId===annotation.instanceId)).map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,selectedIdSet.has(annotation.id),rect.scale))}
         {rasterEditMode!=="select"&&selectedRasterMask&&cursor&&<circle className="studio-raster-brush-cursor" cx={cursor.x} cy={cursor.y} r={rasterBrushSize/2} strokeWidth={1/rect.scale} vectorEffect="non-scaling-stroke"/>}
-        {showAnnotations&&selectedRasterMask&&selectedRasterMaskBounds&&rasterEditMode==="select"&&<g className="studio-raster-selection-frame" pointerEvents="none">
-          <rect x={selectedRasterMaskBounds.x} y={selectedRasterMaskBounds.y} width={selectedRasterMaskBounds.width} height={selectedRasterMaskBounds.height} fill="none" stroke="#fff0a8" strokeWidth={1.5/rect.scale} strokeDasharray={`${6/rect.scale} ${4/rect.scale}`} vectorEffect="non-scaling-stroke"/>
-        </g>}
+
         {showAnnotations&&selectedAnnotations.map(annotation=>annotation.geometry.type==="polygon"||annotation.geometry.type==="line"?annotation.geometry.points.map((p,index)=>{
           const color=classes.find(item=>item.id===annotation.classId)?.color??DEFAULT_CLASS.color;
           const point=vertexPreview?.id===annotation.id&&vertexPreview.index===index?vertexPreview.point:p;
