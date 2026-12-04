@@ -805,7 +805,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       createdAt: now,
       updatedAt: now,
     };
-    pushRasterHistory();
     const nextRasterMasks = [...rasterMasksRef.current, rasterAnnotation];
     const vectorizedObjects: VectorAnnotation[] = vectorizeBinaryMask(rasterAnnotation.mask.data, bitmap.width, bitmap.height).map(points => ({ id: crypto.randomUUID(), classId: activeClass.id, classValue: activeClass.value, instanceId, geometry: { type: "polygon", points }, createdAt: now, updatedAt: now }));
     if (!vectorizedObjects.length) throw new Error("The model mask did not contain a usable vector contour.");
@@ -818,6 +817,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     };
     await saveAnnotation(record);
     await saveProjectClasses(image.projectId, classes);
+    pushRasterHistory();
     rasterMasksRef.current = nextRasterMasks;
     setRasterMasks(nextRasterMasks);
     annotationsRef.current = nextVectors;
