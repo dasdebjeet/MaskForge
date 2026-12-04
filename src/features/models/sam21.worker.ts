@@ -50,7 +50,7 @@ async function loadOrt(): Promise<OrtModule> {
   const loaded = await import(/* @vite-ignore */ moduleUrl) as OrtModule;
   loaded.env.wasm.wasmPaths = ORT_BASE;
   // SharedArrayBuffer-backed WASM threads require cross-origin isolation.
-  // GitHub Pages does not currently provide the headers needed to enable it.
+  // Without those headers, the worker deliberately uses the single-threaded fallback.
   loaded.env.wasm.numThreads = self.crossOriginIsolated
     ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2))
     : 1;
