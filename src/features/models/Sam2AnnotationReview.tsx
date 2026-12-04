@@ -22,9 +22,13 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
   const panelDragStart = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const [panelOffset, setPanelOffset] = useState({ x: 0, y: 0 });
-  useEffect(() => { if (embedded && open) setPanelOffset({ x: 0, y: 0 }); }, [embedded, open]);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = embedded ? Boolean(openProp) : internalOpen;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (embedded && open && !wasOpen.current) setPanelOffset({ x: 0, y: 0 });
+    wasOpen.current = open;
+  }, [embedded, open]);
   const setOpen = (next: boolean | ((value: boolean) => boolean)) => { const value = typeof next === "function" ? next(open) : next; setInternalOpen(value); if (!value) onClose?.(); };
   const [imageUrl, setImageUrl] = useState("");
   const [size, setSize] = useState({ width: 0, height: 0 });
