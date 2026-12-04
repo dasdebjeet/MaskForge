@@ -5729,3 +5729,47 @@ body {
     margin-left:-5px;
   }
 }
+
+
+/* Multi-model AI Assist selector: keep the existing floating toolkit layout. */
+.sam2-model-picker {
+  display:grid;
+  gap:7px;
+  padding:10px;
+  border:1px solid #35434d;
+  border-radius:7px;
+  background:#17212a;
+}
+.sam2-model-select {
+  width:100%;
+  min-width:0;
+  min-height:36px;
+  padding:7px 30px 7px 10px;
+  border:1px solid #45545f;
+  border-radius:6px;
+  color:#e5e9eb;
+  background:#25323c;
+  font:600 10px var(--mono);
+  cursor:pointer;
+}
+.sam2-model-select:focus-visible {
+  outline:2px solid #d09a7c;
+  outline-offset:2px;
+}
+.sam2-model-select option {
+  color:#e5e9eb;
+  background:#202a32;
+}
+.sam2-model-select option:disabled {
+  color:#7f8b93;
+}
+.sam2-model-availability {
+  margin:0;
+  color:#9eabb3;
+  font-size:9px;
+  line-height:1.45;
+}
+@media(max-width:760px) {
+  .sam2-model-picker { gap:6px; padding:9px; }
+  .sam2-model-select { min-height:35px; font-size:9px; }
+}
