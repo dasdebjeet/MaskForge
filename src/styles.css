@@ -5555,12 +5555,19 @@ body {
 
 
 /* Raster brush sizing — compact popup outside the tool dock */
+.annotation-studio .studio-tool-dock-wrap {
+  position:absolute; z-index:6; top:14px; left:14px;
+  display:flex; align-items:flex-end; gap:10px;
+}
+.annotation-studio .studio-tool-dock-wrap > .studio-tool-dock {
+  position:relative; top:auto; left:auto; right:auto; bottom:auto; z-index:4;
+}
 .annotation-studio .studio-raster-size-popup {
-  position:absolute; z-index:6; left:70px; top:70%; width:42px; height:174px;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  position:relative; z-index:6; left:auto; top:auto; bottom:auto; width:42px; height:174px;
+  display:flex; flex:0 0 auto; flex-direction:column; align-items:center; justify-content:center; gap:8px;
   box-sizing:border-box; padding:9px 6px; background:#181b21; border:1px solid #46515b;
   outline:0; border-radius:6px; color:#dce2e5; box-shadow:0 12px 28px #0009; backdrop-filter:blur(12px);
-  transform:translateY(-50%);
+  transform:none;
 }
 .annotation-studio .studio-raster-size-popup output { flex:0 0 auto; color:#e1c1ac; font:9px var(--mono); white-space:nowrap; }
 .annotation-studio .studio-raster-size-popup input {
@@ -5570,6 +5577,8 @@ body {
 .annotation-studio .studio-raster-brush-cursor { fill:#d18d6c18; stroke:#fff1e8; pointer-events:none; }
 .annotation-studio .studio-vector-layer:has(.studio-raster-brush-cursor) { cursor:none; }
 @media(max-width:760px) {
-  .annotation-studio .studio-raster-size-popup { left:58px; width:38px; height:160px; padding:8px 5px; }
+  .annotation-studio .studio-tool-dock-wrap { top:10px; left:50%; align-items:flex-end; gap:8px; transform:translateX(-50%); }
+  .annotation-studio .studio-tool-dock-wrap > .studio-tool-dock { top:auto; left:auto; right:auto; bottom:auto; transform:none; }
+  .annotation-studio .studio-raster-size-popup { left:auto; top:auto; width:38px; height:160px; padding:8px 5px; }
   .annotation-studio .studio-raster-size-popup input { height:100px; min-height:100px; }
 }
