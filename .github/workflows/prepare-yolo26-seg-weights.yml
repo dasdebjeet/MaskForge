@@ -1,0 +1,61 @@
+name: Prepare YOLO26 Segmentation Weights
+
+on:
+  push:
+    branches:
+      - chore/add-yolo26n-seg-weights
+    paths:
+      - .github/workflows/prepare-yolo26-seg-weights.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prepare-yolo26-seg-weights
+  cancel-in-progress: false
+
+jobs:
+  export-and-store:
+    name: Export and store YOLO26n-seg ONNX
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out model branch
+        uses: actions/checkout@v4
+        with:
+          ref: chore/add-yolo26n-seg-weights
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install export dependencies
+        run: python -m pip install --upgrade pip ultralytics onnx
+
+      - name: Export pretrained YOLO26n-seg checkpoint
+        run: yolo export model=yolo26n-seg.pt format=onnx nms=False imgsz=640 batch=1 device=cpu
+
+      - name: Validate exported model
+        run: |
+          test -s yolo26n-seg.onnx
+          size=$(stat -c%s yolo26n-seg.onnx)
+          echo "ONNX size: $size bytes"
+          test "$size" -lt 100000000
+          mkdir -p public/models/yolo26n-seg
+          mv yolo26n-seg.onnx public/models/yolo26n-seg/yolo26n-seg.onnx
+          rm -f models/yolo26n-seg/yolo26n-seg.onnx
+
+      - name: Commit generated ONNX model to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A models/yolo26n-seg/yolo26n-seg.onnx public/models/yolo26n-seg/yolo26n-seg.onnx
+          git commit -m "chore(models): add exported YOLO26n-seg ONNX weights"
+          git push origin HEAD:chore/add-yolo26n-seg-weights
+
+      - name: Report model location
+        run: |
+          echo "### YOLO26n-seg model generated" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Stored at `public/models/yolo26n-seg/yolo26n-seg.onnx` on this branch.' >> "$GITHUB_STEP_SUMMARY"
