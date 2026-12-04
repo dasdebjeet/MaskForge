@@ -209,6 +209,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const [selectedRasterMaskId, setSelectedRasterMaskId] = useState<string | null>(null);
   const [rasterEditMode, setRasterEditMode] = useState<"select" | "brush" | "erase">("select");
   const [rasterBrushSize, setRasterBrushSize] = useState(18);
+  const [showRasterSizePopup, setShowRasterSizePopup] = useState(false);
   const [bitmapReady, setBitmapReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -253,6 +254,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   const changeTool = useCallback((next: Tool) => {
     setTool(next);
     setRasterEditMode("select");
+    setShowRasterSizePopup(false);
     draftRef.current = null;
     setDraft(null);
     if (next !== "select") {
@@ -480,6 +482,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     }
     const point=imagePoint(event);
     if (rasterEditMode !== "select") {
+      setCursor(point);
+      setShowRasterSizePopup(false);
       const target = rasterMasksRef.current.find(mask => mask.id === selectedRasterMaskId);
       if (!target) { setError("Select a raster mask before refining it."); return; }
       pushRasterHistory();
@@ -903,11 +907,13 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       <nav className="studio-tool-dock" aria-label="Annotation tools">
         {([["select",MousePointer2,"Select (S)"],["pan",Hand,"Pan (V)"],["polyline",Spline,"Polyline (L)"],["polygon",Pentagon,"Polygon (P)"],["rectangle",Square,"Rectangle (R)"],["circle",Circle,"Circle (C)"],["ellipse",CircleDashed,"Ellipse (O)"],["point",Circle,"Point (.)"]] as const).map(([id,Icon,label])=><button key={id} className={tool===id&&rasterEditMode==="select"?"studio-dock-button active":"studio-dock-button"} onClick={()=>changeTool(id)} aria-label={label} title={label} aria-pressed={tool===id&&rasterEditMode==="select"}><Icon size={id==="point"?5:16} strokeWidth={id==="point"?2.5:2}/></button>)}
         <span className="studio-dock-divider" aria-hidden="true"/>
-        <button className={rasterEditMode==="brush"?"studio-dock-button active":"studio-dock-button"} onClick={()=>{changeTool("select");setRasterEditMode("brush");}} disabled={!selectedRasterMask} aria-label="Brush raster mask" title={selectedRasterMask?"Brush raster mask":"Select a raster mask first"} aria-pressed={rasterEditMode==="brush"}><Brush size={15}/></button>
-        <button className={rasterEditMode==="erase"?"studio-dock-button active":"studio-dock-button"} onClick={()=>{changeTool("select");setRasterEditMode("erase");}} disabled={!selectedRasterMask} aria-label="Erase raster mask" title={selectedRasterMask?"Erase raster mask":"Select a raster mask first"} aria-pressed={rasterEditMode==="erase"}><Eraser size={15}/></button>
-        {(rasterEditMode==="brush"||rasterEditMode==="erase")&&selectedRasterMask&&<label className="studio-dock-brush"><span>SIZE</span><input aria-label="Raster brush size" type="range" min="1" max="100" value={rasterBrushSize} onChange={event=>setRasterBrushSize(Number(event.target.value))}/><output>{rasterBrushSize}px</output></label>}
+        <button className={rasterEditMode==="brush"?"studio-dock-button active":"studio-dock-button"} onClick={()=>{changeTool("select");setRasterEditMode("brush");setShowRasterSizePopup(true);}} disabled={!selectedRasterMask} aria-label="Brush raster mask" title={selectedRasterMask?"Brush raster mask":"Select a raster mask first"} aria-pressed={rasterEditMode==="brush"}><Brush size={15}/></button>
+        <button className={rasterEditMode==="erase"?"studio-dock-button active":"studio-dock-button"} onClick={()=>{changeTool("select");setRasterEditMode("erase");setShowRasterSizePopup(true);}} disabled={!selectedRasterMask} aria-label="Erase raster mask" title={selectedRasterMask?"Erase raster mask":"Select a raster mask first"} aria-pressed={rasterEditMode==="erase"}><Eraser size={15}/></button>
       </nav>
-      
+      {(rasterEditMode==="brush"||rasterEditMode==="erase")&&selectedRasterMask&&<>
+        <button type="button" className="studio-raster-size-trigger" onClick={()=>setShowRasterSizePopup(value=>!value)} aria-expanded={showRasterSizePopup} aria-label="Brush size settings" title="Brush size"><CircleDashed size={15}/><span>{rasterBrushSize}px</span></button>
+        {showRasterSizePopup&&<div className="studio-raster-size-popup" role="group" aria-label="Brush size control"><div><span>{rasterEditMode==="erase"?"ERASER SIZE":"BRUSH SIZE"}</span><output>{rasterBrushSize}px</output></div><input aria-label="Raster brush size" type="range" min="1" max="100" value={rasterBrushSize} onChange={event=>setRasterBrushSize(Number(event.target.value))}/><small>Drag on canvas to {rasterEditMode==="erase"?"erase":"paint"}</small></div>}
+      </>}
       <div className="studio-zoom-controls"><button className="studio-fullscreen-button" aria-label={isFullscreen?"Exit fullscreen":"Enter fullscreen"} title={isFullscreen?"Exit fullscreen (F / Esc)":"Fullscreen (F)"} onClick={()=>void toggleFullscreen()}>{isFullscreen?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</button><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(MIN_ZOOM,v/1.2))}><Minus size={14}/></button><span>{Math.round(zoom*100)}%</span><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(MAX_ZOOM,v*1.2))}><Plus size={14}/></button><button aria-label="Reset view" onClick={()=>{setZoom(1);setOffset({x:0,y:0});}}><RotateCcw size={13}/></button></div>
       {selectedRasterMask&&<div className="studio-raster-selection-label">SELECTED AI MASK · {selectedRasterMask.provenance.modelName}</div>}
       {loading&&<div className="studio-state">Loading original image and vector annotations…</div>}{error&&<div className="studio-state studio-error">{error}</div>}
@@ -915,6 +921,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       {rect&&bitmapRef.current&&<svg ref={svgRef} className={`studio-vector-layer tool-${tool}`} aria-label="Vector annotation interaction layer" viewBox={`0 0 ${viewport.width} ${viewport.height}`} style={{inset:0,width:"100%",height:"100%"}} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={event=>{if(event.ctrlKey||event.metaKey)event.preventDefault();}} onWheel={(event:ReactWheelEvent<SVGSVGElement>)=>{event.preventDefault();const factor=Math.exp(-event.deltaY*(event.ctrlKey?0.01:0.0018));setZoom(v=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,v*factor)));}} onPointerLeave={()=>setCursor(null)}>
         <g transform={`translate(${rect.x} ${rect.y}) scale(${rect.scale})`}>
         {showAnnotations&&annotations.filter(annotation=>!(rasterEditMode!=="select"&&selectedRasterMask?.instanceId===annotation.instanceId)).map(annotation=>geometryElement(annotation,classes.find(c=>c.id===annotation.classId)?.color??DEFAULT_CLASS.color,selectedIdSet.has(annotation.id),rect.scale))}
+        {rasterEditMode!=="select"&&selectedRasterMask&&cursor&&<circle className="studio-raster-brush-cursor" cx={cursor.x} cy={cursor.y} r={rasterBrushSize/2} strokeWidth={1/rect.scale} vectorEffect="non-scaling-stroke"/>}
         {showAnnotations&&selectedAnnotations.map(annotation=>annotation.geometry.type==="polygon"||annotation.geometry.type==="line"?annotation.geometry.points.map((p,index)=>{
           const color=classes.find(item=>item.id===annotation.classId)?.color??DEFAULT_CLASS.color;
           const point=vertexPreview?.id===annotation.id&&vertexPreview.index===index?vertexPreview.point:p;
