@@ -419,18 +419,6 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   }, [imageRect, viewport, rasterMasks, classes, showAnnotations, selectedRasterMaskId, annotations, rasterEditMode]);
 
   const selectedRasterMask = rasterMasks.find(mask => mask.id === selectedRasterMaskId) ?? null;
-  const selectedRasterMaskBounds = useMemo(() => {
-    if (!selectedRasterMask) return null;
-    let minX = selectedRasterMask.mask.width, minY = selectedRasterMask.mask.height, maxX = -1, maxY = -1;
-    for (let y = 0; y < selectedRasterMask.mask.height; y++) {
-      for (let x = 0; x < selectedRasterMask.mask.width; x++) {
-        if (!selectedRasterMask.mask.data[y * selectedRasterMask.mask.width + x]) continue;
-        minX = Math.min(minX, x); minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
-      }
-    }
-    return maxX < 0 ? null : { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
-  }, [selectedRasterMask]);
   const selectedIdSet = new Set([...selectedIds, ...(selectedId ? [selectedId] : [])]);
   // Model-generated masks retain vector contours for export, but their contours are not node-editable.
   const modelGeneratedInstanceIds = new Set(rasterMasks.map(mask => mask.instanceId));
@@ -605,7 +593,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       };
       return;
     }
-    if (!rasterHit && !event.ctrlKey && !event.metaKey) setSelectedRasterMaskId(null);
+    if (!rasterHit && !topmostVectorHit && !event.ctrlKey && !event.metaKey) setSelectedRasterMaskId(null);
     const hit=topmostVectorHit;
     if(event.ctrlKey || event.metaKey){if(hit){const next=selectedIds.includes(hit.id)?selectedIds.filter(id=>id!==hit.id):[...selectedIds,hit.id];setSelectedIds(next);setSelectedId(next[next.length-1]??null);}return;}
     if(hit){
