@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { CircleMinus, CirclePlus, Scan, X, RotateCcw, Save } from "lucide-react";
+import { CircleMinus, CirclePlus, Scan, X, RotateCcw, Save, CircleHelp } from "lucide-react";
 import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
@@ -40,6 +40,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
   const [score,setScore] = useState<number|null>(null);
   const [candidates,setCandidates] = useState<PredictionCandidate[]>([]);
   const [busy,setBusy] = useState(false);
+  const [helpOpen,setHelpOpen] = useState(false);
   const [inferenceDetails,setInferenceDetails] = useState("");
   const modelInitRequested = useRef(false);
   useEffect(()=>{ onPreparationStateChange?.(phase==="loading"||phase==="encoding"); },[phase,onPreparationStateChange]);
@@ -147,8 +148,53 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, embedded = fa
     {open&&<section ref={panelRef} role={embedded?"region":"dialog"} aria-label="SAM 2.1 assisted annotation" className={embedded?"sam2-floating-toolkit":undefined} style={{...panel,margin:embedded?0:"10px 0",display:"grid",gap:12,minWidth:0,overflowY:embedded?"hidden":"auto",...(embedded?{transform:`translate(${panelOffset.x}px, ${panelOffset.y}px)`}:{})}}>
       <header className={embedded?"sam2-toolkit-header":undefined} onPointerDown={embedded?event=>{if((event.target as HTMLElement).closest("button"))return;event.currentTarget.setPointerCapture(event.pointerId);panelDragStart.current={x:event.clientX,y:event.clientY,originX:panelOffset.x,originY:panelOffset.y};}:undefined} onPointerMove={embedded?event=>{const start=panelDragStart.current;if(!start)return;const panelElement=panelRef.current;if(!panelElement)return;const parent=panelElement.parentElement;if(!parent)return;const maxX=Math.max(0,parent.clientWidth-panelElement.offsetLeft-panelElement.offsetWidth);const maxY=Math.max(0,parent.clientHeight-panelElement.offsetTop-panelElement.offsetHeight);setPanelOffset({x:Math.min(maxX,Math.max(-panelElement.offsetLeft,start.originX+event.clientX-start.x)),y:Math.min(maxY,Math.max(-panelElement.offsetTop,start.originY+event.clientY-start.y))});}:undefined} onPointerUp={embedded?()=>{panelDragStart.current=null;}:undefined} onPointerCancel={embedded?()=>{panelDragStart.current=null;}:undefined} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· SAM 2.1</span></strong><small>Single-image segmentation workspace</small></div></div>
-        <div className="sam2-toolkit-head-actions"><button className="sam2-toolkit-close" onClick={()=>setOpen(false)} aria-label="Close AI Assist"><X size={16}/></button></div>
+        <div className="sam2-toolkit-head-actions">
+          {embedded&&<button className="sam2-toolkit-help" type="button" onClick={()=>setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16}/></button>}
+          <button className="sam2-toolkit-close" onClick={()=>setOpen(false)} aria-label="Close AI Assist"><X size={16}/></button>
+        </div>
       </header>
+      {embedded&&helpOpen&&<div className="sam2-help-overlay" role="dialog" aria-modal="true" aria-labelledby="sam2-help-title">
+        <div className="sam2-help-panel">
+          <div className="sam2-help-heading">
+            <div><span className="sam2-toolkit-kicker">QUICK GUIDE</span><h2 id="sam2-help-title">Using AI Assist</h2></div>
+            <button type="button" className="sam2-toolkit-close" onClick={()=>setHelpOpen(false)} aria-label="Close guide"><X size={16}/></button>
+          </div>
+          <p className="sam2-help-intro">Guide SAM 2.1 with prompts, then refine the accepted mask with the canvas tools.</p>
+          <section className="sam2-help-step">
+            <span className="sam2-help-number">01</span>
+            <div><strong>Prepare the image</strong><p>Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p></div>
+          </section>
+          <section className="sam2-help-step">
+            <span className="sam2-help-number">02</span>
+            <div><strong>Guide the model with prompts</strong>
+              <ul>
+                <li><b>Positive Point:</b> choose it, then click inside the object to include that region. Add points on separate parts if needed.</li>
+                <li><b>Negative Point:</b> choose it, then click on background or unwanted areas to exclude them.</li>
+                <li><b>Bounding Box:</b> choose it, then click and drag a rectangle around the object.</li>
+              </ul>
+              <p>Combine positive and negative points to clarify the object boundary. Use Clear Prompts to start over.</p>
+            </div>
+          </section>
+          <section className="sam2-help-step">
+            <span className="sam2-help-number">03</span>
+            <div><strong>Save and accept a suggestion</strong><p>When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as a raster-mask annotation. Reject discards a suggestion from review.</p></div>
+          </section>
+          <section className="sam2-help-step">
+            <span className="sam2-help-number">04</span>
+            <div><strong>Refine it with the outside toolbar</strong>
+              <ul>
+                <li><b>Select:</b> choose the accepted mask on the canvas before editing it.</li>
+                <li><b>Brush:</b> paint onto the selected mask to add or restore mask area.</li>
+                <li><b>Eraser:</b> remove mask area where the model included unwanted pixels.</li>
+                <li><b>Brush Size:</b> adjust the slider in the canvas toolbar. Use a smaller size for edges and details, and a larger size for broad corrections.</li>
+              </ul>
+              <p>Switch back to Select when you are finished refining the mask.</p>
+            </div>
+          </section>
+          <div className="sam2-help-note">Tip: start with one clear positive point, add a negative point only where the mask spills into the background, and use a bounding box when the object is difficult to isolate.</div>
+          <button type="button" className="sam2-help-done" onClick={()=>setHelpOpen(false)}>Got it</button>
+        </div>
+      </div>}
       {!embedded&&<div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
         <button style={button} onClick={loadModel} disabled={phase==="loading"||phase==="encoding"}>Load model</button>
         <button style={button} onClick={()=>void encode()} disabled={phase!=="ready"||!imageUrl||!!mask}>Encode image</button>
