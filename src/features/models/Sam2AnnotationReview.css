@@ -146,3 +146,145 @@
   .sam2-prompt-modes button { font-size:7px; }
   .sam2-prompt-modes button svg { width:11px; height:11px; flex-basis:11px; }
 }
+
+
+/* Refined AI Assist studio layout */
+.sam2-floating-toolkit {
+  width: min(390px, calc(100% - 28px));
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow-x: hidden !important;
+  background: var(--panel) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 9px !important;
+  box-shadow: 0 20px 54px #000b, 0 2px 8px #0005 !important;
+}
+.sam2-toolkit-header {
+  margin: 0;
+  padding: 13px 15px;
+  min-height: 60px;
+  background: var(--panel-raised);
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+}
+.sam2-toolkit-header:active { cursor: grabbing; }
+.sam2-toolkit-brand { gap: 11px; }
+.sam2-toolkit-brand-icon {
+  width: 34px; height: 34px; border-radius: 7px;
+  border-color: #71503f; background: #30231e;
+}
+.sam2-toolkit-brand strong { font-size: 11px; letter-spacing: 1.1px; }
+.sam2-toolkit-brand small { font-size: 10px; margin-top: 3px; }
+.sam2-toolkit-close { width: 30px; height: 30px; border-radius: 6px; }
+.sam2-floating-toolkit > .sam2-toolkit-section,
+.sam2-floating-toolkit > .sam2-toolkit-actions,
+.sam2-floating-toolkit > .sam2-toolkit-hint,
+.sam2-floating-toolkit > .sam2-suggestions-section,
+.sam2-floating-toolkit > p,
+.sam2-floating-toolkit > [role="alert"] { margin-left: 13px; margin-right: 13px; }
+.sam2-floating-toolkit > .sam2-prompt-section { margin-top: 13px; }
+.sam2-floating-toolkit > .sam2-raster-edit-section,
+.sam2-floating-toolkit > .sam2-suggestions-section { margin-top: 11px; }
+.sam2-toolkit-section {
+  padding: 12px;
+  gap: 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: #191d22;
+}
+.sam2-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.sam2-section-meta { color:var(--muted); font:9px var(--mono); white-space:nowrap; }
+.sam2-toolkit-kicker { font-size:9px; letter-spacing:1.15px; color:#c0b9ad; }
+.sam2-prompt-modes { gap:7px; }
+.sam2-prompt-modes button {
+  min-height:43px; gap:7px; padding:8px 5px;
+  border-radius:6px; font-size:10px; font-weight:600;
+}
+.sam2-prompt-modes button svg { width:15px; height:15px; flex-basis:15px; }
+.sam2-prompt-modes button.active { background:#3b2922; }
+.sam2-prompt-guidance {
+  min-height:unset; padding:10px 11px; gap:9px;
+  border:1px solid #3b3a35; border-radius:6px;
+  background:#22241f; color:#cbc5ba; font-size:10px; line-height:1.6;
+}
+.sam2-prompt-guidance-icon { width:18px; height:18px; flex-basis:18px; }
+.sam2-toolkit-runtime {
+  display:grid; gap:5px; padding:9px 10px;
+  border-left:2px solid var(--orange);
+  border-radius:0 5px 5px 0;
+  background:#202329; color:#c5c3bc;
+  font-size:10px; line-height:1.5;
+}
+.sam2-toolkit-runtime small { color:var(--muted); font:9px var(--mono); line-height:1.5; overflow-wrap:anywhere; }
+.sam2-toolkit-runtime button {
+  justify-self:start; padding:5px 8px; border:1px solid var(--line);
+  border-radius:4px; color:var(--bone); background:var(--panel-raised); font-size:10px;
+}
+.sam2-raster-edit-section { margin-bottom:0; }
+.sam2-raster-edit-section .studio-raster-edit-toolbar { gap:7px; }
+.sam2-raster-edit-section .studio-raster-edit-toolbar button { min-height:36px; font-size:10px; }
+.sam2-toolkit-actions { margin-top:11px; gap:8px; }
+.sam2-toolkit-actions button { min-height:39px; border-radius:6px; font-size:10px; }
+.sam2-toolkit-hint {
+  margin-top:9px; color:var(--muted); font-size:9px; line-height:1.55;
+}
+.sam2-suggestions-section {
+  display:grid; gap:8px; padding-top:12px; padding-bottom:12px;
+  border-top:1px solid var(--line);
+}
+.sam2-suggestions-section > .sam2-section-heading strong {
+  color:#c9c2b7; font:9px var(--mono); letter-spacing:1px;
+}
+.sam2-suggestion-row {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px; flex-wrap:wrap; padding:9px 10px;
+  border:1px solid var(--line-soft); border-radius:6px;
+  background:#1a1e23;
+}
+.sam2-suggestion-info { min-width:0; font-size:10px; }
+.sam2-suggestion-info > strong { color:var(--bone); font-weight:600; }
+.sam2-suggestion-info > div {
+  margin-top:4px; color:var(--muted); font-size:9px; line-height:1.5;
+}
+.sam2-suggestion-row > div:last-child { display:flex; gap:6px; }
+.sam2-suggestion-row button {
+  min-height:29px; padding:5px 9px; border:1px solid var(--line);
+  border-radius:5px; color:var(--bone); background:var(--panel-raised);
+  font-size:9px; font-weight:600;
+}
+.sam2-suggestion-row button:first-child { border-color:#6a5542; color:#f0c6ae; }
+.sam2-suggestion-row button:disabled { opacity:.45; }
+.sam2-suggestion-status {
+  padding:4px 7px; border-radius:4px; background:#252a30;
+  font:9px var(--mono); text-transform:uppercase;
+}
+.sam2-suggestion-status.accepted { color:#a6d3ae; }
+.sam2-suggestion-status.rejected { color:#d7a49b; }
+.sam2-floating-toolkit > p {
+  margin-top:10px !important; margin-bottom:13px !important;
+  color:var(--muted) !important; font-size:9px !important;
+}
+.sam2-floating-toolkit > [role="alert"] {
+  margin-top:10px; margin-bottom:13px; font-size:10px !important;
+}
+.sam2-floating-toolkit button { transition:background 130ms ease,border-color 130ms ease,color 130ms ease; }
+@media(max-width:760px) {
+  .sam2-floating-toolkit {
+    width:min(370px,calc(100% - 18px));
+    max-height:calc(100% - 18px);
+  }
+  .sam2-toolkit-header { padding:11px 12px; }
+  .sam2-floating-toolkit > .sam2-toolkit-section,
+  .sam2-floating-toolkit > .sam2-toolkit-actions,
+  .sam2-floating-toolkit > .sam2-toolkit-hint,
+  .sam2-floating-toolkit > .sam2-suggestions-section,
+  .sam2-floating-toolkit > p,
+  .sam2-floating-toolkit > [role="alert"] { margin-left:10px; margin-right:10px; }
+  .sam2-floating-toolkit > .sam2-prompt-section { margin-top:10px; }
+  .sam2-prompt-modes button { font-size:9px; }
+}
+@media(max-width:370px) {
+  .sam2-prompt-modes button { flex-direction:column; gap:3px; font-size:8px; }
+  .sam2-prompt-modes button svg { width:14px; height:14px; flex-basis:14px; }
+  .sam2-suggestion-row { align-items:flex-start; }
+}
