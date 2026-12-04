@@ -210,7 +210,6 @@
 .sam2-prompt-guidance-icon { width:18px; height:18px; flex-basis:18px; }
 .sam2-toolkit-runtime {
   display:grid; gap:5px; padding:9px 10px;
-  border-left:2px solid var(--orange);
   border-radius:0 5px 5px 0;
   background:#202329; color:#c5c3bc;
   font-size:10px; line-height:1.5;
@@ -318,7 +317,6 @@
 .sam2-model-status > .sam2-section-heading { padding:0 1px; }
 .sam2-model-status .sam2-toolkit-runtime {
   display:grid; gap:5px; padding:9px 10px;
-  border:1px solid var(--line-soft); border-left:2px solid var(--orange);
   border-radius:5px; background:#202329;
   color:#c5c3bc; font-size:10px; line-height:1.5;
 }
