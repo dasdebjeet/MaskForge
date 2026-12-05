@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
 
-run-name: Validate YOLOE dynamic detector and MobileCLIP2 text runtime
+run-name: Export YOLOE MobileCLIP2 browser text runtime
 
 jobs:
   export:
@@ -69,6 +69,22 @@ jobs:
           tokenizer = simple_tokenizer.SimpleTokenizer()
           sample_tokens = text_model.tokenize(["person"])
           text_encoder_path = Path("mobileclip2-text-encoder.onnx")
+
+          # PyTorch's legacy ONNX symbolic for aten::transpose rejects one
+          # MobileCLIP2 attention projection because the traced intermediate
+          # rank is not propagated, although this specific 0,-2 transpose is
+          # the known rank-3 [1, sequence, hidden] projection layout.
+          from torch.onnx import symbolic_helper
+          from torch.onnx import symbolic_opset9
+          original_transpose = symbolic_opset9.transpose
+          def mobileclip_transpose(g, value, dim0, dim1):
+              axis0 = symbolic_helper._parse_arg(dim0, "i")
+              axis1 = symbolic_helper._parse_arg(dim1, "i")
+              if axis0 == 0 and axis1 == -2:
+                  return g.op("Transpose", value, perm_i=[1, 0, 2])
+              return original_transpose(g, value, dim0, dim1)
+          torch.onnx.register_custom_op_symbolic("aten::transpose", mobileclip_transpose, 17)
+
           torch.onnx.export(
               text_model.encoder.eval(),
               sample_tokens,
