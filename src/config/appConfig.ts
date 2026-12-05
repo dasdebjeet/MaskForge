@@ -31,7 +31,7 @@ export type ModelManifest = {
     source: "github-release";
     runtime: "onnx";
     release: { tag: string; url: string };
-    assets: Record<string, string | string[]>;
+    assets: { webgpu?: string[]; wasmEncoderParts?: string[]; wasmDecoder?: string; default?: string };
     license: string;
   }>;
 };
@@ -41,8 +41,8 @@ let manifestPromise: Promise<ModelManifest> | null = null;
 /** Fetch and cache the checked-in model manifest once per page session. */
 export function getModelManifest(): Promise<ModelManifest> {
   if (!manifestPromise) {
-    const base = import.meta.env.BASE_URL.replace(/dev\\/$/, "");
-    const url = new URL(appConfig.modelManifestUrl, new URL(base, window.location.origin)).toString();
+    const base = import.meta.env.BASE_URL.replace(/dev\/$/, "");
+    const url = new URL(appConfig.modelManifestUrl.replace(/^\//, ""), new URL(base, window.location.origin)).toString();
     manifestPromise = fetch(url, { cache: appConfig.modelCache })
       .then(async response => {
         if (!response.ok) throw new Error(`Model manifest request failed (HTTP ${response.status}).`);
