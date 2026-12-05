@@ -122,8 +122,9 @@ jobs:
 
           release_assets="$(gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null || true)"
           if ! grep -Fxq "$asset" <<< "$release_assets"; then
-            tmp_model="$(mktemp --suffix=.onnx)"
-            trap 'rm -f "$tmp_model"' EXIT
+            tmp_dir="$(mktemp -d)"
+            tmp_model="$tmp_dir/$asset"
+            trap 'rm -rf "$tmp_dir"' EXIT
             echo "Publishing the validated YOLO26n-seg ONNX artifact to the pinned Release"
             curl --fail --location --retry 3 --retry-delay 2 "$source" --output "$tmp_model"
             test "$(stat -c%s "$tmp_model")" -eq 11219178
@@ -134,7 +135,7 @@ jobs:
                 --title "YOLO26n-seg ONNX weights" \
                 --notes "Pinned MaskForge YOLO26n-seg NMS-free ONNX export. Used for browser-side ONNX Runtime inference; no inference API is involved."
             fi
-            rm -f "$tmp_model"
+            rm -rf "$tmp_dir"
             trap - EXIT
           fi
 
