@@ -189,6 +189,30 @@ jobs:
           if raw_embeddings.ndim != 3 or raw_embeddings.shape[1:] != (2, 512):
               raise SystemExit(f"Unexpected raw text embedding shape: {tuple(raw_embeddings.shape)}")
 
+          # Verify the eager PyTorch model first. If this is fixed-width,
+          # the problem is in the model/head path rather than ONNX export.
+          def tensor_outputs(value):
+              if isinstance(value, torch.Tensor):
+                  return [value]
+              if isinstance(value, (tuple, list)):
+                  return [item for child in value for item in tensor_outputs(child)]
+              if isinstance(value, dict):
+                  return [item for child in value.values() for item in tensor_outputs(child)]
+              return []
+
+          for names in (["person", "bus"], ["orange", "banana", "traffic sign"]):
+              eager_embedding = model.model.get_text_pe(names, without_reprta=True).to(device)
+              with torch.no_grad():
+                  eager_result = model.model.predict(image, tpe=eager_embedding)
+              eager_detection = next((item for item in tensor_outputs(eager_result) if item.ndim == 3), None)
+              if eager_detection is None:
+                  raise SystemExit(f"No eager detection tensor for {names}")
+              print(f"EAGER prompts={len(names)} detection_shape={tuple(eager_detection.shape)}")
+              if eager_detection.shape[-1] != 4 + len(names) + 32:
+                  raise SystemExit(
+                      f"Eager PyTorch path is still fixed-width for {len(names)} prompts: {tuple(eager_detection.shape)}"
+                  )
+
           output_path = Path("yoloe-dynamic-prompt.onnx")
           with torch.no_grad():
               torch.onnx.export(
