@@ -45,6 +45,39 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Cache SAM 2.1 Tiny model assets
+        uses: actions/cache@v4
+        with:
+          path: public/models/sam2.1-tiny/
+          key: sam21-onnx-sam2.1-tiny-onnx-v1
+
+      - name: Prepare same-origin SAM model assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          directory="public/models/sam2.1-tiny"
+          mkdir -p "$directory"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/sam2.1-tiny-onnx-v1"
+          files=(
+            vision_encoder_fp16.onnx
+            prompt_encoder_mask_decoder_fp16.onnx
+            vision_encoder.onnx
+            prompt_encoder_mask_decoder.onnx
+          )
+          for file in "${files[@]}"; do
+            if [[ ! -s "$directory/$file" ]]; then
+              echo "Fetching $file from the pinned MaskForge release"
+              curl --fail --location --retry 3 --retry-delay 2 \
+                "$base/$file" --output "$directory/$file"
+            fi
+            test -s "$directory/$file"
+          done
+          test "$(stat -c%s "$directory/vision_encoder_fp16.onnx")" -gt 50000000
+          test "$(stat -c%s "$directory/prompt_encoder_mask_decoder_fp16.onnx")" -gt 5000000
+          test "$(stat -c%s "$directory/vision_encoder.onnx")" -gt 100000000
+          test "$(stat -c%s "$directory/prompt_encoder_mask_decoder.onnx")" -gt 10000000
+          du -h "$directory"/*.onnx
+
       - name: Select Pages environment
         id: pages
         shell: bash
@@ -81,17 +114,22 @@ jobs:
         run: |
           if [[ "${{ steps.pages.outputs.destination }}" == "production" ]]; then
             # Replace production files while preserving the entire /dev tree.
-            rsync -a --delete --exclude='/.git/' --exclude='/dev/' --exclude='/assets/' dist/ pages/
+            rsync -a --delete --exclude='/.git/' --exclude='/dev/' --exclude='/assets/' --exclude='/models/' dist/ pages/
             # Keep previously published fingerprinted bundles available to cached HTML.
             rsync -a dist/assets/ pages/assets/
           else
             # Replace preview files without touching production at the root.
             mkdir -p pages/dev
-            rsync -a --delete --exclude='/assets/' dist/ pages/dev/
+            rsync -a --delete --exclude='/assets/' --exclude='/models/' dist/ pages/dev/
             # Keep previously published fingerprinted bundles available to cached HTML.
             mkdir -p pages/dev/assets
             rsync -a dist/assets/ pages/dev/assets/
           fi
+
+          # Model binaries are shared by production and development, so publish
+          # them once at /maskforge/models instead of duplicating them under /dev.
+          mkdir -p pages/models
+          rsync -a --delete dist/models/ pages/models/
 
       - name: Commit and publish Pages content
         shell: bash

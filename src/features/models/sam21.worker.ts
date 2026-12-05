@@ -23,12 +23,12 @@ type WorkerMessage =
 
 const ORT_VERSION = "1.22.0";
 const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
-const MODEL_BASE = "https://huggingface.co/Geo-IA/evo-sam2.1-onnx/resolve/b3234dc/sam2.1_hiera_tiny/";
+// Both production and development previews load weights from one same-origin Pages path.
+const MODEL_BASE = `${import.meta.env.BASE_URL.replace(/dev\/$/, "")}models/sam2.1-tiny/`;
 const MODEL_FILES = {
   webgpu: ["vision_encoder_fp16.onnx", "prompt_encoder_mask_decoder_fp16.onnx"],
   wasm: ["vision_encoder.onnx", "prompt_encoder_mask_decoder.onnx"],
 } as const;
-const MODEL_TOTAL_BYTES = 145 * 1024 * 1024;
 const MODEL_INPUT_SIZE = 1024;
 const MASK_SIZE = 256;
 
@@ -58,24 +58,27 @@ async function loadOrt(): Promise<OrtModule> {
   return loaded;
 }
 
-async function fetchModel(url: string, id: number, fileIndex: number): Promise<ArrayBuffer> {
-  const response = await fetch(url, { cache: "force-cache" });
-  if (!response.ok) throw new Error(`Model download failed (${response.status}): ${url}`);
+async function fetchModel(filename: string, id: number, fileIndex: number): Promise<ArrayBuffer> {
+  const response = await fetch(MODEL_BASE + filename, { cache: "force-cache" });
+  if (!response.ok) throw new Error(`SAM model download failed (${response.status}): ${filename}`);
   const reader = response.body?.getReader();
   if (!reader) return response.arrayBuffer();
   const chunks: Uint8Array[] = [];
   let received = 0;
+  const fileBytes = Number(response.headers.get("content-length")) || 0;
+  const assetLabel = fileIndex === 0 ? "image encoder" : "prompt encoder and mask decoder";
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     if (value) {
       chunks.push(value);
       received += value.byteLength;
-      const overall = fileIndex === 0 ? received : MODEL_TOTAL_BYTES * 0.89 + received;
       reply(id, "progress", {
-        bytes: Math.min(overall, MODEL_TOTAL_BYTES),
-        totalBytes: MODEL_TOTAL_BYTES,
-        message: `Downloading model assets · ${Math.min(100, Math.round(overall / MODEL_TOTAL_BYTES * 100))}%`,
+        bytes: received,
+        totalBytes: fileBytes || 1,
+        message: fileBytes
+          ? `Downloading ${assetLabel} · ${Math.min(100, Math.round(received / fileBytes * 100))}%`
+          : `Downloading ${assetLabel}…`,
       });
     }
   }
@@ -84,11 +87,10 @@ async function fetchModel(url: string, id: number, fileIndex: number): Promise<A
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   return bytes.buffer;
 }
-
 async function createSessions(id: number, selectedBackend: Backend, files: readonly string[]) {
   const runtime = await loadOrt();
-  const encoderBuffer = await fetchModel(MODEL_BASE + files[0], id, 0);
-  const decoderBuffer = await fetchModel(MODEL_BASE + files[1], id, 1);
+  const encoderBuffer = await fetchModel(files[0], id, 0);
+  const decoderBuffer = await fetchModel(files[1], id, 1);
   // WebGPU sessions must be created sequentially to avoid provider initialization races.
   // Keep expected provider-partitioning and constant-folding diagnostics out of the
   // browser console; real session/inference failures still reject and reach the UI.
@@ -112,7 +114,7 @@ async function initialize(id: number) {
   for (const candidate of attempts) {
     try {
       const files = MODEL_FILES[candidate];
-      reply(id, "progress", { bytes: 0, totalBytes: MODEL_TOTAL_BYTES, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
+      reply(id, "progress", { bytes: 0, totalBytes: 1, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
       await createSessions(id, candidate, files);
       reply(id, "ready", { backend: candidate });
       return;
@@ -120,7 +122,7 @@ async function initialize(id: number) {
       lastError = error;
       await releaseSessions();
       if (candidate === "webgpu") {
-        reply(id, "progress", { bytes: 0, totalBytes: MODEL_TOTAL_BYTES, message: "WebGPU initialization failed; trying the WASM fallback…" });
+        reply(id, "progress", { bytes: 0, totalBytes: 1, message: "WebGPU initialization failed; trying the WASM fallback…" });
       }
     }
   }
