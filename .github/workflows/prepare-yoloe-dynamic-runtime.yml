@@ -66,7 +66,7 @@ jobs:
           # YOLOE. Export that module with a dynamic batch axis.
           text_model = build_text_model("mobileclip2:blt", device=torch.device("cpu"))
           tokenizer = simple_tokenizer.SimpleTokenizer()
-          sample_tokens = text_model.tokenize(["person", "bus"])
+          sample_tokens = text_model.tokenize(["person"])
           text_encoder_path = Path("mobileclip2-text-encoder.onnx")
           torch.onnx.export(
               text_model.encoder.eval(),
@@ -75,7 +75,7 @@ jobs:
               opset_version=17,
               input_names=["tokens"],
               output_names=["text_embeddings"],
-              dynamic_axes={"tokens": {0: "batch"}, "text_embeddings": {0: "batch"}},
+              
               do_constant_folding=True,
               dynamo=False,
           )
@@ -99,7 +99,13 @@ jobs:
           for prompts in PROMPT_SETS:
               tokens = text_model.tokenize(prompts)
               expected = text_model.encode_text(tokens).detach().cpu().numpy().astype(np.float32)
-              actual = encoder_session.run(None, {"tokens": tokens.cpu().numpy().astype(np.int64)})[0]
+              # The traced MobileCLIP2 attention graph exports reliably with a
+              # static batch of one. Encode each prompt separately, then stack
+              # embeddings for the dynamic detector input.
+              actual = np.concatenate([
+                  encoder_session.run(None, {"tokens": text_model.tokenize([prompt]).cpu().numpy().astype(np.int64)})[0]
+                  for prompt in prompts
+              ], axis=0)
               if actual.shape != expected.shape or not np.allclose(actual, expected, rtol=1e-4, atol=1e-5):
                   raise SystemExit(f"MobileCLIP2 ONNX parity failed for {prompts}: {actual.shape} vs {expected.shape}")
               print(f"TEXT ENCODER VERIFIED prompts={prompts} shape={list(actual.shape)} max_abs_error={float(np.max(np.abs(actual - expected))):.8f}")
@@ -151,8 +157,8 @@ jobs:
           # Confirm the exported text encoder produces the same embeddings
           # as YOLOE's own get_text_pe(without_reprta=True) implementation.
           reference = yolo.model.get_text_pe(["person", "bus"], without_reprta=True).detach().cpu().numpy()
-          encoded = encoder_session.run(None, {"tokens": sample_tokens.cpu().numpy().astype(np.int64)})[0]
-          if not np.allclose(reference[0], encoded, rtol=1e-4, atol=1e-5):
+          encoded = np.concatenate([encoder_session.run(None, {"tokens": text_model.tokenize([prompt]).cpu().numpy().astype(np.int64)})[0] for prompt in ["person", "bus"]], axis=0)[None, ...]
+          if not np.allclose(reference, encoded, rtol=1e-4, atol=1e-5):
               raise SystemExit("Exported MobileCLIP2 embeddings do not match YOLOE get_text_pe().")
 
           class DynamicPromptYOLOE(torch.nn.Module):
@@ -187,7 +193,7 @@ jobs:
           tested = []
           for prompts in PROMPT_SETS:
               tokens = text_model.tokenize(prompts)
-              embeddings = encoder_session.run(None, {"tokens": tokens.cpu().numpy().astype(np.int64)})[0]
+              embeddings = np.concatenate([encoder_session.run(None, {"tokens": text_model.tokenize([prompt]).cpu().numpy().astype(np.int64)})[0] for prompt in prompts], axis=0)[None, ...]
               outputs = detector_session.run(None, {
                   "images": np.zeros((1, 3, 640, 640), dtype=np.float32),
                   "text_embeddings": embeddings.reshape(1, len(prompts), 512).astype(np.float32),
