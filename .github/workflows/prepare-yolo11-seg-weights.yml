@@ -28,6 +28,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "ultralytics==8.3.0" onnx onnxruntime onnxscript
 
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Export official YOLO11n-seg checkpoint
         run: |
           python - <<'PY'
@@ -51,9 +54,6 @@ jobs:
           assert target.stat().st_size > 5_000_000
           print(f"Validated {target}: {shapes}, {target.stat().st_size} bytes")
           PY
-
-      - name: Checkout repository
-        uses: actions/checkout@v4
 
       - name: Publish pinned model release
         env:
