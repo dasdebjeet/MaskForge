@@ -89,21 +89,22 @@ jobs:
           # Add, Softmax and MatMul nodes. The traced model is in eval mode,
           # uses a 64-wide attention head, and has no attention dropout.
           import math
-          def mobileclip_scaled_dot_product_attention(g, query, key, value, attn_mask, dropout_p, is_causal, scale=None):
-              dropout_value = symbolic_helper._parse_arg(dropout_p, "f")
-              if dropout_value not in (0.0,):
+          def mobileclip_scaled_dot_product_attention(g, query, key, value, attn_mask, dropout_p, is_causal, scale=None, enable_gqa=False):
+              if dropout_p != 0.0:
                   raise RuntimeError("MobileCLIP2 text encoder export requires zero attention dropout.")
-              causal = symbolic_helper._parse_arg(is_causal, "b")
-              scale_value = 1.0 / math.sqrt(64.0)
-              if scale is not None:
-                  scale_value = symbolic_helper._parse_arg(scale, "f")
-              scale_tensor = g.op("Constant", value_t=torch.tensor(scale_value, dtype=torch.float32))
-              scaled_query = g.op("Mul", query, scale_tensor)
+              if enable_gqa:
+                  raise RuntimeError("MobileCLIP2 text encoder export does not use grouped-query attention.")
               key_transposed = g.op("Transpose", key, perm_i=[0, 1, 3, 2])
-              scores = g.op("MatMul", scaled_query, key_transposed)
+              if scale is None:
+                  half_scale = g.op("Constant", value_t=torch.tensor(64.0 ** -0.25, dtype=torch.float32))
+              else:
+                  half_scale = g.op("Sqrt", scale)
+              scaled_query = g.op("Mul", query, half_scale)
+              scaled_key = g.op("Mul", key_transposed, half_scale)
+              scores = g.op("MatMul", scaled_query, scaled_key)
               if attn_mask is not None:
                   scores = g.op("Add", scores, attn_mask)
-              elif causal:
+              elif is_causal:
                   causal_mask = torch.triu(torch.full((77, 77), float("-inf"), dtype=torch.float32), diagonal=1)
                   scores = g.op("Add", scores, g.op("Constant", value_t=causal_mask))
               probabilities = g.op("Softmax", scores, axis_i=-1)
