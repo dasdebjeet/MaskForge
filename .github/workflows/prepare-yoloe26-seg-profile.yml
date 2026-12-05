@@ -28,6 +28,9 @@ jobs:
     name: Export and validate prompted ONNX profile
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -133,7 +136,7 @@ jobs:
             gh release upload "$tag" yoloe-26n-seg.onnx yoloe-26n-seg-profile.json --clobber
           else
             gh release create "$tag" yoloe-26n-seg.onnx yoloe-26n-seg-profile.json \
-              --target development \
+              --target "$GITHUB_REF_NAME" \
               --title "YOLOE-26n-seg prompted ONNX profile" \
               --notes "Static ONNX profile exported from the official YOLOE-26n-seg checkpoint. Text embeddings are baked into the model; changing the prompt list requires re-export. AGPL-3.0."
           fi
