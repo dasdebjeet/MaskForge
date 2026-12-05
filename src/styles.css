@@ -5778,3 +5778,52 @@ body {
   .sam2-model-picker { gap:6px; padding:9px; }
   .sam2-model-select { min-height:35px; font-size:9px; }
 }
+
+
+/* YOLOE static class prompt test */
+.sam2-yolo-prompt-controls {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid var(--studio-border, #303640);
+  border-radius: 10px;
+  background: var(--studio-panel, #171c23);
+}
+.sam2-yolo-prompt-controls > label {
+  color: var(--studio-muted, #9aa4b2);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .09em;
+}
+.sam2-yolo-prompt-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--studio-border, #303640);
+  border-radius: 7px;
+  padding: 10px 11px;
+  color: var(--studio-text, #edf1f5);
+  background: var(--studio-input, #10151b);
+  font: inherit;
+  outline: none;
+}
+.sam2-yolo-prompt-input:focus {
+  border-color: var(--studio-accent, #7b9cff);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--studio-accent, #7b9cff) 18%, transparent);
+}
+.sam2-yolo-prompt-controls > p {
+  margin: 0;
+  color: var(--studio-muted, #9aa4b2);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.sam2-yolo-prompt-results {
+  display: grid;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sam2-yolo-prompt-results .is-supported { color: #8fcea7; }
+.sam2-yolo-prompt-results .is-unsupported { color: #e5a36f; }
