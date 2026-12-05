@@ -30,7 +30,7 @@ export type ModelManifest = {
     version: string;
     source: "github-release";
     runtime: "onnx";
-    release: { tag: string; url: string };
+    release: { tag: string; url: string }; dynamicRelease?: { tag: string; url: string };
     assets: { webgpu?: string[]; wasmEncoderParts?: string[]; wasmDecoder?: string; default?: string; profile?: string; dynamicProfile?: string };
     license: string;
   }>;
