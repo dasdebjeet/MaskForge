@@ -178,6 +178,31 @@ jobs:
           test "$(stat -c%s "$directory/$asset")" -gt 5000000
           du -h "$directory/$asset"
 
+      - name: Prepare same-origin YOLOE-26n-seg model profile
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          directory="public/models/yoloe-26n-seg"
+          asset="$(jq -r '.models["yoloe-26n-seg"].assets.default' public/models/manifest.json)"
+          profile="$(jq -r '.models["yoloe-26n-seg"].assets.profile' public/models/manifest.json)"
+          tag="$(jq -r '.models["yoloe-26n-seg"].release.tag' public/models/manifest.json)"
+          mkdir -p "$directory"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "::warning::YOLOE-26n-seg release is not published yet; skipping its Pages mirror."
+            exit 0
+          fi
+          if [[ ! -s "$directory/$asset" || ! -s "$directory/$profile" ]]; then
+            echo "Fetching YOLOE-26n-seg model and prompt profile from the canonical MaskForge Release"
+            gh release download "$tag" --pattern "$asset" --pattern "$profile" --dir "$directory" --clobber
+          fi
+          test -s "$directory/$asset"
+          test -s "$directory/$profile"
+          test "$(stat -c%s "$directory/$asset")" -gt 5000000
+          jq -e '.model == "yoloe-26n-seg" and (.prompts | length > 0) and .promptMode == "text-embeddings-baked-at-export"' "$directory/$profile"
+          du -h "$directory"/*
+
       - name: Select Pages environment
         id: pages
         shell: bash
