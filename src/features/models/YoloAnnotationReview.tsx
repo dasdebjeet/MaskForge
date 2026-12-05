@@ -4,6 +4,7 @@ import { AlertCircle, Check, Play } from "lucide-react";
 import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
+import { appConfig, getModelManifest } from "../../config/appConfig";
 
 type WorkerCandidate = {
   query: number;
@@ -59,12 +60,13 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
   const pending = useRef(new Map<number, { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void; timer: number }>());
   const [modelReady, setModelReady] = useState(false);
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
-  const [threshold, setThreshold] = useState(0.35);
+  const [threshold, setThreshold] = useState(appConfig.yolo.confidenceThreshold);
   const [status, setStatus] = useState("Preparing the hosted YOLO26-seg model…");
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
+  const modelVersionRef = useRef("v1");
 
   const refresh = useCallback(async () => {
     try { setCandidates(await getPredictionCandidates(image.id, projectId)); }
@@ -123,9 +125,16 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
     setModelReady(false);
     setStatus("Downloading hosted YOLO26-seg ONNX weights…");
     try {
+      const manifest = await getModelManifest();
+      const model = manifest.models["yolo26n-seg"];
+      const asset = model?.assets.default;
+      if (model) modelVersionRef.current = model.version;
+      if (!model || !asset || model.source !== "github-release" || model.runtime !== "onnx") {
+        throw new Error("The YOLO26-seg entry is missing or invalid in the model manifest.");
+      }
       const modelBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
-      const modelUrl = `${modelBase}models/yolo26n-seg/yolo26n-seg.onnx`;
-      const response = await fetch(modelUrl);
+      const modelUrl = new URL(`models/yolo26n-seg/${asset}`, new URL(modelBase, window.location.origin)).toString();
+      const response = await fetch(modelUrl, { cache: appConfig.modelCache });
       if (!response.ok) throw new Error(`Hosted YOLO model could not be fetched (HTTP ${response.status}).`);
       const buffer = await response.arrayBuffer();
       if (!buffer.byteLength) throw new Error("The hosted YOLO model file is empty.");
@@ -156,7 +165,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
         const candidate: PredictionCandidate = {
           id: crypto.randomUUID(), projectId, imageId: image.id,
           modelId: "yolo-seg-local", modelName: "Ultralytics YOLO26 Seg (local ONNX)",
-          modelVersion: "YOLO26-seg-nms-free", runtime,
+          modelVersion: `${modelVersionRef.current}-nms-free`, runtime,
           prediction: {
             id: crypto.randomUUID(), task: "instance-segmentation",
             mask: { width: image.width, height: image.height, data: result.mask },
