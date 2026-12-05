@@ -236,11 +236,11 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <div className="sam2-model-picker" aria-label="AI Assist model selection">
           <div className="sam2-section-heading">
             <label className="sam2-toolkit-kicker" htmlFor="sam2-model-select">SEGMENTATION MODEL</label>
-            <span className="sam2-section-meta">{registeredInteractiveModels.length} AVAILABLE</span>
+            <span className="sam2-section-meta">{registeredInteractiveModels.length + 3} AVAILABLE</span>
           </div>
           <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
             {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name} · Active</option>)}
-            <option value="sam3" disabled>SAM 3 · Not integrated yet</option>
+            <option value="sam3" disabled>SAM 3 · Browser integration pending</option>
             <option value="yolo-seg">YOLO26 Seg · AGPL-3.0 · Experimental</option>
             <option value="yoloe-26n-seg">YOLOE-26n-seg · AGPL-3.0 · Static text profile</option>
             <option value="yolo11n-seg">YOLO11n-seg · AGPL-3.0 · Experimental</option>
