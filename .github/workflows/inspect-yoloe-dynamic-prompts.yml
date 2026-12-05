@@ -164,7 +164,7 @@ jobs:
                   output_names=["detections", "prototypes"],
                   dynamic_axes={
                       "text_embeddings": {1: "num_prompts"},
-                      "detections": {1: "dynamic_detection_channels"},
+                      "detections": {2: "dynamic_detection_channels"},
                   },
                   do_constant_folding=True,
                   dynamo=False,
