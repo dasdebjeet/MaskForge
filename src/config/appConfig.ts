@@ -6,7 +6,7 @@ function readNumber(value: string | undefined, fallback: number, min: number, ma
 }
 
 const runtimeVersion = import.meta.env.VITE_ONNX_RUNTIME_VERSION?.trim() || "1.22.0";
-const runtimeCdn = (import.meta.env.VITE_ONNX_RUNTIME_CDN?.trim() || "https://cdn.jsdelivr.net/npm/onnxruntime-web").replace(/\\/$/, "");
+const runtimeCdn = (import.meta.env.VITE_ONNX_RUNTIME_CDN?.trim() || "https://cdn.jsdelivr.net/npm/onnxruntime-web").replace(/\/$/, "");
 
 /** Central defaults shared by browser features. VITE_* values are public build-time configuration. */
 export const appConfig = {
