@@ -137,7 +137,6 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   }
   const protoHeight = protoTensor.dims[2];
   const protoWidth = protoTensor.dims[3];
-  const normalizedRows: Float32Array[] = [];
   const selected: Array<{ query: number; classIndex: number; score: number; values: Float32Array }> = [];
   if (outputContract === "yolo11-raw") {
     const count = rowsTensor.dims[2];
