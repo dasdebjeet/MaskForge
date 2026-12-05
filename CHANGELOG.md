@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add SAM 3 to the planned model evaluation list for text, exemplar and visual-prompt concept segmentation; keep it unavailable until checkpoint access, Meta SAM License review and browser inference validation are complete.
 - Remove the non-working RF-DETR Seg option, its ONNX worker and review component, and its model-catalog entry from AI Assist.
 - Limit planned model additions to YOLOE-26n-seg and FastSAM-s, pending browser-inference and licensing validation.
 - Move the single-image raster-mask editing controls into the floating AI Assist toolkit under a dedicated Raster Mask Editing section, removing the separate canvas toolbar.
