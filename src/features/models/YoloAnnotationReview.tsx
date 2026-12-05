@@ -174,25 +174,28 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
           || profile.embeddingDimension !== 512 || profile.maxPrompts !== 80) {
           throw new Error("The hosted YOLOE dynamic runtime profile is invalid or incompatible.");
         }
-        const [detectorResponse, tokenizerResponse, ...encoderResponses] = await Promise.all([
+        const [detectorResponse, tokenizerResponse] = await Promise.all([
           fetchAsset(profile.detector),
           fetchAsset(profile.tokenizer),
-          ...profile.textEncoderParts.map(fetchAsset),
         ]);
-        const [detectorBuffer, tokenizer, encoderParts] = await Promise.all([
+        const [detectorBuffer, tokenizer] = await Promise.all([
           detectorResponse.arrayBuffer(),
           tokenizerResponse.json(),
-          Promise.all(encoderResponses.map(response => response.arrayBuffer())),
         ]);
-        const receivedBytes = encoderParts.reduce((total, part) => total + part.byteLength, 0);
-        if (receivedBytes !== profile.textEncoderBytes) {
-          throw new Error(`MobileCLIP2 encoder download is incomplete (${receivedBytes}/${profile.textEncoderBytes} bytes).`);
-        }
         const encoderBytes = new Uint8Array(profile.textEncoderBytes);
         let encoderOffset = 0;
-        for (const part of encoderParts) {
+        for (let index = 0; index < profile.textEncoderParts.length; index += 1) {
+          const partResponse = await fetchAsset(profile.textEncoderParts[index]);
+          const part = await partResponse.arrayBuffer();
+          if (encoderOffset + part.byteLength > profile.textEncoderBytes) {
+            throw new Error("A MobileCLIP2 encoder part is larger than the declared model size.");
+          }
           encoderBytes.set(new Uint8Array(part), encoderOffset);
           encoderOffset += part.byteLength;
+          setStatus(`Downloading MobileCLIP2 text encoder · part ${index + 1}/${profile.textEncoderParts.length}`);
+        }
+        if (encoderOffset !== profile.textEncoderBytes) {
+          throw new Error(`MobileCLIP2 encoder download is incomplete (${encoderOffset}/${profile.textEncoderBytes} bytes).`);
         }
         if (!detectorBuffer.byteLength || !encoderBytes.byteLength) throw new Error("A YOLOE dynamic model asset is empty.");
         setModelClassNames([]);
