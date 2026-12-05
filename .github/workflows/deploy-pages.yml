@@ -203,6 +203,56 @@ jobs:
           jq -e '.model == "yoloe-26n-seg" and (.prompts | length > 0) and .promptMode == "text-embeddings-baked-at-export"' "$directory/$profile"
           du -h "$directory"/*
 
+      - name: Cache YOLOE dynamic text runtime assets
+        uses: actions/cache@v4
+        with:
+          path: public/models/yoloe-26n-seg/
+          key: yoloe-dynamic-runtime-${{ hashFiles('public/models/manifest.json') }}
+
+      - name: Prepare same-origin YOLOE dynamic text runtime
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          directory="public/models/yoloe-26n-seg"
+          tag="$(jq -r '.models["yoloe-26n-seg"].dynamicRelease.tag // empty' public/models/manifest.json)"
+          profile_asset="$(jq -r '.models["yoloe-26n-seg"].assets.dynamicProfile // empty' public/models/manifest.json)"
+          mkdir -p "$directory"
+          if [[ -z "$tag" || -z "$profile_asset" ]] || ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "::warning::YOLOE dynamic runtime release is not published yet; the static 80-class profile remains available."
+            exit 0
+          fi
+
+          if [[ ! -s "$directory/$profile_asset" ]]; then
+            gh release download "$tag" --pattern "$profile_asset" --dir "$directory" --clobber
+          fi
+          detector="$(jq -r '.detector' "$directory/$profile_asset")"
+          tokenizer="$(jq -r '.tokenizer' "$directory/$profile_asset")"
+          mapfile -t encoder_parts < <(jq -r '.textEncoderParts[]' "$directory/$profile_asset")
+          if [[ -z "$detector" || -z "$tokenizer" || "${#encoder_parts[@]}" -lt 1 ]]; then
+            echo "Invalid YOLOE dynamic runtime profile."
+            exit 1
+          fi
+
+          for asset in "$detector" "$tokenizer" "${encoder_parts[@]}"; do
+            if [[ ! -s "$directory/$asset" ]]; then
+              echo "Fetching YOLOE dynamic runtime asset $asset"
+              gh release download "$tag" --pattern "$asset" --dir "$directory" --clobber
+            fi
+            test -s "$directory/$asset"
+            test "$(stat -c%s "$directory/$asset")" -lt 100000000
+          done
+          test "$(stat -c%s "$directory/$detector")" -gt 5000000
+          jq -e '.model == "yoloe-26n-seg" and .promptMode == "dynamic-mobileclip2-text-embeddings" and .contextLength == 77 and .embeddingDimension == 512 and (.textEncoderParts | length > 0)' "$directory/$profile_asset"
+          actual_encoder_bytes=0
+          for asset in "${encoder_parts[@]}"; do
+            actual_encoder_bytes=$((actual_encoder_bytes + $(stat -c%s "$directory/$asset")))
+          done
+          expected_encoder_bytes="$(jq -r '.textEncoderBytes' "$directory/$profile_asset")"
+          test "$actual_encoder_bytes" -eq "$expected_encoder_bytes"
+          du -h "$directory"/*
+
       - name: Select Pages environment
         id: pages
         shell: bash
