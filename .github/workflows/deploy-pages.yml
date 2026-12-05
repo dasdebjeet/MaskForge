@@ -98,6 +98,56 @@ jobs:
           total_encoder_bytes=$(($(stat -c%s "$directory/vision_encoder.onnx.part-000") + $(stat -c%s "$directory/vision_encoder.onnx.part-001")))
           test "$total_encoder_bytes" -gt 100000000
           du -h "$directory"/*
+      - name: Cache YOLO26n-seg model asset
+        uses: actions/cache@v4
+        with:
+          path: public/models/yolo26n-seg/
+          key: yolo26n-seg-onnx-v1
+
+      - name: Prepare same-origin YOLO26n-seg model asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          directory="public/models/yolo26n-seg"
+          model="$directory/yolo26n-seg.onnx"
+          asset="yolo26n-seg.onnx"
+          tag="yolo26n-seg-onnx-v1"
+          # Bootstrap the Release once from the already-validated ONNX artifact
+          # in the pre-migration development commit. Thereafter Releases are
+          # canonical and Pages receives a same-origin mirror.
+          source="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/5bfaa2ac4231010b4d628a60f7df44912485ca65/public/models/yolo26n-seg/yolo26n-seg.onnx"
+          mkdir -p "$directory"
+
+          release_assets="$(gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          if ! grep -Fxq "$asset" <<< "$release_assets"; then
+            tmp_dir="$(mktemp -d)"
+            tmp_model="$tmp_dir/$asset"
+            trap 'rm -rf "$tmp_dir"' EXIT
+            echo "Publishing the validated YOLO26n-seg ONNX artifact to the pinned Release"
+            curl --fail --location --retry 3 --retry-delay 2 "$source" --output "$tmp_model"
+            test "$(stat -c%s "$tmp_model")" -eq 11219178
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$tmp_model" --clobber
+            else
+              gh release create "$tag" "$tmp_model" \
+                --title "YOLO26n-seg ONNX weights" \
+                --notes "Pinned MaskForge YOLO26n-seg NMS-free ONNX export. Used for browser-side ONNX Runtime inference; no inference API is involved."
+            fi
+            rm -rf "$tmp_dir"
+            trap - EXIT
+          fi
+
+          if [[ ! -s "$model" ]] || [[ "$(stat -c%s "$model")" -ne 11219178 ]]; then
+            rm -f "$model"
+            echo "Fetching YOLO26n-seg from the canonical MaskForge Release"
+            gh release download "$tag" --pattern "$asset" --dir "$directory" --clobber
+          fi
+          test -s "$model"
+          test "$(stat -c%s "$model")" -eq 11219178
+          du -h "$model"
+
       - name: Select Pages environment
         id: pages
         shell: bash
