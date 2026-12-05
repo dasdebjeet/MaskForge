@@ -132,6 +132,10 @@ jobs:
 
           model = YOLOE("yoloe-26n-seg.pt")
           model.model.eval()
+          # This is an inference-only export. Disable parameter gradients so
+          # inference-mode text embeddings are never saved for autograd.
+          for parameter in model.model.parameters():
+              parameter.requires_grad_(False)
           device = next(model.model.parameters()).device
 
           class DynamicPromptYOLOE(torch.nn.Module):
@@ -139,7 +143,8 @@ jobs:
                   super().__init__()
                   self.wrapped = wrapped
               def forward(self, images, text_embeddings):
-                  return self.wrapped.predict(images, tpe=text_embeddings)
+                  with torch.no_grad():
+                      return self.wrapped.predict(images, tpe=text_embeddings)
 
           wrapper = DynamicPromptYOLOE(model.model).eval()
           image = torch.zeros(1, 3, 640, 640, device=device)
@@ -149,20 +154,21 @@ jobs:
               raise SystemExit(f"Unexpected raw text embedding shape: {tuple(raw_embeddings.shape)}")
 
           output_path = Path("yoloe-dynamic-prompt.onnx")
-          torch.onnx.export(
-              wrapper,
-              (image, raw_embeddings),
-              str(output_path),
-              opset_version=17,
-              input_names=["images", "text_embeddings"],
-              output_names=["detections", "prototypes"],
-              dynamic_axes={
-                  "text_embeddings": {1: "num_prompts"},
-                  "detections": {1: "dynamic_detection_channels"},
-              },
-              do_constant_folding=True,
-              dynamo=False,
-          )
+          with torch.no_grad():
+              torch.onnx.export(
+                  wrapper,
+                  (image, raw_embeddings),
+                  str(output_path),
+                  opset_version=17,
+                  input_names=["images", "text_embeddings"],
+                  output_names=["detections", "prototypes"],
+                  dynamic_axes={
+                      "text_embeddings": {1: "num_prompts"},
+                      "detections": {1: "dynamic_detection_channels"},
+                  },
+                  do_constant_folding=True,
+                  dynamo=False,
+              )
           graph = onnx.load(str(output_path))
           onnx.checker.check_model(graph)
           session = ort.InferenceSession(str(output_path), providers=["CPUExecutionProvider"])
