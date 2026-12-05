@@ -22,14 +22,20 @@ type WorkerMessage =
   | { id: number; type: "decode"; points: PromptPoint[]; box: PromptBox | null; width: number; height: number }
   | { id: number; type: "dispose" };
 
-const ORT_VERSION = "1.22.0";
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
-// Both production and development previews load weights from one same-origin Pages path.
-const MODEL_BASE = `${import.meta.env.BASE_URL.replace(/dev\/$/, "")}models/sam2.1-tiny/`;
-const MODEL_FILES = {
-  webgpu: ["vision_encoder_fp16.onnx", "prompt_encoder_mask_decoder_fp16.onnx"],
-  wasm: ["vision_encoder.onnx", "prompt_encoder_mask_decoder.onnx"],
-} as const;
+const ORT_BASE = appConfig.onnxRuntime.baseUrl;
+const MODEL_BASE = new URL("models/sam2.1-tiny/", new URL(import.meta.env.BASE_URL.replace(/dev\/$/, ""), self.location.origin)).toString();
+const MANIFEST_URL = new URL(appConfig.modelManifestUrl.replace(/^\//, ""), new URL(import.meta.env.BASE_URL.replace(/dev\/$/, ""), self.location.origin)).toString();
+type SamModelAssets = { webgpu: string[]; wasmEncoderParts: string[]; wasmDecoder: string };
+async function loadModelAssets(): Promise<SamModelAssets> {
+  const response = await fetch(MANIFEST_URL, { cache: appConfig.modelCache });
+  if (!response.ok) throw new Error(`Model manifest request failed (${response.status}).`);
+  const manifest = await response.json() as { models?: Record<string, { assets?: Partial<SamModelAssets> }> };
+  const assets = manifest.models?.["sam2.1-tiny"]?.assets;
+  if (!assets?.webgpu?.length || assets.webgpu.length !== 2 || !assets.wasmEncoderParts?.length || !assets.wasmDecoder) {
+    throw new Error("The SAM 2.1 Tiny model manifest is incomplete.");
+  }
+  return assets as SamModelAssets;
+}
 const MODEL_INPUT_SIZE = 1024;
 const MASK_SIZE = 256;
 
