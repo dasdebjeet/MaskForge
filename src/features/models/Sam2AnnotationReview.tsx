@@ -4,7 +4,6 @@ import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, upd
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 import { sam21InteractiveProvider, type Sam21WorkerReply } from "./sam21Adapter";
-import { RfdetrAnnotationReview } from "./RfdetrAnnotationReview";
 import { YoloAnnotationReview } from "./YoloAnnotationReview";
 import { getInteractiveModelProvider, listInteractiveModelProviders, registerInteractiveModelProvider } from "./modelRegistry";
 
@@ -24,10 +23,9 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [selectedModelId, setSelectedModelId] = useState(DEFAULT_INTERACTIVE_MODEL_ID);
   const activeProvider = getInteractiveModelProvider(selectedModelId) ?? sam21InteractiveProvider;
   const activeModel = activeProvider.descriptor;
-  const isRfdetrSelected = selectedModelId === "rf-detr-seg";
   const isYoloSelected = selectedModelId === "yolo-seg";
   const isYolo11Selected = selectedModelId === "yolo11n-seg";
-  const isBatchModelSelected = isRfdetrSelected || isYoloSelected || isYolo11Selected;
+  const isBatchModelSelected = isYoloSelected || isYolo11Selected;
   const promptCapabilities = activeModel.capabilities;
   const availablePromptModes = ([
     ...(promptCapabilities.positivePoint ? ["positive" as const] : []),
@@ -173,7 +171,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     {!embedded && <div className="sam2-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
     {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${isYolo11Selected ? "YOLO11 Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name} assisted annotation`} className={embedded ? "sam2-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: embedded ? "hidden" : "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
       <header className={embedded ? "sam2-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {isRfdetrSelected ? "RF-DETR Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name}</span></strong><small>Single-image segmentation workspace</small></div></div>
+        <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {isYoloSelected ? "YOLO26 Seg" : activeModel.name}</span></strong><small>Single-image segmentation workspace</small></div></div>
         <div className="sam2-toolkit-head-actions">
           {embedded && <button className="sam2-toolkit-help" type="button" onClick={() => setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16} /></button>}
           <button className="sam2-toolkit-close" onClick={() => setOpen(false)} aria-label="Close AI Assist"><X size={16} /></button>
@@ -242,13 +240,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
             {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name} · Active</option>)}
             <option value="sam3" disabled>SAM 3 · Not integrated yet</option>
-            <option value="rf-detr-seg" disabled>RF-DETR Seg · Disabled pending validation</option>
             <option value="yolo-seg">YOLO26 Seg · AGPL-3.0 · Experimental</option>
             <option value="yolo11n-seg">YOLO11n-seg · AGPL-3.0 · Experimental</option>
           </select>
-          <p id="sam2-model-availability" className="sam2-model-availability">{isRfdetrSelected ? "RF-DETR is temporarily disabled pending output validation." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
+          <p id="sam2-model-availability" className="sam2-model-availability">{isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
         </div>
-        {isRfdetrSelected ? <RfdetrAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYoloSelected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYolo11Selected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" /> : <>
+        {isYoloSelected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYolo11Selected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" /> : <>
         <div className="sam2-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>

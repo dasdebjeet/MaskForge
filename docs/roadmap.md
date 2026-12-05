@@ -121,8 +121,8 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Define an architecture-neutral model provider contract, prediction types, raster-mask transport, and adapter lifecycle.
 - [x] Add a model registry that verifies code, weights, training-data and runtime evidence; permissive adapters are the default and reviewed copyleft adapters require explicit opt-in.
 - [x] Document model licensing policy, candidate evaluation gates, runtime boundaries, and lossless mask requirements.
-- [ ] Verify exact RF-DETR Seg and SAM 2 checkpoint/data/runtime licenses before enabling either integration.
-- [ ] Benchmark RF-DETR Seg for class-aware automatic instance masks and SAM 2 for point/box-prompted interactive masks.
+- [ ] Verify exact SAM 2 checkpoint/data/runtime licenses before enabling additional integrations.
+- [x] Validate the existing SAM 2.1 and YOLO26/YOLO11 browser inference paths; keep RF-DETR Seg out of the model shortlist after unsuccessful integration validation.
 - [x] Add a repeatable adapter-level benchmark harness for initialization, inference latency, throughput, and output validation.
 - [ ] Evaluate ONNX Runtime Web, WebGPU/WASM operator coverage, worker isolation, and model memory/latency.
 - [ ] Implement and test browser inference adapters for the selected eligible checkpoints.
