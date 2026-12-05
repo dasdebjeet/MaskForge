@@ -16,6 +16,17 @@
       },
       "license": "Apache-2.0"
     },
+    "yolo11n-seg": {
+      "version": "v1",
+      "source": "github-release",
+      "runtime": "onnx",
+      "release": {
+        "tag": "yolo11n-seg-onnx-v1",
+        "url": "https://github.com/dasdebjeet/maskforge/releases/tag/yolo11n-seg-onnx-v1"
+      },
+      "assets": { "default": "yolo11n-seg.onnx" },
+      "license": "AGPL-3.0"
+    },
     "yolo26n-seg": {
       "version": "v1",
       "source": "github-release",

@@ -150,6 +150,34 @@ jobs:
           test "$(stat -c%s "$model")" -eq 11219178
           du -h "$model"
 
+      - name: Cache YOLO11n-seg model asset
+        uses: actions/cache@v4
+        with:
+          path: public/models/yolo11n-seg/
+          key: yolo11n-seg-onnx-${{ hashFiles('public/models/manifest.json') }}
+
+      - name: Prepare same-origin YOLO11n-seg model asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          directory="public/models/yolo11n-seg"
+          asset="$(jq -r '.models["yolo11n-seg"].assets.default' public/models/manifest.json)"
+          tag="$(jq -r '.models["yolo11n-seg"].release.tag' public/models/manifest.json)"
+          mkdir -p "$directory"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "::warning::YOLO11n-seg release is not published yet; skipping its Pages mirror. Run the Prepare YOLO11n-seg Weights workflow and redeploy."
+            exit 0
+          fi
+          if [[ ! -s "$directory/$asset" ]]; then
+            echo "Fetching YOLO11n-seg from the canonical MaskForge Release"
+            gh release download "$tag" --pattern "$asset" --dir "$directory" --clobber
+          fi
+          test -s "$directory/$asset"
+          test "$(stat -c%s "$directory/$asset")" -gt 5000000
+          du -h "$directory/$asset"
+
       - name: Select Pages environment
         id: pages
         shell: bash

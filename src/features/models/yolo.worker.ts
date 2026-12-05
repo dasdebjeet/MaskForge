@@ -28,6 +28,7 @@ type Candidate = {
 let ort: OrtLike | null = null;
 let session: SessionLike | null = null;
 let backend: Backend | null = null;
+let outputContract: "yolo26-nms-free" | "yolo11-raw" | null = null;
 let inputName = "";
 let inputWidth = 0;
 let inputHeight = 0;
@@ -71,16 +72,19 @@ async function initialize(id: number, model: ArrayBuffer) {
       if (next.outputNames.length < 2) throw new Error("Unsupported YOLO segmentation export: expected detection rows and mask prototypes.");
       const sample = await next.run({ [name]: new runtime.Tensor("float32", new Float32Array(3 * height * width), [1, 3, height, width]) });
       const outputs = Object.values(sample);
-      const rows = outputs.find(value => value.dims.length === 3 && value.dims[0] === 1 && value.dims[2] === 38);
+      const rows = outputs.find(value => value.dims.length === 3 && value.dims[0] === 1
+        && (value.dims[2] === 38 || value.dims[1] === 116));
       const proto = outputs.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
-      if (!rows || !proto || !(rows.data instanceof Float32Array) || !(proto.data instanceof Float32Array)) throw new Error("Unsupported output contract. This adapter currently requires YOLO26-seg exported with nms=False: detections [1,N,38] and prototypes [1,32,H,W].");
+      if (!rows || !proto || !(rows.data instanceof Float32Array) || !(proto.data instanceof Float32Array)) throw new Error("Unsupported segmentation output. Expected YOLO26 [1,N,38] or YOLO11 [1,116,N] plus [1,32,H,W] prototypes.");
+      const detectedContract = rows.dims[2] === 38 ? "yolo26-nms-free" : "yolo11-raw";
       session = next;
       next = null;
       inputName = name;
       inputHeight = height;
       inputWidth = width;
       backend = candidate;
-      reply(id, "ready", { backend: candidate, inputWidth, inputHeight, contract: "yolo26-seg-nms-free" });
+      outputContract = detectedContract;
+      reply(id, "ready", { backend: candidate, inputWidth, inputHeight, contract: detectedContract });
       return;
     } catch (error) {
       if (next) { try { await next.release(); } catch { /* ignore failed-session cleanup */ } }
@@ -122,32 +126,73 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   }
   const output = await session.run({ [inputName]: new ort.Tensor("float32", input, [1, 3, inputHeight, inputWidth]) });
   const tensors = Object.values(output);
-  const rowsTensor = tensors.find(value => value.dims.length === 3 && value.dims[0] === 1 && value.dims[2] === 38);
+  const rowsTensor = tensors.find(value => value.dims.length === 3 && value.dims[0] === 1
+    && (outputContract === "yolo11-raw" ? value.dims[1] === 116 : value.dims[2] === 38));
   const protoTensor = tensors.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
   const rows = rowsTensor?.data as Float32Array | undefined;
   const protos = protoTensor?.data as Float32Array | undefined;
   if (!rows || !protos || !rowsTensor || !protoTensor || !(rowsTensor.data instanceof Float32Array) || !(protoTensor.data instanceof Float32Array)) {
     bitmap.close();
-    throw new Error("YOLO output tensors changed after initialization; expected [1,N,38] and [1,32,H,W].");
+    throw new Error("YOLO output tensors changed after initialization; expected the selected model output contract and [1,32,H,W] prototypes.");
   }
-  const count = rowsTensor.dims[1];
   const protoHeight = protoTensor.dims[2];
   const protoWidth = protoTensor.dims[3];
-  const selected: Array<{ query: number; classIndex: number; score: number }> = [];
-  for (let query = 0; query < count; query++) {
-    const offset = query * 38;
-    const score = rows[offset + 4];
-    const classIndex = Math.round(rows[offset + 5]);
-    if (Number.isFinite(score) && score >= threshold && Number.isFinite(classIndex) && classIndex >= 0) {
-      selected.push({ query, classIndex, score });
+  const selected: Array<{ query: number; classIndex: number; score: number; values: Float32Array }> = [];
+  if (outputContract === "yolo11-raw") {
+    const count = rowsTensor.dims[2];
+    const classCount = rowsTensor.dims[1] - 4 - 32;
+    if (classCount < 1) throw new Error("YOLO11 output does not contain class scores and 32 mask coefficients.");
+    for (let query = 0; query < count; query++) {
+      const value = new Float32Array(38);
+      const read = (channel: number) => rows[channel * count + query];
+      const cx = read(0), cy = read(1), width = read(2), height = read(3);
+      let classIndex = -1, score = -Infinity;
+      for (let cls = 0; cls < classCount; cls++) {
+        const candidateScore = read(4 + cls);
+        if (candidateScore > score) { score = candidateScore; classIndex = cls; }
+      }
+      value[0] = cx - width / 2; value[1] = cy - height / 2;
+      value[2] = cx + width / 2; value[3] = cy + height / 2;
+      value[4] = score; value[5] = classIndex;
+      for (let channel = 0; channel < 32; channel++) value[6 + channel] = read(4 + classCount + channel);
+      if (Number.isFinite(score) && score >= threshold && width > 0 && height > 0) {
+        selected.push({ query, classIndex, score, values: value });
+      }
     }
+    selected.sort((a, b) => b.score - a.score);
+    const kept: typeof selected = [];
+    const iouThreshold = 0.45;
+    const iou = (a: Float32Array, b: Float32Array) => {
+      const left = Math.max(a[0], b[0]), top = Math.max(a[1], b[1]);
+      const right = Math.min(a[2], b[2]), bottom = Math.min(a[3], b[3]);
+      const intersection = Math.max(0, right - left) * Math.max(0, bottom - top);
+      const areaA = Math.max(0, a[2] - a[0]) * Math.max(0, a[3] - a[1]);
+      const areaB = Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+      return intersection / Math.max(1e-6, areaA + areaB - intersection);
+    };
+    for (const item of selected) {
+      if (kept.some(existing => existing.classIndex === item.classIndex && iou(existing.values, item.values) > iouThreshold)) continue;
+      kept.push(item);
+      if (kept.length >= appConfig.yolo.maxCandidates) break;
+    }
+    selected.splice(0, selected.length, ...kept);
+  } else {
+    const count = rowsTensor.dims[1];
+    for (let query = 0; query < count; query++) {
+      const offset = query * 38;
+      const values = rows.slice(offset, offset + 38);
+      const score = values[4], classIndex = Math.round(values[5]);
+      if (Number.isFinite(score) && score >= threshold && Number.isFinite(classIndex) && classIndex >= 0) {
+        selected.push({ query, classIndex, score, values });
+      }
+    }
+    selected.sort((a, b) => b.score - a.score);
   }
-  selected.sort((a, b) => b.score - a.score);
   const candidates: Candidate[] = [];
   for (const item of selected.slice(0, appConfig.yolo.maxCandidates)) {
-    const rowOffset = item.query * 38;
-    const x1m = rows[rowOffset], y1m = rows[rowOffset + 1];
-    const x2m = rows[rowOffset + 2], y2m = rows[rowOffset + 3];
+    const row = item.values;
+    const x1m = row[0], y1m = row[1];
+    const x2m = row[2], y2m = row[3];
     if (![x1m, y1m, x2m, y2m].every(Number.isFinite) || x2m <= x1m || y2m <= y1m) continue;
     const x1 = Math.max(0, Math.min(bitmap.width, (x1m - padX) / scale));
     const y1 = Math.max(0, Math.min(bitmap.height, (y1m - padY) / scale));
@@ -159,7 +204,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
       let value = 0;
       const p = py * protoWidth + px;
       for (let channel = 0; channel < 32; channel++) {
-        value += rows[rowOffset + 6 + channel] * protos[channel * protoWidth * protoHeight + p];
+        value += row[6 + channel] * protos[channel * protoWidth * protoHeight + p];
       }
       protoLogits[p] = sigmoid(value);
     }
@@ -195,7 +240,7 @@ scope.onmessage = event => {
     try {
       if (message.type === "init") await initialize(message.id, message.model);
       else if (message.type === "predict") await predict(message.id, message.bitmap, message.threshold);
-      else if (message.type === "dispose") { await session?.release(); session = null; reply(message.id, "disposed"); }
+      else if (message.type === "dispose") { await session?.release(); session = null; outputContract = null; reply(message.id, "disposed"); }
     } catch (error) {
       reply(message.id, "error", { message: error instanceof Error ? error.message : String(error), stage: message.type });
     }
