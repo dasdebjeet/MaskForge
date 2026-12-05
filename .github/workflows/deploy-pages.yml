@@ -166,6 +166,10 @@ jobs:
           asset="$(jq -r '.models["yolo11n-seg"].assets.default' public/models/manifest.json)"
           tag="$(jq -r '.models["yolo11n-seg"].release.tag' public/models/manifest.json)"
           mkdir -p "$directory"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "::warning::YOLO11n-seg release is not published yet; skipping its Pages mirror. Run the Prepare YOLO11n-seg Weights workflow and redeploy."
+            exit 0
+          fi
           if [[ ! -s "$directory/$asset" ]]; then
             echo "Fetching YOLO11n-seg from the canonical MaskForge Release"
             gh release download "$tag" --pattern "$asset" --dir "$directory" --clobber
