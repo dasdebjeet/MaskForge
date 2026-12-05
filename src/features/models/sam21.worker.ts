@@ -1,4 +1,4 @@
-type Backend = "webgpu" | "wasm";
+import { appConfig } from "../../config/appConfig";\ntype Backend = "webgpu" | "wasm";
 type OrtTensor = { data: Float32Array | BigInt64Array; dims: number[] };
 type OrtSession = {
   inputNames: string[];
@@ -59,7 +59,7 @@ async function loadOrt(): Promise<OrtModule> {
 }
 
 async function fetchModel(filename: string, id: number, fileIndex: number): Promise<ArrayBuffer> {
-  const response = await fetch(MODEL_BASE + filename, { cache: "force-cache" });
+  const response = await fetch(MODEL_BASE + filename, { cache: appConfig.modelCache });
   if (!response.ok) throw new Error(`SAM model download failed (${response.status}): ${filename}`);
   const reader = response.body?.getReader();
   if (!reader) return response.arrayBuffer();
@@ -113,12 +113,12 @@ async function fetchChunkedModel(parts: readonly string[], id: number): Promise<
   return combined.buffer;
 }
 
-async function createSessions(id: number, selectedBackend: Backend, files: readonly string[]) {
+async function createSessions(id: number, selectedBackend: Backend, assets: SamModelAssets) {
   const runtime = await loadOrt();
   const encoderBuffer = selectedBackend === "wasm"
-    ? await fetchChunkedModel(["vision_encoder.onnx.part-000", "vision_encoder.onnx.part-001"], id)
-    : await fetchModel(files[0], id, 0);
-  const decoderBuffer = await fetchModel(files[1], id, 1);
+    ? await fetchChunkedModel(assets.wasmEncoderParts, id)
+    : await fetchModel(assets.webgpu[0], id, 0);
+  const decoderBuffer = await fetchModel(selectedBackend === "wasm" ? assets.wasmDecoder : assets.webgpu[1], id, 1);
   // WebGPU sessions must be created sequentially to avoid provider initialization races.
   // Keep expected provider-partitioning and constant-folding diagnostics out of the
   // browser console; real session/inference failures still reject and reach the UI.
@@ -137,13 +137,13 @@ async function createSessions(id: number, selectedBackend: Backend, files: reado
 async function initialize(id: number) {
   await releaseSessions();
   const gpuAvailable = typeof navigator !== "undefined" && "gpu" in navigator;
-  const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
+  const assets = await loadModelAssets();\n  const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
     try {
       const files = MODEL_FILES[candidate];
       reply(id, "progress", { bytes: 0, totalBytes: 1, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
-      await createSessions(id, candidate, files);
+      await createSessions(id, candidate, assets);
       reply(id, "ready", { backend: candidate });
       return;
     } catch (error) {
