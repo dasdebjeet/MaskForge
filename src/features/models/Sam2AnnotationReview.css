@@ -607,7 +607,7 @@
 .sam2-yolo-prompt-control textarea {
   width:100%; min-height:54px; resize:vertical; box-sizing:border-box;
   border:1px solid #424953; border-radius:5px; padding:9px 10px;
-  background:#1d2228; color:#e8e5de; font:11px/1.5 inherit;
+  background:#1d2228; color:#e8e5de; font:inherit; font-size:11px; line-height:1.5;
   outline:none;
 }
 .sam2-yolo-prompt-control textarea:focus { border-color:#a66b52; }
