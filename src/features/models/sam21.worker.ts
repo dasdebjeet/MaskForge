@@ -89,7 +89,7 @@ async function fetchModel(filename: string, id: number, fileIndex: number): Prom
 }
 // Static hosts may omit Content-Length, so validate the reconstructed byte count instead.
 async function fetchChunkedModel(parts: readonly string[], id: number): Promise<ArrayBuffer> {
-  const responses = await Promise.all(parts.map(filename => fetch(MODEL_BASE + filename, { cache: "force-cache" })));
+  const responses = await Promise.all(parts.map(filename => fetch(MODEL_BASE + filename, { cache: appConfig.modelCache })));
   const failedIndex = responses.findIndex(response => !response.ok);
   if (failedIndex >= 0) {
     throw new Error(`SAM model download failed (${responses[failedIndex].status}): ${parts[failedIndex]}`);
@@ -137,7 +137,7 @@ async function createSessions(id: number, selectedBackend: Backend, assets: SamM
 async function initialize(id: number) {
   await releaseSessions();
   const gpuAvailable = typeof navigator !== "undefined" && "gpu" in navigator;
-  const assets = await loadModelAssets();\n  const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
+  const assets = await loadModelAssets();\n  const assets = await loadModelAssets();\n  const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
     try {
