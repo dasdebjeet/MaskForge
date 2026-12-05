@@ -2,7 +2,7 @@ name: Inspect YOLOE Dynamic Prompt Export
 
 on:
   push:
-    branches: [feature/yoloe-dynamic-text-prompts]
+    branches: [feature/yoloe-dynamic-text-prompts, feature/yoloe-dynamic-prompt-runtime]
     paths:
       - .github/workflows/inspect-yoloe-dynamic-prompts.yml
   workflow_dispatch:
@@ -116,5 +116,181 @@ jobs:
         with:
           name: yoloe-dynamic-prompt-inspection
           path: yoloe-dynamic-inspection.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Export and test a dynamic-prompt YOLOE graph
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import numpy as np
+          import onnx
+          import onnxruntime as ort
+          import torch
+          from ultralytics import YOLOE
+          from ultralytics.nn.modules.head import YOLOEDetect, YOLOESegment, YOLOESegment26
+
+          # Ultralytics 8.4.0's YOLOEDetect.forward_head reshapes class scores
+          # with self.nc, which becomes a trace-time Python integer. That freezes
+          # the exported graph to the example prompt count. Flatten spatial axes
+          # instead, preserving the runtime prompt axis from the text tensor.
+          def dynamic_prompt_forward_head(self, x, box_head, cls_head, contrastive_head):
+              assert len(x) == 4, f"Expected 3 feature maps plus text embeddings, got {len(x)}"
+              batch = x[0].shape[0]
+              boxes = torch.cat(
+                  [box_head[i](x[i]).reshape(batch, 4 * self.reg_max, -1) for i in range(self.nl)],
+                  dim=-1,
+              )
+              scores = torch.cat(
+                  [contrastive_head[i](cls_head[i](x[i]), x[-1]).flatten(2) for i in range(self.nl)],
+                  dim=-1,
+              )
+              print(f"DYNAMIC YOLOE HEAD text_shape={tuple(x[-1].shape)}")
+              self.nc = x[-1].shape[1]
+              self.no = self.nc + self.reg_max * 4
+              return {"boxes": boxes, "scores": scores, "feats": x[:3]}
+
+          YOLOEDetect.forward_head = dynamic_prompt_forward_head
+
+          # The segmentation subclass overrides forward_head and appends mask
+          # coefficients. Override it explicitly so its inherited detector
+          # path also keeps the runtime prompt dimension instead of reshaping
+          # with a trace-time self.nc value.
+          def dynamic_segment_forward_head(self, x, box_head, cls_head, mask_head, contrastive_head):
+              print(f"DYNAMIC YOLOE SEGMENT HEAD text_shape={tuple(x[-1].shape)}")
+              preds = dynamic_prompt_forward_head(self, x, box_head, cls_head, contrastive_head)
+              batch = x[0].shape[0]
+              preds["mask_coefficient"] = torch.cat(
+                  [mask_head[i](x[i]).reshape(batch, self.nm, -1) for i in range(self.nl)],
+                  dim=2,
+              )
+              return preds
+
+          YOLOESegment.forward_head = dynamic_segment_forward_head
+          YOLOESegment26.forward_head = dynamic_segment_forward_head
+          model = YOLOE("yoloe-26n-seg.pt")
+          print(f"YOLOE segmentation head class: {type(model.model.model[-1]).__name__}")
+          model.model.eval()
+          # Export raw one-to-many scores. The normal end-to-end inference path
+          # applies top-k postprocessing and intentionally returns a fixed
+          # 6+mask-coefficient layout, which cannot expose prompt-count changes.
+          head = model.model.model[-1]
+          # Ultralytics exposes end2end as a read-only property derived from
+          # the one-to-one branch. Remove that inference-only branch so export
+          # returns raw per-class scores instead of fixed-width top-k results.
+          for attribute in ("one2one_cv2", "one2one_cv3", "one2one_cv4", "one2one_cv5"):
+              if hasattr(head, attribute):
+                  delattr(head, attribute)
+          if head.end2end:
+              raise SystemExit("Could not disable the one-to-one postprocessing branch")
+          head.export = True
+          # This is an inference-only export. Disable parameter gradients so
+          # inference-mode text embeddings are never saved for autograd.
+          for parameter in model.model.parameters():
+              parameter.requires_grad_(False)
+          device = next(model.model.parameters()).device
+
+          class DynamicPromptYOLOE(torch.nn.Module):
+              def __init__(self, wrapped):
+                  super().__init__()
+                  self.wrapped = wrapped
+              def forward(self, images, text_embeddings):
+                  with torch.no_grad():
+                      return self.wrapped.predict(images, tpe=text_embeddings)
+
+          wrapper = DynamicPromptYOLOE(model.model).eval()
+          image = torch.zeros(1, 3, 640, 640, device=device)
+          prompts = ["person", "bus"]
+          raw_embeddings = model.model.get_text_pe(prompts, without_reprta=True).to(device)
+          if raw_embeddings.ndim != 3 or raw_embeddings.shape[1:] != (2, 512):
+              raise SystemExit(f"Unexpected raw text embedding shape: {tuple(raw_embeddings.shape)}")
+
+          # Verify the eager PyTorch model first. If this is fixed-width,
+          # the problem is in the model/head path rather than ONNX export.
+          def tensor_outputs(value):
+              if isinstance(value, torch.Tensor):
+                  return [value]
+              if isinstance(value, (tuple, list)):
+                  return [item for child in value for item in tensor_outputs(child)]
+              if isinstance(value, dict):
+                  return [item for child in value.values() for item in tensor_outputs(child)]
+              return []
+
+          for names in (["person", "bus"], ["orange", "banana", "traffic sign"]):
+              eager_embedding = model.model.get_text_pe(names, without_reprta=True).to(device)
+              with torch.no_grad():
+                  eager_result = model.model.predict(image, tpe=eager_embedding)
+              eager_detection = next((item for item in tensor_outputs(eager_result) if item.ndim == 3), None)
+              if eager_detection is None:
+                  raise SystemExit(f"No eager detection tensor for {names}")
+              print(f"EAGER prompts={len(names)} detection_shape={tuple(eager_detection.shape)}")
+              if eager_detection.shape[1] != 4 + len(names) + 32:
+                  raise SystemExit(
+                      f"Eager PyTorch raw scores are not prompt-dynamic for {len(names)} prompts: {tuple(eager_detection.shape)}"
+                  )
+
+          output_path = Path("yoloe-dynamic-prompt.onnx")
+          with torch.no_grad():
+              torch.onnx.export(
+                  wrapper,
+                  (image, raw_embeddings),
+                  str(output_path),
+                  opset_version=17,
+                  input_names=["images", "text_embeddings"],
+                  output_names=["detections", "prototypes"],
+                  dynamic_axes={
+                      "text_embeddings": {1: "num_prompts"},
+                      "detections": {1: "dynamic_detection_channels"},
+                  },
+                  do_constant_folding=True,
+                  dynamo=False,
+              )
+          graph = onnx.load(str(output_path))
+          onnx.checker.check_model(graph)
+          session = ort.InferenceSession(str(output_path), providers=["CPUExecutionProvider"])
+          inputs = {item.name: item for item in session.get_inputs()}
+          if set(inputs) != {"images", "text_embeddings"}:
+              raise SystemExit(f"Unexpected dynamic graph inputs: {list(inputs)}")
+
+          tested = []
+          for names in (["person", "bus"], ["orange", "banana", "traffic sign"]):
+              embedding = model.model.get_text_pe(names, without_reprta=True).cpu().numpy().astype(np.float32)
+              result = session.run(None, {
+                  "images": np.zeros((1, 3, 640, 640), dtype=np.float32),
+                  "text_embeddings": embedding,
+              })
+              detection = next((item for item in result if item.ndim == 3), None)
+              proto = next((item for item in result if item.ndim == 4 and item.shape[1] == 32), None)
+              if detection is None or proto is None:
+                  raise SystemExit(f"Unsupported dynamic segmentation outputs for {names}: {[x.shape for x in result]}")
+              expected = 4 + len(names) + 32
+              # Raw YOLOE segmentation output is [batch, channels, proposals].
+              # Its channel count must grow with the number of text prompts.
+              if detection.shape[1] != expected:
+                  raise SystemExit(
+                      f"Prompt count {len(names)} produced {detection.shape}; expected {expected} channels on axis 1"
+                  )
+              tested.append({"prompts": names, "detection_shape": list(detection.shape), "prototype_shape": list(proto.shape)})
+
+          report = {
+              "status": "dynamic-yolo-graph-verified",
+              "input_names": list(inputs),
+              "text_embedding_shape": ["1", "num_prompts", 512],
+              "tests": tested,
+              "onnx_bytes": output_path.stat().st_size,
+              "note": "This verifies the detector graph only; browser text-tokenizer/encoder export remains a separate required step.",
+          }
+          Path("yoloe-dynamic-graph-report.json").write_text(json.dumps(report, indent=2) + "\\n")
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Upload dynamic graph verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: yoloe-dynamic-graph-verification
+          path: |
+            yoloe-dynamic-prompt.onnx
+            yoloe-dynamic-graph-report.json
           if-no-files-found: error
           retention-days: 14
