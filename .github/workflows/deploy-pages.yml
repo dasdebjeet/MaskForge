@@ -49,7 +49,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: public/models/sam2.1-tiny/
-          key: sam21-onnx-sam2.1-tiny-onnx-v1
+          key: sam21-onnx-sam2.1-tiny-onnx-v2-chunked
 
       - name: Prepare same-origin SAM model assets
         shell: bash
@@ -61,7 +61,6 @@ jobs:
           files=(
             vision_encoder_fp16.onnx
             prompt_encoder_mask_decoder_fp16.onnx
-            vision_encoder.onnx
             prompt_encoder_mask_decoder.onnx
           )
           for file in "${files[@]}"; do
@@ -72,12 +71,33 @@ jobs:
             fi
             test -s "$directory/$file"
           done
+
+          # GitHub rejects individual git blobs above 100 MB. Keep the FP32
+          # encoder as two same-origin pieces and reassemble it in the worker.
+          rm -f "$directory/vision_encoder.onnx"
+          if [[ ! -s "$directory/vision_encoder.onnx.part-000" || ! -s "$directory/vision_encoder.onnx.part-001" ]]; then
+            tmp_encoder="$(mktemp)"
+            trap 'rm -f "$tmp_encoder"' EXIT
+            echo "Fetching FP32 vision encoder for deployment chunking"
+            curl --fail --location --retry 3 --retry-delay 2 \
+              "$base/vision_encoder.onnx" --output "$tmp_encoder"
+            test "$(stat -c%s "$tmp_encoder")" -gt 100000000
+            split --bytes=90m --numeric-suffixes=0 --suffix-length=3 \
+              "$tmp_encoder" "$directory/vision_encoder.onnx.part-"
+            rm -f "$tmp_encoder"
+            trap - EXIT
+          fi
+
           test "$(stat -c%s "$directory/vision_encoder_fp16.onnx")" -gt 50000000
           test "$(stat -c%s "$directory/prompt_encoder_mask_decoder_fp16.onnx")" -gt 5000000
-          test "$(stat -c%s "$directory/vision_encoder.onnx")" -gt 100000000
           test "$(stat -c%s "$directory/prompt_encoder_mask_decoder.onnx")" -gt 10000000
-          du -h "$directory"/*.onnx
-
+          test "$(stat -c%s "$directory/vision_encoder.onnx.part-000")" -gt 50000000
+          test "$(stat -c%s "$directory/vision_encoder.onnx.part-000")" -lt 100000000
+          test "$(stat -c%s "$directory/vision_encoder.onnx.part-001")" -gt 10000000
+          test "$(stat -c%s "$directory/vision_encoder.onnx.part-001")" -lt 100000000
+          total_encoder_bytes=$(($(stat -c%s "$directory/vision_encoder.onnx.part-000") + $(stat -c%s "$directory/vision_encoder.onnx.part-001")))
+          test "$total_encoder_bytes" -gt 100000000
+          du -h "$directory"/*
       - name: Select Pages environment
         id: pages
         shell: bash
