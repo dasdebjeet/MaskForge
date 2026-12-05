@@ -188,9 +188,11 @@ jobs:
               if detection is None or proto is None:
                   raise SystemExit(f"Unsupported dynamic segmentation outputs for {names}: {[x.shape for x in result]}")
               expected = 4 + len(names) + 32
-              if detection.shape[1] != expected:
+              # YOLOE returns detections as [batch, proposals, channels].
+              # The prompt-dependent channel dimension is the final axis.
+              if detection.shape[-1] != expected:
                   raise SystemExit(
-                      f"Prompt count {len(names)} produced {detection.shape}; expected {expected} channels"
+                      f"Prompt count {len(names)} produced {detection.shape}; expected {expected} channels on the final axis"
                   )
               tested.append({"prompts": names, "detection_shape": list(detection.shape), "prototype_shape": list(proto.shape)})
 
