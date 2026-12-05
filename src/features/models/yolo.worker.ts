@@ -16,7 +16,7 @@ type OrtLike = {
 };
 type RequestMessage =
   | { id: number; type: "init"; model: ArrayBuffer; classNames?: string[] }
-  | { id: number; type: "predict"; bitmap: ImageBitmap; threshold: number }
+  | { id: number; type: "predict"; bitmap: ImageBitmap; threshold: number; classIndices?: number[] }
   | { id: number; type: "dispose" };
 type Candidate = {
   query: number;
@@ -109,7 +109,7 @@ function bilinear(data: Float32Array, offset: number, width: number, height: num
   const b = data[offset + y1 * width + x0] * (1 - fx) + data[offset + y1 * width + x1] * fx;
   return a * (1 - fy) + b * fy;
 }
-async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
+async function predict(id: number, bitmap: ImageBitmap, threshold: number, classIndices?: number[]) {
   if (!session || !ort || !backend) throw new Error("Load a compatible YOLO26-seg ONNX model first.");
   const scale = Math.min(inputWidth / bitmap.width, inputHeight / bitmap.height);
   const resizedWidth = Math.round(bitmap.width * scale);
@@ -153,6 +153,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
       const cx = read(0), cy = read(1), width = read(2), height = read(3);
       let classIndex = -1, score = -Infinity;
       for (let cls = 0; cls < classCount; cls++) {
+        if (classIndices && !classIndices.includes(cls)) continue;
         const candidateScore = read(4 + cls);
         if (candidateScore > score) { score = candidateScore; classIndex = cls; }
       }
@@ -187,6 +188,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
       const offset = query * 38;
       const values = rows.slice(offset, offset + 38);
       const score = values[4], classIndex = Math.round(values[5]);
+      if (classIndices && !classIndices.includes(classIndex)) continue;
       if (Number.isFinite(score) && score >= threshold && Number.isFinite(classIndex) && classIndex >= 0) {
         selected.push({ query, classIndex, score, values });
       }
@@ -254,7 +256,7 @@ scope.onmessage = event => {
   const task = queue.then(async () => {
     try {
       if (message.type === "init") await initialize(message.id, message.model, message.classNames);
-      else if (message.type === "predict") await predict(message.id, message.bitmap, message.threshold);
+      else if (message.type === "predict") await predict(message.id, message.bitmap, message.threshold, message.classIndices);
       else if (message.type === "dispose") { await session?.release(); session = null; outputContract = null; modelClassNames = []; reply(message.id, "disposed"); }
     } catch (error) {
       reply(message.id, "error", { message: error instanceof Error ? error.message : String(error), stage: message.type });

@@ -78,6 +78,11 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const [busy, setBusy] = useState(false);
   const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
   const [modelClassNames, setModelClassNames] = useState<string[]>([]);
+  const [promptInput, setPromptInput] = useState("");
+  const promptTerms = promptInput.split(",").map(value => value.trim()).filter(Boolean);
+  const matchedPrompts = promptTerms.map(term => ({ term, index: modelClassNames.findIndex(name => name.trim().toLocaleLowerCase() === term.toLocaleLowerCase()) }));
+  const matchedClassIndices = Array.from(new Set(matchedPrompts.filter(item => item.index >= 0).map(item => item.index)));
+  const unsupportedPrompts = matchedPrompts.filter(item => item.index < 0).map(item => item.term);
   const modelVersionRef = useRef("v1");
 
   const refresh = useCallback(async () => {
@@ -178,12 +183,17 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
   async function runInference() {
     if (!modelReady || running) return;
+    if (isYoloE && promptInput.trim() && matchedClassIndices.length === 0) {
+      setError("None of the entered prompts match this YOLOE profile. Try a supported class name such as person, bus, banana, or orange.");
+      setStatus("No supported prompt selected.");
+      return;
+    }
     setRunning(true); setError(""); setStatus("Running instance segmentation locally…");
     try {
       const blob = await getOriginalImage(image.id);
       if (!blob) throw new Error("The original image is unavailable in local storage.");
       const bitmap = await createImageBitmap(blob);
-      const reply = await send("predict", { bitmap, threshold }, [bitmap]);
+      const reply = await send("predict", { bitmap, threshold, classIndices: isYoloE && promptInput.trim() ? matchedClassIndices : undefined }, [bitmap]);
       if (reply.type !== "predictions" || !reply.candidates) throw new Error(reply.message || "YOLO returned no usable predictions.");
       const runtime = backend === "webgpu" ? "browser-webgpu" : "browser-wasm";
       const saved: PredictionCandidate[] = [];
@@ -205,7 +215,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         saved.push(candidate);
       }
       await refresh();
-      setStatus(saved.length ? `Saved ${saved.length} instance proposal(s) for review.` : "No objects met the confidence threshold. Lower it and try again.");
+      const promptStatus = isYoloE && promptInput.trim() ? ` Prompt filter: ${matchedPrompts.filter(item => item.index >= 0).map(item => item.term).join(", ")}.` : "";
+      setStatus(saved.length ? `Saved ${saved.length} instance proposal(s) for review.${promptStatus}` : `No objects met the confidence threshold or selected prompts.${promptStatus} Lower the threshold or try another supported class.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "YOLO inference failed.");
       setStatus("Inference did not complete.");
@@ -237,6 +248,25 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         <span><strong>{modelLabel}</strong><small>ONNX checkpoint · Browser inference · Local processing</small></span>
       </div>
     </div>
+
+    {isYoloE && <div className="sam2-yolo-prompt-controls">
+      <label htmlFor="sam2-yolo-prompt">TEXT PROMPT TEST</label>
+      <input
+        id="sam2-yolo-prompt"
+        className="sam2-yolo-prompt-input"
+        type="text"
+        value={promptInput}
+        onChange={event => setPromptInput(event.target.value)}
+        placeholder="e.g. orange, banana, bus"
+        aria-describedby="sam2-yolo-prompt-help"
+        disabled={running}
+      />
+      <p id="sam2-yolo-prompt-help">Enter class names separated by commas. This profile matches its built-in 80 classes; it does not understand arbitrary text yet. Leave empty to test all classes.</p>
+      {promptTerms.length > 0 && <div className="sam2-yolo-prompt-results" aria-live="polite">
+        {matchedPrompts.filter(item => item.index >= 0).length > 0 && <span className="is-supported">Matched: {matchedPrompts.filter(item => item.index >= 0).map(item => modelClassNames[item.index]).join(", ")}</span>}
+        {unsupportedPrompts.length > 0 && <span className="is-unsupported">Not in this profile: {unsupportedPrompts.join(", ")}</span>}
+      </div>}
+    </div>}
 
     <div className="sam2-yolo-controls">
       <div className="sam2-yolo-control-heading">
