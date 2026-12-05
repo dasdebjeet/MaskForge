@@ -601,3 +601,15 @@
 .sam2-yolo-quality-warning > svg { flex:0 0 13px; margin-top:1px; }
 .sam2-yolo-quality-warning strong { display:block; margin-bottom:4px; color:#f0d1ac; font-size:9px; }
 .sam2-yolo-quality-warning ul { display:grid; gap:3px; margin:0; padding-left:14px; color:#c9b49b; }
+
+.sam2-yolo-prompt-control { display:grid; gap:6px; margin-bottom:14px; }
+.sam2-yolo-prompt-control label { color:#b8bec6; font-size:9px; font-weight:700; letter-spacing:.09em; }
+.sam2-yolo-prompt-control textarea {
+  width:100%; min-height:54px; resize:vertical; box-sizing:border-box;
+  border:1px solid #424953; border-radius:5px; padding:9px 10px;
+  background:#1d2228; color:#e8e5de; font:11px/1.5 inherit;
+  outline:none;
+}
+.sam2-yolo-prompt-control textarea:focus { border-color:#a66b52; }
+.sam2-yolo-prompt-control textarea::placeholder { color:#737b85; }
+.sam2-yolo-prompt-control small { color:#858d97; font-size:9px; line-height:1.45; }
