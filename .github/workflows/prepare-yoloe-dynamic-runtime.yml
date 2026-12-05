@@ -76,6 +76,7 @@ jobs:
           # the known rank-3 [1, sequence, hidden] projection layout.
           from torch.onnx import symbolic_helper
           from torch.onnx import symbolic_opset9
+          from torch.onnx._internal.torchscript_exporter import _type_utils
           original_transpose = symbolic_opset9.transpose
           def mobileclip_transpose(g, value, dim0, dim1):
               axis0 = symbolic_helper._parse_arg(dim0, "i")
@@ -103,6 +104,11 @@ jobs:
               scaled_key = g.op("Mul", key_transposed, half_scale)
               scores = g.op("MatMul", scaled_query, scaled_key)
               if not symbolic_helper._is_none(attn_mask):
+                  mask_type = _type_utils.JitScalarType.from_value(attn_mask)
+                  if mask_type == _type_utils.JitScalarType.BOOL:
+                      zeros = g.op("Constant", value_t=torch.tensor([0.0], dtype=torch.float32))
+                      negative_infinity = g.op("Constant", value_t=torch.tensor([-float("inf")], dtype=torch.float32))
+                      attn_mask = g.op("Where", attn_mask, zeros, negative_infinity)
                   scores = g.op("Add", scores, attn_mask)
               elif is_causal:
                   causal_mask = torch.triu(torch.full((77, 77), float("-inf"), dtype=torch.float32), diagonal=1)
