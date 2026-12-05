@@ -1,0 +1,120 @@
+name: Inspect YOLOE Dynamic Prompt Export
+
+on:
+  push:
+    branches: [feature/yoloe-dynamic-text-prompts]
+    paths:
+      - .github/workflows/inspect-yoloe-dynamic-prompts.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+run-name: Inspect YOLOE dynamic prompt interfaces
+
+jobs:
+  inspect:
+    name: Inspect checkpoint and text-prompt interfaces
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install YOLOE-26 compatible inspection dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # YOLOE-26 support requires Ultralytics 8.4.0 or newer.
+          python -m pip install "ultralytics==8.4.0" "onnx==1.19.1" "onnxruntime==1.23.2"
+
+      - name: Download official YOLOE-26n-seg checkpoint
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26n-seg.pt" \
+            --output yoloe-26n-seg.pt
+          test -s yoloe-26n-seg.pt
+          ls -lh yoloe-26n-seg.pt
+
+      - name: Inspect YOLOE model and text encoder APIs
+        run: |
+          python - <<'PY'
+          import inspect
+          import json
+          import platform
+          from pathlib import Path
+
+          import torch
+          import ultralytics
+          from ultralytics import YOLOE
+
+          report = {
+              "python": platform.python_version(),
+              "torch": torch.__version__,
+              "ultralytics": ultralytics.__version__,
+              "cuda_available": torch.cuda.is_available(),
+              "sections": {},
+          }
+
+          def describe(label, value):
+              item = {"type": f"{type(value).__module__}.{type(value).__name__}"}
+              for name in ("forward", "predict", "get_text_pe", "get_cls_pe", "set_classes"):
+                  method = getattr(value, name, None)
+                  if callable(method):
+                      try:
+                          item[name + "_signature"] = str(inspect.signature(method))
+                      except (TypeError, ValueError):
+                          item[name + "_signature"] = "unavailable"
+                      try:
+                          item[name + "_source"] = inspect.getsource(method)[:12000]
+                      except (OSError, TypeError):
+                          item[name + "_source"] = "source unavailable"
+              report["sections"][label] = item
+
+          model = YOLOE("yoloe-26n-seg.pt")
+          model.set_classes(["person", "bus"])
+          describe("high_level_model", model)
+          describe("pytorch_model", model.model)
+
+          for attr in ("model", "pe", "text_model", "clip_model", "visual"):
+              value = getattr(model.model, attr, None)
+              if value is not None:
+                  describe("pytorch_model." + attr, value)
+
+          try:
+              embeddings = model.get_text_pe(["person", "bus"])
+              report["text_embeddings"] = {
+                  "shape": list(embeddings.shape),
+                  "dtype": str(embeddings.dtype),
+                  "device": str(embeddings.device),
+              }
+          except Exception as exc:
+              report["text_embeddings_error"] = repr(exc)
+
+          Path("yoloe-dynamic-inspection.json").write_text(json.dumps(report, indent=2))
+          print(json.dumps({
+              "python": report["python"],
+              "torch": report["torch"],
+              "ultralytics": report["ultralytics"],
+              "cuda_available": report["cuda_available"],
+              "sections": {
+                  key: {name: value for name, value in section.items() if name.endswith("_signature")}
+                  for key, section in report["sections"].items()
+              },
+              "text_embeddings": report.get("text_embeddings"),
+              "text_embeddings_error": report.get("text_embeddings_error"),
+          }, indent=2))
+          PY
+
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: yoloe-dynamic-prompt-inspection
+          path: yoloe-dynamic-inspection.json
+          if-no-files-found: error
+          retention-days: 14
