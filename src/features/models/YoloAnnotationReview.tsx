@@ -53,13 +53,12 @@ type Props = {
   onAccept: (candidate: PredictionCandidate) => Promise<string>;
   open: boolean;
   embedded?: boolean;
-  modelId?: "yolo26n-seg" | "yolo11n-seg" | "fastsam-s";
+  modelId?: "yolo26n-seg" | "yolo11n-seg";
 };
 export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId = "yolo26n-seg" }: Props) {
   const isYolo11 = modelId === "yolo11n-seg";
-  const isFastSam = modelId === "fastsam-s";
-  const candidateModelId = isFastSam ? "fastsam-s-local" : isYolo11 ? "yolo11n-seg-local" : "yolo-seg-local";
-  const modelLabel = isFastSam ? "FastSAM-s" : isYolo11 ? "YOLO11n-seg" : "YOLO26n-seg";
+  const candidateModelId = isYolo11 ? "yolo11n-seg-local" : "yolo-seg-local";
+  const modelLabel = isYolo11 ? "YOLO11n-seg" : "YOLO26n-seg";
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const pending = useRef(new Map<number, { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void; timer: number }>());
@@ -81,12 +80,12 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
   const send = useCallback((type: string, payload: Record<string, unknown>, transfer: Transferable[] = []) => {
     const worker = workerRef.current;
-    if (!worker) throw new Error("Segmentation worker is not initialized.");
+    if (!worker) throw new Error("YOLO worker is not initialized.");
     const id = ++requestId.current;
     return new Promise<WorkerReply>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         pending.current.delete(id);
-        reject(new Error("Segmentation worker timed out. Try a smaller checkpoint or image."));
+        reject(new Error("YOLO worker timed out. Try a smaller checkpoint or image."));
       }, 180000);
       pending.current.set(id, { resolve, reject, timer });
       worker.postMessage({ id, type, ...payload }, transfer);
@@ -96,7 +95,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   useEffect(() => () => {
     workerRef.current?.terminate();
     workerRef.current = null;
-    pending.current.forEach(item => { window.clearTimeout(item.timer); item.reject(new Error("Segmentation worker was closed.")); });
+    pending.current.forEach(item => { window.clearTimeout(item.timer); item.reject(new Error("YOLO worker was closed.")); });
     pending.current.clear();
   }, []);
 
@@ -110,7 +109,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       if (!item) return;
       pending.current.delete(reply.id);
       window.clearTimeout(item.timer);
-      if (reply.type === "error") item.reject(new Error(reply.message || "Segmentation worker failed."));
+      if (reply.type === "error") item.reject(new Error(reply.message || "YOLO worker failed."));
       else item.resolve(reply);
     };
     worker.onerror = event => {
@@ -170,13 +169,13 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         const candidate: PredictionCandidate = {
           id: crypto.randomUUID(), projectId, imageId: image.id,
           modelId: candidateModelId, modelName: `Ultralytics ${modelLabel} (local ONNX)`,
-          modelVersion: `${modelVersionRef.current}-${isFastSam ? "fastsam-raw" : isYolo11 ? "yolo11-raw" : "yolo26-nms-free"}`, runtime,
+          modelVersion: `${modelVersionRef.current}-nms-free`, runtime,
           prediction: {
             id: crypto.randomUUID(), task: "instance-segmentation",
             mask: { width: image.width, height: image.height, data: result.mask },
             box: result.box, classId: String(result.classIndex),
-            className: isFastSam ? "Object" : getYoloClassName(result.classIndex), score: result.score,
-            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isFastSam ? "fastsam-raw" : isYolo11 ? "yolo11-raw" : "yolo26-nms-free" },
+            className: getYoloClassName(result.classIndex), score: result.score,
+            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYolo11 ? "yolo11-raw" : "yolo26-nms-free" },
           },
           status: "pending", createdAt: Date.now(),
         };
@@ -186,7 +185,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       await refresh();
       setStatus(saved.length ? `Saved ${saved.length} instance proposal(s) for review.` : "No objects met the confidence threshold. Lower it and try again.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Segmentation inference failed.");
+      setError(reason instanceof Error ? reason.message : "YOLO inference failed.");
       setStatus("Inference did not complete.");
     } finally { setRunning(false); }
   }
