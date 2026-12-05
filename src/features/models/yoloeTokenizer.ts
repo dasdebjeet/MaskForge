@@ -128,14 +128,9 @@ export function tokenizeYoloePrompts(
     if (!cleaned) throw new Error("Prompt names cannot be empty.");
     const encoded: number[] = [config.startTokenId];
     for (const match of cleaned.matchAll(tokenPattern)) {
-      const token = match[0];
-      if (token === "<|startoftext|>") encoded.push(config.startTokenId);
-      else if (token === "<|endoftext|>") encoded.push(config.endTokenId);
-      else {
-        const bytes = encoder.encode(token);
-        const byteText = Array.from(bytes, byte => byteEncoder.get(byte) ?? "").join("");
-        encoded.push(...encodeToken(byteText, config.vocabulary, mergeRanks, cache));
-      }
+      const bytes = encoder.encode(match[0]);
+      const byteText = Array.from(bytes, byte => byteEncoder.get(byte) ?? "").join("");
+      encoded.push(...encodeToken(byteText, config.vocabulary, mergeRanks, cache));
     }
     encoded.push(config.endTokenId);
     if (encoded.length > contextLength) {
