@@ -145,9 +145,6 @@ async function initialize(id: number) {
   await releaseSessions();
   const gpuAvailable = typeof navigator !== "undefined" && "gpu" in navigator;
   const assets = await loadModelAssets();
-  const assets = await loadModelAssets();
-  const assets = await loadModelAssets();
-  const assets = await loadModelAssets();
   const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
