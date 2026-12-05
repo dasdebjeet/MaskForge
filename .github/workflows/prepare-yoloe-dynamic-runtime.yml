@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
 
-run-name: Export YOLOE MobileCLIP2 browser text runtime
+run-name: Verify YOLOE dynamic text runtime and browser tokenizer
 
 jobs:
   export:
@@ -109,6 +109,9 @@ jobs:
               "tokenizerSource": "ultralytics/CLIP SimpleTokenizer",
           }
           Path("mobileclip2-tokenizer.json").write_text(json.dumps(tokenizer_payload, separators=(",", ":")) + "\n")
+          Path("mobileclip2-tokenizer-parity.json").write_text(json.dumps({
+              "tests": [{"prompts": prompts, "tokens": tokenizer(prompts).tolist()} for prompts in PROMPT_SETS]
+          }) + "\\n")
 
           # Compare ONNX text embeddings against the official TorchScript
           # encoder for natural language prompts, including multi-word phrases.
@@ -250,6 +253,14 @@ jobs:
           Path("yoloe-26n-seg-dynamic-runtime.json").write_text(json.dumps(profile, indent=2) + "\n")
           print(json.dumps(profile, indent=2))
           PY
+
+      - name: Set up Node.js for browser tokenizer parity
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify browser CLIP tokenizer against Ultralytics
+        run: node --experimental-strip-types scripts/test-yoloe-tokenizer.mjs
 
       - name: Publish validated browser runtime assets
         env:
