@@ -42,6 +42,7 @@ jobs:
           import json
           import os
           from pathlib import Path
+          import numpy as np
           import onnxruntime as ort
           from ultralytics import YOLOE
 
@@ -67,15 +68,35 @@ jobs:
               raise SystemExit(f"Unexpected YOLOE input contract: {[item.shape for item in inputs]}")
           if len(outputs) != 2:
               raise SystemExit(f"Expected detection and prototype outputs; received {[item.shape for item in outputs]}")
-          shapes = [item.shape for item in outputs]
-          detection = next((shape for shape in shapes if len(shape) == 3), None)
-          prototypes = next((shape for shape in shapes if len(shape) == 4 and shape[1] == 32), None)
+          declared_shapes = [item.shape for item in outputs]
+          detection = next((shape for shape in declared_shapes if len(shape) == 3), None)
+          prototypes = next((shape for shape in declared_shapes if len(shape) == 4 and shape[1] == 32), None)
           if detection is None or prototypes is None:
-              raise SystemExit(f"Unsupported YOLOE segmentation output contract: {shapes}")
-          if detection[1] != 4 + len(prompts) + 32:
+              raise SystemExit(f"Unsupported YOLOE segmentation output contract: {declared_shapes}")
+          expected_channels = 4 + len(prompts) + 32
+          if detection[1] != expected_channels:
               raise SystemExit(
-                  f"Prompt/output mismatch: expected {4 + len(prompts) + 32} channels "
+                  f"Prompt/output mismatch: expected {expected_channels} detection channels "
                   f"for {len(prompts)} prompts, got {detection}"
+              )
+
+          # Run the exported graph, not merely create a session. This catches
+          # unsupported operators and verifies the actual runtime output shapes.
+          sample_outputs = session.run(
+              None,
+              {inputs[0].name: np.zeros((1, 3, 640, 640), dtype=np.float32)},
+          )
+          shapes = [list(value.shape) for value in sample_outputs]
+          if len(shapes) != 2:
+              raise SystemExit(f"Runtime returned an unexpected output count: {shapes}")
+          runtime_detection = next((shape for shape in shapes if len(shape) == 3), None)
+          runtime_prototypes = next((shape for shape in shapes if len(shape) == 4 and shape[1] == 32), None)
+          if runtime_detection is None or runtime_prototypes is None:
+              raise SystemExit(f"Runtime returned unsupported segmentation outputs: {shapes}")
+          if runtime_detection[1] != expected_channels:
+              raise SystemExit(
+                  f"Runtime prompt/output mismatch: expected {expected_channels} channels, "
+                  f"got {runtime_detection}"
               )
           if target.stat().st_size < 5_000_000:
               raise SystemExit(f"Exported ONNX file is unexpectedly small: {target.stat().st_size} bytes")
@@ -88,6 +109,7 @@ jobs:
               "promptMode": "text-embeddings-baked-at-export",
               "input": {"shape": [1, 3, 640, 640], "layout": "NCHW", "type": "float32"},
               "outputs": shapes,
+              "validation": "onnxruntime-cpu-forward-pass",
               "onnxBytes": target.stat().st_size,
               "ultralyticsVersion": __import__("ultralytics").__version__,
               "license": "AGPL-3.0",
