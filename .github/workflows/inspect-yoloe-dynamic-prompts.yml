@@ -129,7 +129,28 @@ jobs:
           import onnxruntime as ort
           import torch
           from ultralytics import YOLOE
+          from ultralytics.nn.modules.head import YOLOEDetect
 
+          # Ultralytics 8.4.0's YOLOEDetect.forward_head reshapes class scores
+          # with self.nc, which becomes a trace-time Python integer. That freezes
+          # the exported graph to the example prompt count. Flatten spatial axes
+          # instead, preserving the runtime prompt axis from the text tensor.
+          def dynamic_prompt_forward_head(self, x, box_head, cls_head, contrastive_head):
+              assert len(x) == 4, f"Expected 3 feature maps plus text embeddings, got {len(x)}"
+              batch = x[0].shape[0]
+              boxes = torch.cat(
+                  [box_head[i](x[i]).reshape(batch, 4 * self.reg_max, -1) for i in range(self.nl)],
+                  dim=-1,
+              )
+              scores = torch.cat(
+                  [contrastive_head[i](cls_head[i](x[i]), x[-1]).flatten(2) for i in range(self.nl)],
+                  dim=-1,
+              )
+              self.nc = x[-1].shape[1]
+              self.no = self.nc + self.reg_max * 4
+              return {"boxes": boxes, "scores": scores, "feats": x[:3]}
+
+          YOLOEDetect.forward_head = dynamic_prompt_forward_head
           model = YOLOE("yoloe-26n-seg.pt")
           model.model.eval()
           # This is an inference-only export. Disable parameter gradients so
