@@ -55,7 +55,7 @@ jobs:
 
           model = YOLOE("yoloe-26n-seg.pt")
           model.set_classes(prompts)
-          exported = Path(model.export(format="onnx", imgsz=640, opset=17, simplify=False, dynamic=False, nms=False))
+          exported = Path(model.export(format="onnx", imgsz=640, opset=17, simplify=False, dynamic=False, nms=None))
           target = Path("yoloe-26n-seg.onnx")
           if exported.resolve() != target.resolve():
               target.write_bytes(exported.read_bytes())
@@ -105,8 +105,8 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" yoloe-26n-seg.onnx yoloe-26n-seg-profile.json --clobber
           else
-            gh release create "$tag" yoloe-26n-seg.onnx yoloe-26n-seg-profile.json \\
-              --target development \\
-              --title "YOLOE-26n-seg prompted ONNX profile" \\
+            gh release create "$tag" yoloe-26n-seg.onnx yoloe-26n-seg-profile.json \
+              --target development \
+              --title "YOLOE-26n-seg prompted ONNX profile" \
               --notes "Static ONNX profile exported from the official YOLOE-26n-seg checkpoint. Text embeddings are baked into the model; changing the prompt list requires re-export. AGPL-3.0."
           fi
