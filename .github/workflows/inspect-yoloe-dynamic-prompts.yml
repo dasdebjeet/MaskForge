@@ -172,6 +172,12 @@ jobs:
           model = YOLOE("yoloe-26n-seg.pt")
           print(f"YOLOE segmentation head class: {type(model.model.model[-1]).__name__}")
           model.model.eval()
+          # Export raw one-to-many scores. The normal end-to-end inference path
+          # applies top-k postprocessing and intentionally returns a fixed
+          # 6+mask-coefficient layout, which cannot expose prompt-count changes.
+          head = model.model.model[-1]
+          head.end2end = False
+          head.export = True
           # This is an inference-only export. Disable parameter gradients so
           # inference-mode text embeddings are never saved for autograd.
           for parameter in model.model.parameters():
@@ -212,9 +218,9 @@ jobs:
               if eager_detection is None:
                   raise SystemExit(f"No eager detection tensor for {names}")
               print(f"EAGER prompts={len(names)} detection_shape={tuple(eager_detection.shape)}")
-              if eager_detection.shape[-1] != 4 + len(names) + 32:
+              if eager_detection.shape[1] != 4 + len(names) + 32:
                   raise SystemExit(
-                      f"Eager PyTorch path is still fixed-width for {len(names)} prompts: {tuple(eager_detection.shape)}"
+                      f"Eager PyTorch raw scores are not prompt-dynamic for {len(names)} prompts: {tuple(eager_detection.shape)}"
                   )
 
           output_path = Path("yoloe-dynamic-prompt.onnx")
@@ -228,7 +234,7 @@ jobs:
                   output_names=["detections", "prototypes"],
                   dynamic_axes={
                       "text_embeddings": {1: "num_prompts"},
-                      "detections": {2: "dynamic_detection_channels"},
+                      "detections": {1: "dynamic_detection_channels"},
                   },
                   do_constant_folding=True,
                   dynamo=False,
@@ -252,11 +258,11 @@ jobs:
               if detection is None or proto is None:
                   raise SystemExit(f"Unsupported dynamic segmentation outputs for {names}: {[x.shape for x in result]}")
               expected = 4 + len(names) + 32
-              # YOLOE returns detections as [batch, proposals, channels].
-              # The prompt-dependent channel dimension is the final axis.
-              if detection.shape[-1] != expected:
+              # Raw YOLOE segmentation output is [batch, channels, proposals].
+              # Its channel count must grow with the number of text prompts.
+              if detection.shape[1] != expected:
                   raise SystemExit(
-                      f"Prompt count {len(names)} produced {detection.shape}; expected {expected} channels on the final axis"
+                      f"Prompt count {len(names)} produced {detection.shape}; expected {expected} channels on axis 1"
                   )
               tested.append({"prompts": names, "detection_shape": list(detection.shape), "prototype_shape": list(proto.shape)})
 
