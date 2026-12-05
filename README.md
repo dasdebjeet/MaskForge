@@ -65,6 +65,7 @@ cd maskforge
 git switch development
 copy .env.example .env
 npm install
+npm run models:setup
 npm run dev
 ```
 
@@ -76,6 +77,8 @@ Open the local URL printed by Vite.
 - All `VITE_*` values are public build-time configuration and must never contain secrets.
 - `src/config/appConfig.ts` is the typed source for application defaults used by browser code. Environment values override safe defaults there.
 - `public/models/manifest.json` is the single model asset manifest. It records each model's version, GitHub Release source/tag, ONNX runtime, asset filenames, and license. Browser workers and the Pages deployment workflow read this manifest rather than maintaining separate release tags and asset names.
+- `npm run models:setup` downloads the pinned SAM 2.1 Tiny and YOLO26-seg ONNX assets from the GitHub Releases referenced by the manifest into `public/models/`. It also splits the SAM FP32 encoder into the two chunks expected by the browser WASM fallback. The downloaded weights are git-ignored and are not committed to the source repository. Run this once after cloning (or after changing model releases); use `npm run models:setup -- --force` to re-download them.
+- The first setup downloads roughly 220 MiB of model weights. A failed or interrupted download can be safely retried; completed assets with the expected byte size are reused.
 - To add or update a model release, update the manifest and the matching asset preparation step together; keep the Pages mirror under the shared `/models/` path so production and development use the same assets.
 
 
