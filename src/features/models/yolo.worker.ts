@@ -53,6 +53,27 @@ async function loadRuntime(): Promise<OrtLike> {
   ort = loaded;
   return loaded;
 }
+async function encodePromptEmbeddings(
+  runtime: OrtLike,
+  encoderSession: SessionLike,
+  config: YoloeTokenizerConfig,
+  prompts: string[],
+): Promise<Float32Array> {
+  const tokenIds = tokenizeYoloePrompts(prompts, config);
+  const embeddings = new Float32Array(prompts.length * 512);
+  for (let index = 0; index < prompts.length; index += 1) {
+    const row = tokenIds.slice(index * config.contextLength, (index + 1) * config.contextLength);
+    const encoded = await encoderSession.run({
+      [encoderSession.inputNames[0]]: new runtime.Tensor("int64", row, [1, config.contextLength]),
+    });
+    const output = Object.values(encoded).find(value => value.dims.length === 2 && value.dims[0] === 1 && value.dims[1] === 512);
+    if (!output || !(output.data instanceof Float32Array)) {
+      throw new Error("MobileCLIP2 returned an unsupported text embedding tensor.");
+    }
+    embeddings.set(output.data, index * 512);
+  }
+  return embeddings;
+}
 async function initialize(
   id: number,
   model: ArrayBuffer,
@@ -103,13 +124,8 @@ async function initialize(
         if (!textEncoder || !tokenizerConfig || !textName) throw new Error("YOLOE dynamic text assets are incomplete.");
         nextText = await runtime.InferenceSession.create(textEncoder, { executionProviders: [candidate], logSeverityLevel: 3 });
         if (nextText.inputNames.length !== 1) throw new Error("MobileCLIP2 text encoder must have one token input.");
-        const tokenIds = tokenizeYoloePrompts(["person", "bus"], tokenizerConfig);
-        const encoded = await nextText.run({
-          [nextText.inputNames[0]]: new runtime.Tensor("int64", tokenIds, [2, tokenizerConfig.contextLength]),
-        });
-        const embedding = Object.values(encoded).find(value => value.dims.length === 2 && value.dims[0] === 2 && value.dims[1] === 512);
-        if (!embedding || !(embedding.data instanceof Float32Array)) throw new Error("MobileCLIP2 returned an unsupported text embedding tensor.");
-        sampleFeeds[textName] = new runtime.Tensor("float32", embedding.data, [1, 2, 512]);
+        const embeddings = await encodePromptEmbeddings(runtime, nextText, tokenizerConfig, ["person", "bus"]);
+        sampleFeeds[textName] = new runtime.Tensor("float32", embeddings, [1, 2, 512]);
       }
 
       const sample = await next.run(sampleFeeds);
@@ -182,17 +198,8 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number, promp
     [inputName]: new ort.Tensor("float32", input, [1, 3, inputHeight, inputWidth]),
   };
   if (dynamicYoloE && textEncoderSession && tokenizerConfig) {
-    const tokenIds = tokenizeYoloePrompts(activePrompts, tokenizerConfig);
-    const encoded = await textEncoderSession.run({
-      [textEncoderSession.inputNames[0]]: new ort.Tensor("int64", tokenIds, [activePrompts.length, tokenizerConfig.contextLength]),
-    });
-    const embedding = Object.values(encoded).find(value => value.dims.length === 2
-      && value.dims[0] === activePrompts.length && value.dims[1] === 512);
-    if (!embedding || !(embedding.data instanceof Float32Array)) {
-      bitmap.close();
-      throw new Error("MobileCLIP2 could not encode the supplied text prompts.");
-    }
-    feeds[textInputName] = new ort.Tensor("float32", embedding.data, [1, activePrompts.length, 512]);
+    const embeddings = await encodePromptEmbeddings(ort, textEncoderSession, tokenizerConfig, activePrompts);
+    feeds[textInputName] = new ort.Tensor("float32", embeddings, [1, activePrompts.length, 512]);
   }
   const output = await session.run(feeds);
   const tensors = Object.values(output);
