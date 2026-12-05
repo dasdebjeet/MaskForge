@@ -25,7 +25,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const activeModel = activeProvider.descriptor;
   const isYoloSelected = selectedModelId === "yolo-seg";
   const isYolo11Selected = selectedModelId === "yolo11n-seg";
-  const isBatchModelSelected = isYoloSelected || isYolo11Selected;
+  const isYoloESelected = selectedModelId === "yoloe-26n-seg";
+  const isBatchModelSelected = isYoloSelected || isYolo11Selected || isYoloESelected;
   const promptCapabilities = activeModel.capabilities;
   const availablePromptModes = ([
     ...(promptCapabilities.positivePoint ? ["positive" as const] : []),
@@ -235,17 +236,18 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <div className="sam2-model-picker" aria-label="AI Assist model selection">
           <div className="sam2-section-heading">
             <label className="sam2-toolkit-kicker" htmlFor="sam2-model-select">SEGMENTATION MODEL</label>
-            <span className="sam2-section-meta">{registeredInteractiveModels.length} AVAILABLE</span>
+            <span className="sam2-section-meta">{registeredInteractiveModels.length + 3} AVAILABLE</span>
           </div>
           <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
             {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name} · Active</option>)}
-            <option value="sam3" disabled>SAM 3 · Not integrated yet</option>
+            <option value="sam3" disabled>SAM 3 · Browser integration pending</option>
             <option value="yolo-seg">YOLO26 Seg · AGPL-3.0 · Experimental</option>
+            <option value="yoloe-26n-seg">YOLOE-26n-seg · AGPL-3.0 · Static text profile</option>
             <option value="yolo11n-seg">YOLO11n-seg · AGPL-3.0 · Experimental</option>
           </select>
-          <p id="sam2-model-availability" className="sam2-model-availability">{isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
+          <p id="sam2-model-availability" className="sam2-model-availability">{isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
         </div>
-        {isYoloSelected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYolo11Selected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" /> : <>
+        {isYoloSelected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYolo11Selected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" /> : isYoloESelected ? <YoloAnnotationReview image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" /> : <>
         <div className="sam2-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>

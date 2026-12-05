@@ -31,7 +31,7 @@ export type ModelManifest = {
     source: "github-release";
     runtime: "onnx";
     release: { tag: string; url: string };
-    assets: { webgpu?: string[]; wasmEncoderParts?: string[]; wasmDecoder?: string; default?: string };
+    assets: { webgpu?: string[]; wasmEncoderParts?: string[]; wasmDecoder?: string; default?: string; profile?: string };
     license: string;
   }>;
 };
