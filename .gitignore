@@ -8,3 +8,8 @@ dist/
 .vscode/
 .idea/
 coverage/
+
+# Downloaded model weights (recreated by npm run models:setup)
+/public/models/sam2.1-tiny/*.onnx
+/public/models/sam2.1-tiny/*.onnx.part-*
+/public/models/yolo26n-seg/*.onnx

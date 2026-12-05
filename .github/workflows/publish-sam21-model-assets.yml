@@ -1,0 +1,71 @@
+name: Publish SAM 2.1 Tiny Model Assets
+
+on:
+  push:
+    branches:
+      - feat/host-sam21-weights-in-maskforge-release
+    paths:
+      - .github/workflows/publish-sam21-model-assets.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-sam21-model-assets
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Download and publish pinned SAM 2.1 Tiny ONNX assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download pinned model files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sam21-assets
+          base="https://huggingface.co/Geo-IA/evo-sam2.1-onnx/resolve/b3234dc/sam2.1_hiera_tiny"
+          files=(
+            vision_encoder_fp16.onnx
+            prompt_encoder_mask_decoder_fp16.onnx
+            vision_encoder.onnx
+            prompt_encoder_mask_decoder.onnx
+          )
+          for file in "${files[@]}"; do
+            echo "Downloading ${file}"
+            curl --fail --location --retry 3 --retry-delay 2 \
+              "${base}/${file}" \
+              --output "sam21-assets/${file}"
+            test -s "sam21-assets/${file}"
+            echo "$(stat -c%s "sam21-assets/${file}") bytes · ${file}"
+          done
+          test "$(stat -c%s sam21-assets/vision_encoder_fp16.onnx)" -gt 50000000
+          test "$(stat -c%s sam21-assets/prompt_encoder_mask_decoder_fp16.onnx)" -gt 5000000
+          test "$(stat -c%s sam21-assets/vision_encoder.onnx)" -gt 100000000
+          test "$(stat -c%s sam21-assets/prompt_encoder_mask_decoder.onnx)" -gt 10000000
+
+      - name: Create or update the versioned GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: sam2.1-tiny-onnx-v1
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target development \
+              --title "SAM 2.1 Tiny ONNX weights" \
+              --notes "Pinned ONNX exports from Geo-IA/evo-sam2.1-onnx revision b3234dc. Includes FP16 WebGPU and FP32 WASM encoder/decoder pairs. Model inference remains in the browser; these assets are hosted as release downloads rather than committed to the application repository."
+          fi
+          gh release upload "$TAG" sam21-assets/*.onnx \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
+
+      - name: Verify published release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: sam2.1-tiny-onnx-v1
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | [.name, .size, .url] | @tsv'

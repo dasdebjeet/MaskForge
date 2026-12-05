@@ -45,6 +45,139 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Cache SAM 2.1 Tiny model assets
+        uses: actions/cache@v4
+        with:
+          path: public/models/sam2.1-tiny/
+          key: sam21-onnx-${{ hashFiles('public/models/manifest.json') }}-chunked
+
+      - name: Prepare same-origin SAM model assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          directory="public/models/sam2.1-tiny"
+          mkdir -p "$directory"
+          tag="$(jq -r '.models["sam2.1-tiny"].release.tag' public/models/manifest.json)"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
+          mapfile -t webgpu_files < <(jq -r '.models["sam2.1-tiny"].assets.webgpu[]' public/models/manifest.json)
+          wasm_decoder="$(jq -r '.models["sam2.1-tiny"].assets.wasmDecoder' public/models/manifest.json)"
+          files=("${webgpu_files[@]}" "$wasm_decoder")
+          for file in "${files[@]}"; do
+            if [[ ! -s "$directory/$file" ]]; then
+              echo "Fetching $file from the pinned MaskForge release"
+              curl --fail --location --retry 3 --retry-delay 2 \
+                "$base/$file" --output "$directory/$file"
+            fi
+            test -s "$directory/$file"
+          done
+
+          # GitHub rejects individual git blobs above 100 MB. Keep the FP32
+          # encoder as two same-origin pieces and reassemble it in the worker.
+          wasm_part_0="$(jq -r '.models["sam2.1-tiny"].assets.wasmEncoderParts[0]' public/models/manifest.json)"
+          wasm_part_1="$(jq -r '.models["sam2.1-tiny"].assets.wasmEncoderParts[1]' public/models/manifest.json)"
+          wasm_part_prefix="${wasm_part_0%000}"
+          rm -f "$directory/vision_encoder.onnx"
+          if [[ ! -s "$directory/$wasm_part_0" || ! -s "$directory/$wasm_part_1" ]]; then
+            tmp_encoder="$(mktemp)"
+            trap 'rm -f "$tmp_encoder"' EXIT
+            echo "Fetching FP32 vision encoder for deployment chunking"
+            curl --fail --location --retry 3 --retry-delay 2 \
+              "$base/vision_encoder.onnx" --output "$tmp_encoder"
+            test "$(stat -c%s "$tmp_encoder")" -gt 100000000
+            split --bytes=90m --numeric-suffixes=0 --suffix-length=3 \
+              "$tmp_encoder" "$directory/$wasm_part_prefix"
+            rm -f "$tmp_encoder"
+            trap - EXIT
+          fi
+
+          test "$(stat -c%s "$directory/${webgpu_files[0]}")" -gt 50000000
+          test "$(stat -c%s "$directory/${webgpu_files[1]}")" -gt 5000000
+          test "$(stat -c%s "$directory/$wasm_decoder")" -gt 10000000
+          test "$(stat -c%s "$directory/$wasm_part_0")" -gt 50000000
+          test "$(stat -c%s "$directory/$wasm_part_0")" -lt 100000000
+          test "$(stat -c%s "$directory/$wasm_part_1")" -gt 10000000
+          test "$(stat -c%s "$directory/$wasm_part_1")" -lt 100000000
+          total_encoder_bytes=$(($(stat -c%s "$directory/$wasm_part_0") + $(stat -c%s "$directory/$wasm_part_1")))
+          test "$total_encoder_bytes" -gt 100000000
+          du -h "$directory"/*
+      - name: Cache YOLO26n-seg model asset
+        uses: actions/cache@v4
+        with:
+          path: public/models/yolo26n-seg/
+          key: yolo26n-seg-onnx-${{ hashFiles('public/models/manifest.json') }}
+
+      - name: Prepare same-origin YOLO26n-seg model asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          directory="public/models/yolo26n-seg"
+          model="$directory/yolo26n-seg.onnx"
+          asset="$(jq -r '.models["yolo26n-seg"].assets.default' public/models/manifest.json)"
+          tag="$(jq -r '.models["yolo26n-seg"].release.tag' public/models/manifest.json)"
+          # Bootstrap the Release once from the already-validated ONNX artifact
+          # in the pre-migration development commit. Thereafter Releases are
+          # canonical and Pages receives a same-origin mirror.
+          source="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/5bfaa2ac4231010b4d628a60f7df44912485ca65/public/models/yolo26n-seg/yolo26n-seg.onnx"
+          mkdir -p "$directory"
+
+          release_assets="$(gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          if ! grep -Fxq "$asset" <<< "$release_assets"; then
+            tmp_dir="$(mktemp -d)"
+            tmp_model="$tmp_dir/$asset"
+            trap 'rm -rf "$tmp_dir"' EXIT
+            echo "Publishing the validated YOLO26n-seg ONNX artifact to the pinned Release"
+            curl --fail --location --retry 3 --retry-delay 2 "$source" --output "$tmp_model"
+            test "$(stat -c%s "$tmp_model")" -eq 11219178
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$tmp_model" --clobber
+            else
+              gh release create "$tag" "$tmp_model" \
+                --title "YOLO26n-seg ONNX weights" \
+                --notes "Pinned MaskForge YOLO26n-seg NMS-free ONNX export. Used for browser-side ONNX Runtime inference; no inference API is involved."
+            fi
+            rm -rf "$tmp_dir"
+            trap - EXIT
+          fi
+
+          if [[ ! -s "$model" ]] || [[ "$(stat -c%s "$model")" -ne 11219178 ]]; then
+            rm -f "$model"
+            echo "Fetching YOLO26n-seg from the canonical MaskForge Release"
+            gh release download "$tag" --pattern "$asset" --dir "$directory" --clobber
+          fi
+          test -s "$model"
+          test "$(stat -c%s "$model")" -eq 11219178
+          du -h "$model"
+
+      - name: Cache YOLO11n-seg model asset
+        uses: actions/cache@v4
+        with:
+          path: public/models/yolo11n-seg/
+          key: yolo11n-seg-onnx-${{ hashFiles('public/models/manifest.json') }}
+
+      - name: Prepare same-origin YOLO11n-seg model asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          directory="public/models/yolo11n-seg"
+          asset="$(jq -r '.models["yolo11n-seg"].assets.default' public/models/manifest.json)"
+          tag="$(jq -r '.models["yolo11n-seg"].release.tag' public/models/manifest.json)"
+          mkdir -p "$directory"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "::warning::YOLO11n-seg release is not published yet; skipping its Pages mirror. Run the Prepare YOLO11n-seg Weights workflow and redeploy."
+            exit 0
+          fi
+          if [[ ! -s "$directory/$asset" ]]; then
+            echo "Fetching YOLO11n-seg from the canonical MaskForge Release"
+            gh release download "$tag" --pattern "$asset" --dir "$directory" --clobber
+          fi
+          test -s "$directory/$asset"
+          test "$(stat -c%s "$directory/$asset")" -gt 5000000
+          du -h "$directory/$asset"
+
       - name: Select Pages environment
         id: pages
         shell: bash
@@ -81,12 +214,22 @@ jobs:
         run: |
           if [[ "${{ steps.pages.outputs.destination }}" == "production" ]]; then
             # Replace production files while preserving the entire /dev tree.
-            rsync -a --delete --exclude='/.git/' --exclude='/dev/' dist/ pages/
+            rsync -a --delete --exclude='/.git/' --exclude='/dev/' --exclude='/assets/' --exclude='/models/' dist/ pages/
+            # Keep previously published fingerprinted bundles available to cached HTML.
+            rsync -a dist/assets/ pages/assets/
           else
             # Replace preview files without touching production at the root.
             mkdir -p pages/dev
-            rsync -a --delete dist/ pages/dev/
+            rsync -a --delete --exclude='/assets/' --exclude='/models/' dist/ pages/dev/
+            # Keep previously published fingerprinted bundles available to cached HTML.
+            mkdir -p pages/dev/assets
+            rsync -a dist/assets/ pages/dev/assets/
           fi
+
+          # Model binaries are shared by production and development, so publish
+          # them once at /maskforge/models instead of duplicating them under /dev.
+          mkdir -p pages/models
+          rsync -a --delete dist/models/ pages/models/
 
       - name: Commit and publish Pages content
         shell: bash

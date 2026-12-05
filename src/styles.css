@@ -5222,3 +5222,559 @@ body {
 .studio-raster-edit-toolbar output{min-width:32px;color:#c8c4bc;text-align:right}
 .studio-raster-selection-label{position:absolute;z-index:3;left:60px;bottom:12px;padding:6px 9px;border:1px solid #76513f;border-radius:4px;color:#e7b59e;background:#211f20d9;font:8px var(--mono);letter-spacing:.5px;pointer-events:none}
 @media(max-width:760px){.sam2-prompt-modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.sam2-prompt-modes button{gap:4px;padding-inline:4px;font-size:8px}.studio-raster-edit-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.studio-raster-selection-label{left:10px;bottom:10px}}
+
+
+/* AI Assist — polished single-image workspace */
+.studio-ai-assist-trigger.is-loading { color:#f2b18f; border-color:#a56b50; background:#30241f; cursor:progress; }
+.studio-ai-assist-spinner { animation:mf-ai-spin .85s linear infinite; }
+@keyframes mf-ai-spin { to { transform:rotate(360deg); } }
+.sam2-floating-toolkit { width:min(372px,calc(100% - 28px)); max-height:calc(100% - 28px); padding:14px !important; gap:12px !important; border:1px solid #51433b !important; border-radius:9px !important; background:rgba(25,31,38,.98) !important; box-shadow:0 18px 48px #000a,0 0 0 1px #d18c6c0d; }
+.sam2-toolkit-header { margin:-14px -14px 0; padding:13px 14px; min-height:52px; border-bottom:1px solid #35414a; background:#202a33; cursor:grab; }
+.sam2-toolkit-brand { display:flex; align-items:center; gap:10px; }
+.sam2-toolkit-brand-icon { display:grid; place-items:center; width:30px; height:30px; border:1px solid #805740; border-radius:7px; color:#e7a17e; background:#3b2b24; }
+.sam2-toolkit-brand strong { display:block; color:#e7edf1; font:700 11px var(--mono); letter-spacing:.8px; }
+.sam2-toolkit-brand strong span { color:#bd927c; font-weight:500; }
+.sam2-toolkit-brand small { display:block; margin-top:4px; color:#8998a3; font-size:9px; }
+.sam2-toolkit-head-actions { display:flex; align-items:center; gap:9px; }
+.sam2-toolkit-ready { display:inline-flex; align-items:center; gap:6px; color:#c5a27f; font:8px var(--mono); letter-spacing:.7px; }
+.sam2-toolkit-ready i { width:6px; height:6px; border-radius:50%; background:#c69a68; box-shadow:0 0 0 3px #c69a681c; }
+.sam2-toolkit-ready.is-ready { color:#9bc6a6; }
+.sam2-toolkit-ready.is-ready i { background:#8db99b; box-shadow:0 0 0 3px #8db99b1c; }
+.sam2-toolkit-ready.has-error { color:#e29a8d; }
+.sam2-toolkit-ready.has-error i { background:#d78376; }
+.sam2-toolkit-close { display:grid; place-items:center; width:28px; height:28px; padding:0; border:1px solid #43515c; border-radius:6px; color:#c4cdd3; background:#293640; cursor:pointer; }
+.sam2-toolkit-close:hover { border-color:#a06d53; color:#f2b18f; background:#382a23; }
+.sam2-toolkit-section { gap:9px; padding:11px; border:1px solid #35434d; border-radius:7px; background:#17212a; }
+.sam2-toolkit-kicker { color:#b18a75; font:8px var(--mono); letter-spacing:1.1px; }
+.sam2-prompt-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.sam2-prompt-modes button { min-width:0; min-height:38px; display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; justify-content:center; gap:5px; padding:6px 4px; border:1px solid #45545f; border-radius:6px; color:#c4cfd6; background:#25323c; font-size:9px; font-weight:600; white-space:nowrap; }
+.sam2-prompt-modes button svg { width:13px; height:13px; flex:0 0 13px; color:#d09a7c; }
+.sam2-prompt-modes button span { overflow:visible; text-overflow:clip; white-space:nowrap; }
+.sam2-prompt-modes button:hover,.sam2-prompt-modes button.active { color:#fff0e8; border-color:#b47b5c; background:#50382c; box-shadow:inset 0 0 0 1px #b47b5c20; }
+.sam2-toolkit-status { color:#c5cfd5; font-size:10px; line-height:1.5; }
+.sam2-toolkit-progress { height:3px; border-radius:4px; background:#34434d; }
+.sam2-toolkit-progress span { background:#cf8b69; }
+.sam2-toolkit-meta { padding-top:3px; }
+.sam2-toolkit-meta span { color:#8796a0; font-size:7px; }
+.sam2-toolkit-meta b { color:#d0d9de; font-size:9px; }
+.sam2-raster-edit-section .studio-raster-edit-toolbar { gap:6px; }
+.studio-raster-edit-toolbar button { min-height:35px; border:1px solid #45545f; border-radius:6px; color:#c4cfd6; background:#25323c; font-size:9px; font-weight:600; }
+.studio-raster-edit-toolbar button svg { color:#d09a7c; }
+.studio-raster-edit-toolbar button:hover:not(:disabled),.studio-raster-edit-toolbar button.active { color:#fff0e8; border-color:#b47b5c; background:#50382c; }
+.studio-raster-edit-toolbar label { padding-top:8px; font:9px var(--mono); color:#aebbc3; }
+.studio-raster-edit-toolbar input { accent-color:#cf8b69; }
+.sam2-toolkit-actions { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.sam2-toolkit-actions button { display:flex; align-items:center; justify-content:center; gap:7px; min-height:34px; border:1px solid #45545f; border-radius:6px; color:#c8d2d8; background:#25323c; font-size:9px; font-weight:650; }
+.sam2-toolkit-actions button.primary { border-color:#a86e50; color:#fff2eb; background:#85553e; }
+.sam2-toolkit-actions button:disabled { opacity:.4; cursor:not-allowed; }
+.sam2-toolkit-hint { color:#91a0aa; font-size:9px; line-height:1.55; }
+@media(max-width:760px) { .sam2-floating-toolkit { width:min(360px,calc(100% - 20px)); max-height:calc(100% - 20px); } .sam2-prompt-modes { grid-template-columns:repeat(3,minmax(0,1fr)); } .sam2-prompt-modes button { gap:4px; padding-inline:3px; font-size:8px; } .sam2-prompt-modes button svg { width:12px; height:12px; flex-basis:12px; } }
+
+
+/* AI Assist prompt guidance — aligned with MaskForge slate and terracotta tokens */
+.sam2-toolkit-head-actions { display:flex; align-items:center; justify-content:flex-end; }
+.sam2-prompt-guidance {
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  min-height:38px;
+  padding:9px 10px;
+  border:1px solid #35434d;
+  border-radius:6px;
+  color:#b8c4cc;
+  background:#1c2730;
+  font-size:9px;
+  line-height:1.55;
+}
+.sam2-prompt-guidance-icon { flex:0 0 auto; color:#d09a7c; font-size:12px; line-height:1.3; }
+.sam2-toolkit-progress { overflow:hidden; }
+.sam2-toolkit-progress span { display:block; height:100%; transition:width .2s ease; }
+.sam2-prompt-modes button { flex-direction:row; flex-wrap:nowrap; white-space:nowrap; }
+.sam2-prompt-modes button svg { flex:0 0 13px; }
+@media (max-width:390px) {
+  .sam2-prompt-modes { gap:4px; }
+  .sam2-prompt-modes button { gap:3px; padding-inline:3px; font-size:8px; }
+  .sam2-prompt-modes button svg { width:12px; height:12px; flex-basis:12px; }
+}
+
+
+/* AI Assist — professional toolkit refinement */
+.sam2-floating-toolkit {
+  width:min(390px,calc(100% - 32px));
+  max-height:calc(100% - 32px);
+  padding:15px !important;
+  gap:13px !important;
+  border:1px solid #46515b !important;
+  border-radius:10px !important;
+  color:#e6e8e9 !important;
+  background:#1b2229 !important;
+  box-shadow:0 20px 56px #000b,0 2px 8px #0005 !important;
+  backdrop-filter:blur(16px);
+  scrollbar-width:thin;
+  scrollbar-color:#46515b transparent;
+}
+.sam2-toolkit-header {
+  margin:-15px -15px 0;
+  padding:14px 15px;
+  min-height:58px;
+  border-bottom:1px solid #35414b;
+  background:#202a33;
+}
+.sam2-toolkit-brand { gap:11px; }
+.sam2-toolkit-brand-icon {
+  width:34px;
+  height:34px;
+  border-radius:8px;
+  border-color:#805b48;
+  color:#e5a384;
+  background:#382b26;
+}
+.sam2-toolkit-brand strong {
+  color:#edf0f2;
+  font-size:11px;
+  letter-spacing:1px;
+}
+.sam2-toolkit-brand strong span { color:#c59a82; }
+.sam2-toolkit-brand small {
+  margin-top:5px;
+  color:#9aa7b0;
+  font-size:9px;
+  letter-spacing:.1px;
+}
+.sam2-toolkit-close {
+  width:30px;
+  height:30px;
+  border-color:#46545f;
+  border-radius:7px;
+  color:#b9c4cb;
+  background:#27333d;
+  transition:background 140ms ease,border-color 140ms ease,color 140ms ease;
+}
+.sam2-toolkit-section {
+  gap:10px;
+  padding:12px;
+  border:1px solid #35434d;
+  border-radius:8px;
+  background:#172129;
+}
+.sam2-toolkit-kicker {
+  color:#b18b76;
+  font-size:8px;
+  letter-spacing:1.25px;
+}
+.sam2-prompt-modes { gap:7px; }
+.sam2-prompt-modes button {
+  min-height:40px;
+  gap:6px;
+  padding:7px 5px;
+  border:1px solid #40505c;
+  border-radius:6px;
+  color:#c2ccd2;
+  background:#222e37;
+  font-size:9px;
+  font-weight:600;
+  transition:background 140ms ease,border-color 140ms ease,color 140ms ease,transform 140ms ease;
+}
+.sam2-prompt-modes button svg {
+  width:14px;
+  height:14px;
+  flex:0 0 14px;
+  color:#d19a7c;
+}
+.sam2-prompt-modes button:hover {
+  border-color:#8b6855;
+  color:#f0e6df;
+  background:#2d353b;
+}
+.sam2-prompt-modes button.active {
+  border-color:#b17a5d;
+  color:#fff0e8;
+  background:#49352c;
+  box-shadow:inset 0 0 0 1px #b17a5d26,0 0 0 1px #b17a5d12;
+}
+.sam2-prompt-modes button:focus-visible,
+.sam2-toolkit-actions button:focus-visible,
+.sam2-toolkit-close:focus-visible,
+.studio-raster-edit-toolbar button:focus-visible {
+  outline:2px solid #d49b7b;
+  outline-offset:2px;
+}
+.sam2-prompt-guidance {
+  min-height:42px;
+  align-items:flex-start;
+  padding:10px 11px;
+  border:1px solid #35444e;
+  border-radius:6px;
+  color:#bdc8ce;
+  background:#1d2932;
+  font-size:9px;
+  line-height:1.6;
+}
+.sam2-prompt-guidance-icon {
+  display:grid;
+  place-items:center;
+  width:16px;
+  height:16px;
+  flex:0 0 16px;
+  margin-top:1px;
+  border-radius:50%;
+  color:#d9a181;
+  background:#49372d;
+  font-size:10px;
+}
+.sam2-toolkit-progress {
+  height:4px;
+  border-radius:5px;
+  background:#34434d;
+}
+.sam2-toolkit-progress span {
+  border-radius:5px;
+  background:#d18d6c;
+  box-shadow:0 0 10px #d18d6c55;
+}
+.sam2-raster-edit-section .studio-raster-edit-toolbar { gap:7px; }
+.studio-raster-edit-toolbar button {
+  min-height:36px;
+  border:1px solid #40505c;
+  border-radius:6px;
+  color:#c2ccd2;
+  background:#222e37;
+  font-size:9px;
+  font-weight:600;
+  transition:background 140ms ease,border-color 140ms ease,color 140ms ease;
+}
+.studio-raster-edit-toolbar button svg { color:#d19a7c; }
+.studio-raster-edit-toolbar button:hover:not(:disabled),
+.studio-raster-edit-toolbar button.active {
+  border-color:#b17a5d;
+  color:#fff0e8;
+  background:#49352c;
+}
+.studio-raster-edit-toolbar label {
+  padding:9px 2px 1px;
+  color:#aebbc3;
+  font-size:9px;
+}
+.studio-raster-edit-toolbar output { color:#e1c1ac; }
+.sam2-toolkit-actions { gap:8px; }
+.sam2-toolkit-actions button {
+  min-height:38px;
+  border:1px solid #46545f;
+  border-radius:6px;
+  color:#d0d8dd;
+  background:#25323c;
+  font-size:9px;
+  font-weight:650;
+  transition:background 140ms ease,border-color 140ms ease,transform 140ms ease;
+}
+.sam2-toolkit-actions button:hover:not(:disabled) {
+  border-color:#71808a;
+  background:#2c3a44;
+}
+.sam2-toolkit-actions button.primary {
+  border-color:#a86e50;
+  color:#fff4ed;
+  background:#80523d;
+}
+.sam2-toolkit-actions button.primary:hover:not(:disabled) {
+  border-color:#c18868;
+  background:#946147;
+}
+.sam2-toolkit-actions button:disabled { opacity:.42; }
+.sam2-toolkit-hint {
+  padding:0 2px 1px;
+  color:#929fa8;
+  font-size:9px;
+  line-height:1.65;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] {
+  padding-top:12px !important;
+  border-top:1px solid #35414b !important;
+  gap:9px !important;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > strong {
+  color:#dce2e5 !important;
+  font-size:10px !important;
+  font-weight:650 !important;
+  letter-spacing:.2px;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > span {
+  color:#8f9ba4 !important;
+  font-size:9px !important;
+  line-height:1.5;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > div {
+  padding:9px 0 !important;
+  border-bottom:1px solid #2e3942 !important;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > div strong {
+  color:#dce2e5;
+  font-size:9px;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] > div div {
+  color:#8f9ba4 !important;
+  font-size:8px !important;
+  line-height:1.6;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] button {
+  min-height:28px;
+  padding:5px 9px !important;
+  border:1px solid #46545f !important;
+  border-radius:5px !important;
+  color:#cbd4d9 !important;
+  background:#25323c !important;
+  font-size:8px !important;
+}
+.sam2-floating-toolkit > div[style*="borderTop"] button:hover:not(:disabled) {
+  border-color:#a7795e !important;
+  color:#fff0e8 !important;
+}
+@media(max-width:760px) {
+  .sam2-floating-toolkit {
+    width:min(380px,calc(100% - 20px));
+    max-height:calc(100% - 20px);
+    padding:12px !important;
+    gap:11px !important;
+  }
+  .sam2-toolkit-header { margin:-12px -12px 0; padding:12px; }
+  .sam2-prompt-modes { gap:5px; }
+  .sam2-prompt-modes button { min-height:38px; gap:4px; padding-inline:3px; font-size:8px; }
+  .sam2-prompt-modes button svg { width:12px; height:12px; flex-basis:12px; }
+  .sam2-toolkit-section { padding:10px; }
+}
+@media(max-width:370px) {
+  .sam2-prompt-modes button { font-size:7px; }
+  .sam2-prompt-modes button svg { width:11px; height:11px; flex-basis:11px; }
+}
+
+
+/* AI Assist header and prompt control alignment */
+.studio-ai-assist-trigger { max-width:160px; box-sizing:border-box; white-space:nowrap; overflow:hidden; }
+.sam2-clear-prompts { width:100%; min-height:34px; height:34px; box-sizing:border-box; justify-self:stretch; }
+.sam2-floating-toolkit > p { margin:0 13px; }
+
+
+/* Raster brush sizing — compact popup outside the tool dock */
+.annotation-studio .studio-raster-size-popup {
+  position:absolute; z-index:6; left:74px; top:calc(50% + 112px); width:42px; height:174px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  box-sizing:border-box; padding:9px 6px; border:1px solid #3b414b; border-radius:6px;
+  color:#dce2e5; background:#191c22f0; box-shadow:0 12px 28px #0009; backdrop-filter:blur(12px);
+  transform:translateY(-50%);
+}
+.annotation-studio .studio-raster-size-popup output { flex:0 0 auto; color:#e1c1ac; font:9px var(--mono); white-space:nowrap; }
+.annotation-studio .studio-raster-size-popup input {
+  appearance:none; -webkit-appearance:none; writing-mode:vertical-lr; direction:rtl;
+  width:16px; height:112px; min-height:112px; margin:0; accent-color:#d18d6c; cursor:pointer;
+  outline:0;
+}
+.annotation-studio .studio-raster-brush-cursor { fill:#d18d6c18; stroke:#fff1e8; pointer-events:none; }
+.annotation-studio .studio-vector-layer:has(.studio-raster-brush-cursor) { cursor:none; }
+/* Match the horizontal annotation dock used on tablet and phone layouts. */
+@media (max-width: 899px) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 760px) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 66px;
+    width: 38px;
+    height: 160px;
+    padding: 8px 5px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    height: 100px;
+    min-height: 100px;
+  }
+}
+@media (max-width: 560px) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 62px;
+    width: 36px;
+    height: 146px;
+    padding: 7px 4px;
+    gap: 6px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    width: 14px;
+    height: 88px;
+    min-height: 88px;
+  }
+}
+@media (max-width: 380px) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 60px;
+    width: 34px;
+    height: 136px;
+    padding: 6px 3px;
+    gap: 5px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    width: 14px;
+    height: 80px;
+    min-height: 80px;
+  }
+}
+/* Keep the popup compact on short landscape touch screens. */
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .annotation-studio .studio-raster-size-popup {
+    top: 56px;
+    height: 128px;
+    padding-block: 5px;
+    gap: 4px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    height: 76px;
+    min-height: 76px;
+  }
+}
+
+
+/* Raster size control — custom range styling and horizontal mobile layout */
+.annotation-studio .studio-raster-size-popup input {
+  appearance:none;
+  -webkit-appearance:none;
+  border:0;
+  border-radius:999px;
+  background:transparent;
+  accent-color:transparent;
+  touch-action:pan-x;
+}
+.annotation-studio .studio-raster-size-popup input::-webkit-slider-runnable-track {
+  height:4px;
+  border-radius:999px;
+  background:#46545f;
+}
+.annotation-studio .studio-raster-size-popup input::-moz-range-track {
+  height:4px;
+  border-radius:999px;
+  background:#46545f;
+}
+.annotation-studio .studio-raster-size-popup input::-webkit-slider-thumb {
+  appearance:none;
+  -webkit-appearance:none;
+  width:14px;
+  height:14px;
+  margin-top:-5px;
+  border:2px solid #f2d6c7;
+  border-radius:50%;
+  background:#cf8b69;
+  box-shadow:0 1px 5px #0008;
+}
+.annotation-studio .studio-raster-size-popup input::-moz-range-thumb {
+  width:10px;
+  height:10px;
+  border:2px solid #f2d6c7;
+  border-radius:50%;
+  background:#cf8b69;
+  box-shadow:0 1px 5px #0008;
+}
+@media (max-width:899px) {
+  .annotation-studio .studio-raster-size-popup {
+    width: min(220px, calc(100% - 24px));
+    height: 42px;
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+    padding: 7px 10px;
+  }
+  .annotation-studio .studio-raster-size-popup input {
+    writing-mode:horizontal-tb;
+    direction:ltr;
+    width:auto;
+    min-width:0;
+    height:18px;
+    min-height:18px;
+    flex:1 1 auto;
+    cursor:ew-resize;
+  }
+  .annotation-studio .studio-raster-size-popup input::-webkit-slider-runnable-track { height:4px; }
+  .annotation-studio .studio-raster-size-popup input::-moz-range-track { height:4px; }
+  .annotation-studio .studio-raster-size-popup input::-webkit-slider-thumb { margin-top:-5px; }
+}
+@media (max-width:560px) {
+  .annotation-studio .studio-raster-size-popup {
+    width:min(196px,calc(100% - 20px));
+    height:40px;
+    gap:8px;
+    padding:6px 9px;
+  }
+  .annotation-studio .studio-raster-size-popup input { height:18px; min-height:18px; }
+}
+@media (max-width:380px) {
+  .annotation-studio .studio-raster-size-popup {
+    width:min(176px,calc(100% - 16px));
+    height:38px;
+    gap:7px;
+    padding:5px 8px;
+  }
+}
+
+
+/* Keep the custom range track vertical on desktop layouts. */
+@media (min-width:900px) {
+  .annotation-studio .studio-raster-size-popup input::-webkit-slider-runnable-track {
+    width:4px;
+    height:100%;
+  }
+  .annotation-studio .studio-raster-size-popup input::-moz-range-track {
+    width:4px;
+    height:100%;
+  }
+  .annotation-studio .studio-raster-size-popup input::-webkit-slider-thumb {
+    margin-top:0;
+    margin-left:-5px;
+  }
+}
+
+
+/* Multi-model AI Assist selector: match the MaskForge charcoal-and-orange theme. */
+.sam2-model-picker {
+  display:grid;
+  gap:7px;
+  margin:13px;
+  padding:10px;
+  border:1px solid #39363a;
+  border-radius:6px;
+  background:#1d2025;
+}
+.sam2-model-select {
+  width:100%;
+  min-width:0;
+  min-height:36px;
+  padding:7px 30px 7px 10px;
+  border:1px solid #41464e;
+  border-radius:4px;
+  color:var(--bone);
+  background:#181b20;
+  font:600 10px var(--mono);
+  cursor:pointer;
+}
+.sam2-model-select:hover {
+  border-color:#6b594f;
+  background:#202329;
+}
+.sam2-model-select:focus-visible {
+  outline:2px solid var(--orange);
+  outline-offset:2px;
+}
+.sam2-model-select option {
+  color:var(--bone);
+  background:#202329;
+}
+.sam2-model-select option:disabled {
+  color:#777c84;
+}
+.sam2-model-availability {
+  margin:0;
+  color:#898d94;
+  font-size:9px;
+  line-height:1.45;
+}
+@media(max-width:760px) {
+  .sam2-model-picker { gap:6px; padding:9px; }
+  .sam2-model-select { min-height:35px; font-size:9px; }
+}

@@ -1,3 +1,4 @@
+import { appConfig } from "../../config/appConfig";
 type Backend = "webgpu" | "wasm";
 type OrtTensor = { data: Float32Array | BigInt64Array; dims: number[] };
 type OrtSession = {
@@ -10,7 +11,7 @@ type OrtModule = {
   env: { wasm: { wasmPaths: string; numThreads: number } };
   Tensor: new (type: string, data: Float32Array | BigInt64Array, dims: number[]) => OrtTensor;
   InferenceSession: {
-    create(model: ArrayBuffer, options: { executionProviders: Backend[]; graphOptimizationLevel?: string }): Promise<OrtSession>;
+    create(model: ArrayBuffer, options: { executionProviders: Backend[]; graphOptimizationLevel?: string; logSeverityLevel?: number }): Promise<OrtSession>;
   };
 };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
@@ -21,14 +22,20 @@ type WorkerMessage =
   | { id: number; type: "decode"; points: PromptPoint[]; box: PromptBox | null; width: number; height: number }
   | { id: number; type: "dispose" };
 
-const ORT_VERSION = "1.22.0";
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
-const MODEL_BASE = "https://huggingface.co/Geo-IA/evo-sam2.1-onnx/resolve/b3234dc/sam2.1_hiera_tiny/";
-const MODEL_FILES = {
-  webgpu: ["vision_encoder_fp16.onnx", "prompt_encoder_mask_decoder_fp16.onnx"],
-  wasm: ["vision_encoder.onnx", "prompt_encoder_mask_decoder.onnx"],
-} as const;
-const MODEL_TOTAL_BYTES = 145 * 1024 * 1024;
+const ORT_BASE = appConfig.onnxRuntime.baseUrl;
+const MODEL_BASE = new URL("models/sam2.1-tiny/", new URL(import.meta.env.BASE_URL.replace(/dev\/$/, ""), self.location.origin)).toString();
+const MANIFEST_URL = new URL(appConfig.modelManifestUrl.replace(/^\//, ""), new URL(import.meta.env.BASE_URL.replace(/dev\/$/, ""), self.location.origin)).toString();
+type SamModelAssets = { webgpu: string[]; wasmEncoderParts: string[]; wasmDecoder: string };
+async function loadModelAssets(): Promise<SamModelAssets> {
+  const response = await fetch(MANIFEST_URL, { cache: appConfig.modelCache });
+  if (!response.ok) throw new Error(`Model manifest request failed (${response.status}).`);
+  const manifest = await response.json() as { models?: Record<string, { assets?: Partial<SamModelAssets> }> };
+  const assets = manifest.models?.["sam2.1-tiny"]?.assets;
+  if (!assets?.webgpu?.length || assets.webgpu.length !== 2 || !assets.wasmEncoderParts?.length || !assets.wasmDecoder) {
+    throw new Error("The SAM 2.1 Tiny model manifest is incomplete.");
+  }
+  return assets as SamModelAssets;
+}
 const MODEL_INPUT_SIZE = 1024;
 const MASK_SIZE = 256;
 
@@ -49,29 +56,36 @@ async function loadOrt(): Promise<OrtModule> {
   const moduleUrl = `${ORT_BASE}ort.webgpu.min.mjs`;
   const loaded = await import(/* @vite-ignore */ moduleUrl) as OrtModule;
   loaded.env.wasm.wasmPaths = ORT_BASE;
-  loaded.env.wasm.numThreads = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
+  // SharedArrayBuffer-backed WASM threads require cross-origin isolation.
+  // Without those headers, the worker deliberately uses the single-threaded fallback.
+  loaded.env.wasm.numThreads = self.crossOriginIsolated
+    ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2))
+    : 1;
   ort = loaded;
   return loaded;
 }
 
-async function fetchModel(url: string, id: number, fileIndex: number): Promise<ArrayBuffer> {
-  const response = await fetch(url, { cache: "force-cache" });
-  if (!response.ok) throw new Error(`Model download failed (${response.status}): ${url}`);
+async function fetchModel(filename: string, id: number, fileIndex: number): Promise<ArrayBuffer> {
+  const response = await fetch(MODEL_BASE + filename, { cache: appConfig.modelCache });
+  if (!response.ok) throw new Error(`SAM model download failed (${response.status}): ${filename}`);
   const reader = response.body?.getReader();
   if (!reader) return response.arrayBuffer();
   const chunks: Uint8Array[] = [];
   let received = 0;
+  const fileBytes = Number(response.headers.get("content-length")) || 0;
+  const assetLabel = fileIndex === 0 ? "image encoder" : "prompt encoder and mask decoder";
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     if (value) {
       chunks.push(value);
       received += value.byteLength;
-      const overall = fileIndex === 0 ? received : MODEL_TOTAL_BYTES * 0.89 + received;
       reply(id, "progress", {
-        bytes: Math.min(overall, MODEL_TOTAL_BYTES),
-        totalBytes: MODEL_TOTAL_BYTES,
-        message: `Downloading model assets · ${Math.min(100, Math.round(overall / MODEL_TOTAL_BYTES * 100))}%`,
+        bytes: received,
+        totalBytes: fileBytes || 1,
+        message: fileBytes
+          ? `Downloading ${assetLabel} · ${Math.min(100, Math.round(received / fileBytes * 100))}%`
+          : `Downloading ${assetLabel}…`,
       });
     }
   }
@@ -80,18 +94,48 @@ async function fetchModel(url: string, id: number, fileIndex: number): Promise<A
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   return bytes.buffer;
 }
+// Static hosts may omit Content-Length, so validate the reconstructed byte count instead.
+async function fetchChunkedModel(parts: readonly string[], id: number): Promise<ArrayBuffer> {
+  const responses = await Promise.all(parts.map(filename => fetch(MODEL_BASE + filename, { cache: appConfig.modelCache })));
+  const failedIndex = responses.findIndex(response => !response.ok);
+  if (failedIndex >= 0) {
+    throw new Error(`SAM model download failed (${responses[failedIndex].status}): ${parts[failedIndex]}`);
+  }
+  const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
+  const received = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+  if (received <= 100_000_000) {
+    throw new Error(`The chunked SAM encoder is incomplete (${received} bytes).`);
+  }
+  const combined = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(new Uint8Array(chunk), offset);
+    offset += chunk.byteLength;
+  }
+  reply(id, "progress", {
+    bytes: received,
+    totalBytes: received,
+    message: "Image encoder downloaded · 100%",
+  });
+  return combined.buffer;
+}
 
-async function createSessions(id: number, selectedBackend: Backend, files: readonly string[]) {
+async function createSessions(id: number, selectedBackend: Backend, assets: SamModelAssets) {
   const runtime = await loadOrt();
-  const encoderBuffer = await fetchModel(MODEL_BASE + files[0], id, 0);
-  const decoderBuffer = await fetchModel(MODEL_BASE + files[1], id, 1);
+  const encoderBuffer = selectedBackend === "wasm"
+    ? await fetchChunkedModel(assets.wasmEncoderParts, id)
+    : await fetchModel(assets.webgpu[0], id, 0);
+  const decoderBuffer = await fetchModel(selectedBackend === "wasm" ? assets.wasmDecoder : assets.webgpu[1], id, 1);
   // WebGPU sessions must be created sequentially to avoid provider initialization races.
-  const nextEncoder = await runtime.InferenceSession.create(encoderBuffer, { executionProviders: [selectedBackend] });
+  // Keep expected provider-partitioning and constant-folding diagnostics out of the
+  // browser console; real session/inference failures still reject and reach the UI.
+  const sessionOptions = { executionProviders: [selectedBackend], logSeverityLevel: 3 };
+  const nextEncoder = await runtime.InferenceSession.create(encoderBuffer, sessionOptions);
   try {
-    const nextDecoder = await runtime.InferenceSession.create(decoderBuffer, { executionProviders: [selectedBackend] });
+    const nextDecoder = await runtime.InferenceSession.create(decoderBuffer, sessionOptions);
     encoderSession = nextEncoder;
     decoderSession = nextDecoder;
-    } catch (error) {
+  } catch (error) {
     await nextEncoder.release();
     throw error;
   }
@@ -100,20 +144,20 @@ async function createSessions(id: number, selectedBackend: Backend, files: reado
 async function initialize(id: number) {
   await releaseSessions();
   const gpuAvailable = typeof navigator !== "undefined" && "gpu" in navigator;
+  const assets = await loadModelAssets();
   const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
     try {
-      const files = MODEL_FILES[candidate];
-      reply(id, "progress", { bytes: 0, totalBytes: MODEL_TOTAL_BYTES, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
-      await createSessions(id, candidate, files);
+      reply(id, "progress", { bytes: 0, totalBytes: 1, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
+      await createSessions(id, candidate, assets);
       reply(id, "ready", { backend: candidate });
       return;
     } catch (error) {
       lastError = error;
       await releaseSessions();
       if (candidate === "webgpu") {
-        reply(id, "progress", { bytes: 0, totalBytes: MODEL_TOTAL_BYTES, message: "WebGPU initialization failed; trying the WASM fallback…" });
+        reply(id, "progress", { bytes: 0, totalBytes: 1, message: "WebGPU initialization failed; trying the WASM fallback…" });
       }
     }
   }
@@ -150,10 +194,22 @@ async function encode(id: number, bitmap: ImageBitmap) {
   const output = await encoderSession.run({
     [inputName]: new ort.Tensor("float32", tensor, [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]),
   });
+  const outputNames = Object.keys(output);
+  if (!outputNames.length) throw new Error("The SAM image encoder returned no embeddings.");
+  for (const name of outputNames) {
+    const tensorOutput = output[name];
+    if (!tensorOutput?.data?.length || !tensorOutput.dims?.length) {
+      throw new Error(`The SAM image encoder returned an invalid embedding: ${name}.`);
+    }
+  }
   embeddings = output;
   const encoderMs = performance.now() - started;
   bitmap.close();
-  reply(id, "encoded", { encoderMs });
+  reply(id, "encoded", {
+    encoderMs,
+    encoderOutputs: outputNames.map(name => `${name} [${output[name].dims.join("×")}]`),
+    decoderInputs: decoderSession?.inputNames ?? [],
+  });
 }
 
 function buildPrompt(points: PromptPoint[], box: PromptBox | null, width: number, height: number) {
@@ -189,13 +245,18 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
   const started = performance.now();
   const prompt = buildPrompt(points, box, width, height);
   const feeds: Record<string, OrtTensor> = {};
+  const missingEmbeddings: string[] = [];
   for (const name of decoderSession.inputNames) {
     if (name in embeddings) feeds[name] = embeddings[name];
     else if (name === "input_points") feeds[name] = new ort.Tensor("float32", prompt.coords, [1, 1, prompt.count, 2]);
     else if (name === "input_labels") feeds[name] = new ort.Tensor("int64", prompt.labels, [1, 1, prompt.count]);
     else if (name === "input_masks") feeds[name] = new ort.Tensor("float32", new Float32Array(MASK_SIZE * MASK_SIZE), [1, 1, MASK_SIZE, MASK_SIZE]);
     else if (name === "has_mask_input") feeds[name] = new ort.Tensor("float32", new Float32Array([0]), [1]);
-    else throw new Error(`Unsupported SAM 2.1 decoder input: ${name}`);
+    else if (name.startsWith("image_embeddings.")) missingEmbeddings.push(name);
+    else throw new Error(`Unsupported SAM 2.1 decoder input: ${name}. Available encoder outputs: ${Object.keys(embeddings).join(", ") || "none"}.`);
+  }
+  if (missingEmbeddings.length) {
+    throw new Error(`The image encoder/decoder contract does not match. Missing embeddings: ${missingEmbeddings.join(", ")}. Encoder outputs: ${Object.keys(embeddings).join(", ")}.`);
   }
   const result = await decoderSession.run(feeds);
   const maskTensor = result.pred_masks;
@@ -206,7 +267,13 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
   const dims = maskTensor.dims;
   const maskHeight = dims[dims.length - 2];
   const maskWidth = dims[dims.length - 1];
+  if (!maskWidth || !maskHeight || logits.length < maskWidth * maskHeight) {
+    throw new Error(`The SAM decoder returned an invalid mask tensor: [${dims.join("×")}].`);
+  }
   const maskCount = Math.max(1, Math.floor(logits.length / (maskWidth * maskHeight)));
+  if (scores.length < maskCount) {
+    throw new Error(`The SAM decoder returned ${maskCount} masks but only ${scores.length} quality scores.`);
+  }
   let best = 0;
   for (let i = 1; i < maskCount; i += 1) if ((scores[i] ?? 0) > (scores[best] ?? 0)) best = i;
   const output = new Uint8Array(width * height);
@@ -217,8 +284,17 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
       output[y * width + x] = sampleBilinear(logits, offset, maskWidth, maskHeight, x * scale, y * scale) > 0 ? 1 : 0;
     }
   }
+  let nonZeroPixels = 0;
+  for (let i = 0; i < output.length; i += 1) if (output[i]) nonZeroPixels += 1;
   const inferenceMs = performance.now() - started;
-  reply(id, "mask", { mask: output, width, height, score: scores[best] ?? 0, inferenceMs }, [output.buffer]);
+  if (!nonZeroPixels) {
+    throw new Error(`SAM decoder completed but produced an empty mask (candidate ${best + 1}/${maskCount}, score ${(scores[best] ?? 0).toFixed(3)}, output [${dims.join("×")}]). Try a point inside the object or a tighter box.`);
+  }
+  reply(id, "mask", {
+    mask: output, width, height, score: scores[best] ?? 0, inferenceMs,
+    nonZeroPixels, candidateIndex: best, candidateCount: maskCount,
+    decoderInputs: decoderSession.inputNames,
+  }, [output.buffer]);
 }
 
 async function releaseSessions() {
@@ -241,7 +317,10 @@ workerScope.onmessage = (event: MessageEvent<WorkerMessage>) => {
         reply(message.id, "disposed");
       }
     } catch (error) {
-      reply(message.id, "error", { message: error instanceof Error ? error.message : String(error) });
+      reply(message.id, "error", {
+        message: error instanceof Error ? error.message : String(error),
+        stage: message.type,
+      });
     }
   });
   busy = task.then(() => undefined, () => undefined);

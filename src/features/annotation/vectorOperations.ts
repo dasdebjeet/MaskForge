@@ -179,3 +179,79 @@ export function rasterizeVectorAnnotations(
   }
   return { semanticMask, instanceMask, instanceValues };
 }
+
+
+/** Trace a binary mask into softened polygon contours for editable vector output. */
+export function vectorizeBinaryMask(data: Uint8Array, width: number, height: number): VectorPoint[][] {
+  if (data.length !== width * height || width < 1 || height < 1) return [];
+  const outgoing = new Map<string, { point: VectorPoint; key: string }[]>();
+  const edgeKey = (a: VectorPoint, b: VectorPoint) => `${a.x},${a.y}>${b.x},${b.y}`;
+  const addEdge = (a: VectorPoint, b: VectorPoint) => {
+    const key = edgeKey(a, b), start = `${a.x},${a.y}`;
+    const list = outgoing.get(start) ?? [];
+    list.push({ point: b, key }); outgoing.set(start, list);
+  };
+  const filled = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && data[y * width + x] !== 0;
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    if (!filled(x, y)) continue;
+    if (!filled(x, y - 1)) addEdge({ x, y }, { x: x + 1, y });
+    if (!filled(x + 1, y)) addEdge({ x: x + 1, y }, { x: x + 1, y: y + 1 });
+    if (!filled(x, y + 1)) addEdge({ x: x + 1, y: y + 1 }, { x, y: y + 1 });
+    if (!filled(x - 1, y)) addEdge({ x, y: y + 1 }, { x, y });
+  }
+  const used = new Set<string>(), contours: VectorPoint[][] = [];
+  for (const edges of outgoing.values()) for (const first of edges) {
+    if (used.has(first.key)) continue;
+    const [sx, sy] = first.key.split(">")[0].split(",").map(Number);
+    const points: VectorPoint[] = [{ x: sx, y: sy }];
+    let edge: typeof first | undefined = first, guard = 0;
+    while (edge && !used.has(edge.key) && guard++ < data.length * 4 + 8) {
+      used.add(edge.key); points.push(edge.point);
+      if (edge.point.x === sx && edge.point.y === sy) break;
+      edge = (outgoing.get(`${edge.point.x},${edge.point.y}`) ?? []).find(item => !used.has(item.key));
+    }
+    if (points.length < 5 || points[points.length - 1].x !== sx || points[points.length - 1].y !== sy) continue;
+    points.pop();
+    let area = 0;
+    for (let i = 0; i < points.length; i += 1) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      area += a.x * b.y - b.x * a.y;
+    }
+    if (area <= 0) continue; // Ignore inner hole contours; outer boundaries are clockwise.
+    // Repeated Chaikin corner-cutting turns pixel-step corners into a smooth
+    // closed polyline. Two passes preserve small details; larger contours get
+    // a third pass for a visibly softer silhouette.
+    let reduced = points;
+    const smoothingPasses = points.length > 48 ? 3 : 2;
+    for (let pass = 0; pass < smoothingPasses; pass += 1) {
+      const softened: VectorPoint[] = [];
+      for (let i = 0; i < reduced.length; i += 1) {
+        const a = reduced[i], b = reduced[(i + 1) % reduced.length];
+        softened.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+        softened.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+      }
+      reduced = softened;
+    }
+    // Drop near-collinear samples without reintroducing the original pixel corners.
+    let changed = true;
+    while (changed && reduced.length > 18) {
+      changed = false;
+      const kept: VectorPoint[] = [];
+      for (let i = 0; i < reduced.length; i += 1) {
+        const a = reduced[(i + reduced.length - 1) % reduced.length];
+        const p = reduced[i], b = reduced[(i + 1) % reduced.length];
+        const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
+        const distance = Math.abs(dy * p.x - dx * p.y + b.x * a.y - b.y * a.x) / length;
+        if (distance > 0.7) kept.push(p); else changed = true;
+      }
+      if (kept.length < 3) break;
+      reduced = kept;
+    }
+    if (reduced.length > 1800) {
+      const stride = Math.ceil(reduced.length / 1800);
+      reduced = reduced.filter((_, index) => index % stride === 0);
+    }
+    if (reduced.length >= 3) contours.push(reduced);
+  }
+  return contours;
+}
