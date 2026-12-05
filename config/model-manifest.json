@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "models": {
+    "sam2.1-tiny": {
+      "version": "v1",
+      "source": "github-release",
+      "runtime": "onnx",
+      "release": {
+        "tag": "sam2.1-tiny-onnx-v1",
+        "url": "https://github.com/dasdebjeet/maskforge/releases/tag/sam2.1-tiny-onnx-v1"
+      },
+      "assets": {
+        "webgpu": ["vision_encoder_fp16.onnx", "prompt_encoder_mask_decoder_fp16.onnx"],
+        "wasm": ["vision_encoder.onnx.part-000", "vision_encoder.onnx.part-001", "prompt_encoder_mask_decoder.onnx"]
+      },
+      "license": "Apache-2.0"
+    },
+    "yolo26n-seg": {
+      "version": "v1",
+      "source": "github-release",
+      "runtime": "onnx",
+      "release": {
+        "tag": "yolo26n-seg-onnx-v1",
+        "url": "https://github.com/dasdebjeet/maskforge/releases/tag/yolo26n-seg-onnx-v1"
+      },
+      "assets": {
+        "default": "yolo26n-seg.onnx"
+      },
+      "license": "AGPL-3.0"
+    }
+  }
+}
