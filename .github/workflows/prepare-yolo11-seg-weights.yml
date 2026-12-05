@@ -55,6 +55,7 @@ jobs:
       - name: Publish pinned model release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tag="yolo11n-seg-onnx-v1"
