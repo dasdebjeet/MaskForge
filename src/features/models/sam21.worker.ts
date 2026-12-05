@@ -1,4 +1,5 @@
-import { appConfig } from "../../config/appConfig";\ntype Backend = "webgpu" | "wasm";
+import { appConfig } from "../../config/appConfig";
+type Backend = "webgpu" | "wasm";
 type OrtTensor = { data: Float32Array | BigInt64Array; dims: number[] };
 type OrtSession = {
   inputNames: string[];
@@ -137,7 +138,9 @@ async function createSessions(id: number, selectedBackend: Backend, assets: SamM
 async function initialize(id: number) {
   await releaseSessions();
   const gpuAvailable = typeof navigator !== "undefined" && "gpu" in navigator;
-  const assets = await loadModelAssets();\n  const assets = await loadModelAssets();\n  const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
+  const assets = await loadModelAssets();
+  const assets = await loadModelAssets();
+  const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
     try {
