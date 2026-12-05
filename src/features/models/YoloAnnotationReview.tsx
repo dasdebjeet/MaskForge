@@ -53,15 +53,19 @@ type Props = {
   onAccept: (candidate: PredictionCandidate) => Promise<string>;
   open: boolean;
   embedded?: boolean;
+  modelId?: "yolo26n-seg" | "yolo11n-seg";
 };
-export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props) {
+export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId = "yolo26n-seg" }: Props) {
+  const isYolo11 = modelId === "yolo11n-seg";
+  const candidateModelId = isYolo11 ? "yolo11n-seg-local" : "yolo-seg-local";
+  const modelLabel = isYolo11 ? "YOLO11n-seg" : "YOLO26n-seg";
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const pending = useRef(new Map<number, { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void; timer: number }>());
   const [modelReady, setModelReady] = useState(false);
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
   const [threshold, setThreshold] = useState(appConfig.yolo.confidenceThreshold);
-  const [status, setStatus] = useState("Preparing the hosted YOLO26-seg model…");
+  const [status, setStatus] = useState(`Preparing the hosted ${modelLabel} model…`);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,17 +127,17 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
     if (modelReady || running) return;
     setError("");
     setModelReady(false);
-    setStatus("Downloading hosted YOLO26-seg ONNX weights…");
+    setStatus(`Downloading hosted ${modelLabel} ONNX weights…`);
     try {
       const manifest = await getModelManifest();
-      const model = manifest.models["yolo26n-seg"];
+      const model = manifest.models[modelId];
       const asset = model?.assets.default;
       if (model) modelVersionRef.current = model.version;
       if (!model || !asset || model.source !== "github-release" || model.runtime !== "onnx") {
-        throw new Error("The YOLO26-seg entry is missing or invalid in the model manifest.");
+        throw new Error(`The ${modelLabel} entry is missing or invalid in the model manifest.`);
       }
       const modelBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
-      const modelUrl = new URL(`models/yolo26n-seg/${asset}`, new URL(modelBase, window.location.origin)).toString();
+      const modelUrl = new URL(`models/${modelId}/${asset}`, new URL(modelBase, window.location.origin)).toString();
       const response = await fetch(modelUrl, { cache: appConfig.modelCache });
       if (!response.ok) throw new Error(`Hosted YOLO model could not be fetched (HTTP ${response.status}).`);
       const buffer = await response.arrayBuffer();
@@ -143,7 +147,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
       if (reply.type !== "ready") throw new Error(reply.message || "The hosted model did not initialize.");
       setBackend(reply.backend ?? null);
       setModelReady(true);
-      setStatus(`Hosted model ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
+      setStatus(`Hosted ${modelLabel} ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load the hosted YOLO model.");
       setStatus("Hosted model unavailable. Check the Pages model asset deployment.");
@@ -164,14 +168,14 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
       for (const result of reply.candidates) {
         const candidate: PredictionCandidate = {
           id: crypto.randomUUID(), projectId, imageId: image.id,
-          modelId: "yolo-seg-local", modelName: "Ultralytics YOLO26 Seg (local ONNX)",
+          modelId: candidateModelId, modelName: `Ultralytics ${modelLabel} (local ONNX)`,
           modelVersion: `${modelVersionRef.current}-nms-free`, runtime,
           prediction: {
             id: crypto.randomUUID(), task: "instance-segmentation",
             mask: { width: image.width, height: image.height, data: result.mask },
             box: result.box, classId: String(result.classIndex),
             className: getYoloClassName(result.classIndex), score: result.score,
-            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: "yolo26-seg-nms-free" },
+            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYolo11 ? "yolo11-raw" : "yolo26-nms-free" },
           },
           status: "pending", createdAt: Date.now(),
         };
@@ -198,17 +202,17 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
   }
 
   if (!open) return null;
-  const pendingCandidates = candidates.filter(item => item.modelId === "yolo-seg-local" && item.status === "pending");
+  const pendingCandidates = candidates.filter(item => item.modelId === candidateModelId && item.status === "pending");
   return <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
     <div className="sam2-yolo-intro">
       <div className="sam2-yolo-heading">
         <span className="sam2-toolkit-kicker">INSTANCE SEGMENTATION</span>
         <span className="sam2-yolo-experimental">EXPERIMENTAL</span>
       </div>
-      <p>Generate object proposals locally with the hosted YOLO26n-seg model. Review each instance before accepting it into MaskForge's vector annotation workflow.</p>
+      <p>Generate object proposals locally with the hosted {modelLabel} model. Review each instance before accepting it into MaskForge's vector annotation workflow.</p>
       <div className="sam2-yolo-model-line">
         <span className="sam2-yolo-model-mark">YOLO</span>
-        <span><strong>YOLO26n-seg</strong><small>ONNX checkpoint · Browser inference · Local processing</small></span>
+        <span><strong>{modelLabel}</strong><small>ONNX checkpoint · Browser inference · Local processing</small></span>
       </div>
     </div>
 
@@ -252,6 +256,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
       </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No pending YOLO proposals for this image.</span></div>}
     </div>
 
-    <p className="sam2-yolo-license">YOLO26-seg · AGPL-3.0. This adapter supports the YOLO26 NMS-free segmentation export contract.</p>
+    <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
   </section>;
 }
