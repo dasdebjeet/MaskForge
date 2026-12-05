@@ -128,10 +128,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
       const response = await fetch(modelUrl);
       if (!response.ok) throw new Error(`Hosted YOLO model could not be fetched (HTTP ${response.status}).`);
       const buffer = await response.arrayBuffer();
-      if (!buffer.byteLength) throw new Error("The bundled YOLO model file is empty.");
+      if (!buffer.byteLength) throw new Error("The hosted YOLO model file is empty.");
       ensureWorker();
       const reply = await send("init", { model: buffer }, [buffer]);
-      if (reply.type !== "ready") throw new Error(reply.message || "The bundled model did not initialize.");
+      if (reply.type !== "ready") throw new Error(reply.message || "The hosted model did not initialize.");
       setBackend(reply.backend ?? null);
       setModelReady(true);
       setStatus(`Hosted model ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
