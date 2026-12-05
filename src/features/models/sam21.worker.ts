@@ -87,6 +87,7 @@ async function fetchModel(filename: string, id: number, fileIndex: number): Prom
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   return bytes.buffer;
 }
+// Static hosts may omit Content-Length, so validate the reconstructed byte count instead.
 async function fetchChunkedModel(parts: readonly string[], id: number): Promise<ArrayBuffer> {
   const responses = await Promise.all(parts.map(filename => fetch(MODEL_BASE + filename, { cache: "force-cache" })));
   const failedIndex = responses.findIndex(response => !response.ok);
