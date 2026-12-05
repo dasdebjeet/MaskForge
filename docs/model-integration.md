@@ -51,10 +51,11 @@ These are evaluation candidates, not enabled integrations. A model family name i
 | Candidate | Intended workflow | License direction | Current status |
 |---|---|---|---|
 | SAM 2.1 | Point/box-prompted interactive masks | Apache-2.0 code/checkpoints; SA-V data CC BY 4.0 | Candidate; browser runtime still requires validation |
+| SAM 3 | Open-vocabulary concept segmentation with text, exemplar and visual prompts | Meta SAM License | Planned; checkpoint access, redistribution terms and browser runtime need validation |
 | Ultralytics YOLO | Class-aware detection/instance masks | AGPL-3.0 code; optional copyleft path | Candidate; exact checkpoint, data, runtime and integration review remain open |
 | Semantic segmentation models | Per-pixel class predictions | Evaluate permissive and copyleft candidates | Add after selecting a verified code + weights combination |
 
-The active browser benchmark focuses on SAM 2.1 and the validated YOLO26/YOLO11 segmentation paths. RF-DETR Seg was removed from the shortlist after its ONNX integration failed to produce a working, validated browser inference path. Future additions will be limited to two capability-expanding candidates: YOLOE for text-prompted open-vocabulary segmentation and FastSAM for lightweight promptable segmentation. A provider picker can expose these adapters without branching the annotation workflow.
+The active browser benchmark focuses on SAM 2.1 and the validated YOLO26/YOLO11 segmentation paths. RF-DETR Seg was removed from the shortlist after its ONNX integration failed to produce a working, validated browser inference path. Planned additions are YOLOE-26n-seg for text-prompted open-vocabulary instance segmentation, FastSAM-s for lightweight promptable segmentation, and SAM 3 for concept-level segmentation using text, exemplar and visual prompts. SAM 3 remains gated: its official repository requires authenticated checkpoint access, its Meta SAM License must be reviewed for MaskForge's intended distribution, and its detector/encoder stack needs a feasible browser runtime. Keep it unavailable in the UI until those gates and inference validation pass. A provider picker can expose these adapters without branching the annotation workflow.
 
 ## Prediction and mask integrity
 
