@@ -49,7 +49,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: public/models/sam2.1-tiny/
-          key: sam21-onnx-sam2.1-tiny-onnx-v2-chunked
+          key: sam21-onnx-${{ hashFiles('public/models/manifest.json') }}-chunked
 
       - name: Prepare same-origin SAM model assets
         shell: bash
@@ -59,11 +59,9 @@ jobs:
           mkdir -p "$directory"
           tag="$(jq -r '.models["sam2.1-tiny"].release.tag' public/models/manifest.json)"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
-          files=(
-            vision_encoder_fp16.onnx
-            prompt_encoder_mask_decoder_fp16.onnx
-            prompt_encoder_mask_decoder.onnx
-          )
+          mapfile -t webgpu_files < <(jq -r '.models["sam2.1-tiny"].assets.webgpu[]' public/models/manifest.json)
+          wasm_decoder="$(jq -r '.models["sam2.1-tiny"].assets.wasmDecoder' public/models/manifest.json)"
+          files=("${webgpu_files[@]}" "$wasm_decoder")
           for file in "${files[@]}"; do
             if [[ ! -s "$directory/$file" ]]; then
               echo "Fetching $file from the pinned MaskForge release"
@@ -75,8 +73,11 @@ jobs:
 
           # GitHub rejects individual git blobs above 100 MB. Keep the FP32
           # encoder as two same-origin pieces and reassemble it in the worker.
+          wasm_part_0="$(jq -r '.models["sam2.1-tiny"].assets.wasmEncoderParts[0]' public/models/manifest.json)"
+          wasm_part_1="$(jq -r '.models["sam2.1-tiny"].assets.wasmEncoderParts[1]' public/models/manifest.json)"
+          wasm_part_prefix="${wasm_part_0%000}"
           rm -f "$directory/vision_encoder.onnx"
-          if [[ ! -s "$directory/vision_encoder.onnx.part-000" || ! -s "$directory/vision_encoder.onnx.part-001" ]]; then
+          if [[ ! -s "$directory/$wasm_part_0" || ! -s "$directory/$wasm_part_1" ]]; then
             tmp_encoder="$(mktemp)"
             trap 'rm -f "$tmp_encoder"' EXIT
             echo "Fetching FP32 vision encoder for deployment chunking"
@@ -84,26 +85,26 @@ jobs:
               "$base/vision_encoder.onnx" --output "$tmp_encoder"
             test "$(stat -c%s "$tmp_encoder")" -gt 100000000
             split --bytes=90m --numeric-suffixes=0 --suffix-length=3 \
-              "$tmp_encoder" "$directory/vision_encoder.onnx.part-"
+              "$tmp_encoder" "$directory/$wasm_part_prefix"
             rm -f "$tmp_encoder"
             trap - EXIT
           fi
 
-          test "$(stat -c%s "$directory/vision_encoder_fp16.onnx")" -gt 50000000
-          test "$(stat -c%s "$directory/prompt_encoder_mask_decoder_fp16.onnx")" -gt 5000000
-          test "$(stat -c%s "$directory/prompt_encoder_mask_decoder.onnx")" -gt 10000000
-          test "$(stat -c%s "$directory/vision_encoder.onnx.part-000")" -gt 50000000
-          test "$(stat -c%s "$directory/vision_encoder.onnx.part-000")" -lt 100000000
-          test "$(stat -c%s "$directory/vision_encoder.onnx.part-001")" -gt 10000000
-          test "$(stat -c%s "$directory/vision_encoder.onnx.part-001")" -lt 100000000
-          total_encoder_bytes=$(($(stat -c%s "$directory/vision_encoder.onnx.part-000") + $(stat -c%s "$directory/vision_encoder.onnx.part-001")))
+          test "$(stat -c%s "$directory/${webgpu_files[0]}")" -gt 50000000
+          test "$(stat -c%s "$directory/${webgpu_files[1]}")" -gt 5000000
+          test "$(stat -c%s "$directory/$wasm_decoder")" -gt 10000000
+          test "$(stat -c%s "$directory/$wasm_part_0")" -gt 50000000
+          test "$(stat -c%s "$directory/$wasm_part_0")" -lt 100000000
+          test "$(stat -c%s "$directory/$wasm_part_1")" -gt 10000000
+          test "$(stat -c%s "$directory/$wasm_part_1")" -lt 100000000
+          total_encoder_bytes=$(($(stat -c%s "$directory/$wasm_part_0") + $(stat -c%s "$directory/$wasm_part_1")))
           test "$total_encoder_bytes" -gt 100000000
           du -h "$directory"/*
       - name: Cache YOLO26n-seg model asset
         uses: actions/cache@v4
         with:
           path: public/models/yolo26n-seg/
-          key: yolo26n-seg-onnx-v1
+          key: yolo26n-seg-onnx-${{ hashFiles('public/models/manifest.json') }}
 
       - name: Prepare same-origin YOLO26n-seg model asset
         shell: bash
@@ -113,7 +114,7 @@ jobs:
           set -euo pipefail
           directory="public/models/yolo26n-seg"
           model="$directory/yolo26n-seg.onnx"
-          asset="yolo26n-seg.onnx"
+          asset="$(jq -r '.models["yolo26n-seg"].assets.default' public/models/manifest.json)"
           tag="$(jq -r '.models["yolo26n-seg"].release.tag' public/models/manifest.json)"
           # Bootstrap the Release once from the already-validated ONNX artifact
           # in the pre-migration development commit. Thereafter Releases are
