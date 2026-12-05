@@ -28,7 +28,7 @@ type Candidate = {
 let ort: OrtLike | null = null;
 let session: SessionLike | null = null;
 let backend: Backend | null = null;
-let outputContract: "yolo26-nms-free" | "yolo11-raw" | "fastsam-raw" | null = null;
+let outputContract: "yolo26-nms-free" | "yolo11-raw" | null = null;
 let inputName = "";
 let inputWidth = 0;
 let inputHeight = 0;
@@ -73,10 +73,10 @@ async function initialize(id: number, model: ArrayBuffer) {
       const sample = await next.run({ [name]: new runtime.Tensor("float32", new Float32Array(3 * height * width), [1, 3, height, width]) });
       const outputs = Object.values(sample);
       const rows = outputs.find(value => value.dims.length === 3 && value.dims[0] === 1
-        && (value.dims[2] === 38 || value.dims[1] === 116 || value.dims[1] === 37));
+        && (value.dims[2] === 38 || value.dims[1] === 116));
       const proto = outputs.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
       if (!rows || !proto || !(rows.data instanceof Float32Array) || !(proto.data instanceof Float32Array)) throw new Error("Unsupported segmentation output. Expected YOLO26 [1,N,38] or YOLO11 [1,116,N] plus [1,32,H,W] prototypes.");
-      const detectedContract = rows.dims[2] === 38 ? "yolo26-nms-free" : rows.dims[1] === 37 ? "fastsam-raw" : "yolo11-raw";
+      const detectedContract = rows.dims[2] === 38 ? "yolo26-nms-free" : "yolo11-raw";
       session = next;
       next = null;
       inputName = name;
@@ -92,7 +92,7 @@ async function initialize(id: number, model: ArrayBuffer) {
       if (candidate === "webgpu") reply(id, "fallback", { message: "WebGPU unavailable for this checkpoint; trying WASM." });
     }
   }
-  throw new Error(`Segmentation model could not initialize. ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+  throw new Error(`YOLO could not initialize. ${lastError instanceof Error ? lastError.message : String(lastError)}`);
 }
 function sigmoid(value: number) { return 1 / (1 + Math.exp(-value)); }
 function bilinear(data: Float32Array, offset: number, width: number, height: number, x: number, y: number) {
@@ -127,18 +127,18 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   const output = await session.run({ [inputName]: new ort.Tensor("float32", input, [1, 3, inputHeight, inputWidth]) });
   const tensors = Object.values(output);
   const rowsTensor = tensors.find(value => value.dims.length === 3 && value.dims[0] === 1
-    && (outputContract !== "yolo26-nms-free" ? value.dims[1] >= 37 : value.dims[2] === 38));
+    && (outputContract === "yolo11-raw" ? value.dims[1] === 116 : value.dims[2] === 38));
   const protoTensor = tensors.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
   const rows = rowsTensor?.data as Float32Array | undefined;
   const protos = protoTensor?.data as Float32Array | undefined;
   if (!rows || !protos || !rowsTensor || !protoTensor || !(rowsTensor.data instanceof Float32Array) || !(protoTensor.data instanceof Float32Array)) {
     bitmap.close();
-    throw new Error("Segmentation output tensors changed after initialization; expected the selected model output contract and [1,32,H,W] prototypes.");
+    throw new Error("YOLO output tensors changed after initialization; expected the selected model output contract and [1,32,H,W] prototypes.");
   }
   const protoHeight = protoTensor.dims[2];
   const protoWidth = protoTensor.dims[3];
   const selected: Array<{ query: number; classIndex: number; score: number; values: Float32Array }> = [];
-  if (outputContract !== "yolo26-nms-free") {
+  if (outputContract === "yolo11-raw") {
     const count = rowsTensor.dims[2];
     const classCount = rowsTensor.dims[1] - 4 - 32;
     if (classCount < 1) throw new Error("YOLO11 output does not contain class scores and 32 mask coefficients.");
