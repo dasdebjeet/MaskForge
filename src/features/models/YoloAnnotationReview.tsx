@@ -14,6 +14,17 @@ type WorkerCandidate = {
   mask: Uint8Array;
   qualityWarnings?: string[];
 };
+type DynamicYoloeProfile = {
+  model: string;
+  detector: string;
+  textEncoderParts: string[];
+  textEncoderBytes: number;
+  tokenizer: string;
+  contextLength: number;
+  embeddingDimension: number;
+  maxPrompts: number;
+  promptMode: string;
+};
 type WorkerReply = {
   id: number;
   type: "ready" | "fallback" | "predictions" | "error" | "disposed";
@@ -78,6 +89,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const [busy, setBusy] = useState(false);
   const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
   const [modelClassNames, setModelClassNames] = useState<string[]>([]);
+  const [dynamicPromptMode, setDynamicPromptMode] = useState(false);
+  const [promptText, setPromptText] = useState("person, bus");
   const modelVersionRef = useRef("v1");
 
   const refresh = useCallback(async () => {
@@ -143,10 +156,65 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       const modelBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
       if (model) modelVersionRef.current = model.version;
       let classNames: string[] = [];
+      const assetUrl = (filename: string) => new URL(`models/${modelId}/${filename}`, new URL(modelBase, window.location.origin)).toString();
+      const fetchAsset = async (filename: string) => {
+        const response = await fetch(assetUrl(filename), { cache: appConfig.modelCache });
+        if (!response.ok) throw new Error(`YOLOE asset ${filename} could not be fetched (HTTP ${response.status}).`);
+        return response;
+      };
+      if (isYoloE && model?.assets.dynamicProfile) {
+        setStatus("Loading YOLOE dynamic detector, MobileCLIP2 text encoder and tokenizer…");
+        const profileResponse = await fetchAsset(model.assets.dynamicProfile);
+        const profile = await profileResponse.json() as DynamicYoloeProfile;
+        if (profile.model !== "yoloe-26n-seg"
+          || profile.promptMode !== "dynamic-mobileclip2-text-embeddings"
+          || !Array.isArray(profile.textEncoderParts) || !profile.textEncoderParts.length
+          || !Number.isSafeInteger(profile.textEncoderBytes) || profile.textEncoderBytes < 1
+          || !profile.detector || !profile.tokenizer || profile.contextLength !== 77
+          || profile.embeddingDimension !== 512 || profile.maxPrompts !== 80) {
+          throw new Error("The hosted YOLOE dynamic runtime profile is invalid or incompatible.");
+        }
+        const [detectorResponse, tokenizerResponse, ...encoderResponses] = await Promise.all([
+          fetchAsset(profile.detector),
+          fetchAsset(profile.tokenizer),
+          ...profile.textEncoderParts.map(fetchAsset),
+        ]);
+        const [detectorBuffer, tokenizer, encoderParts] = await Promise.all([
+          detectorResponse.arrayBuffer(),
+          tokenizerResponse.json(),
+          Promise.all(encoderResponses.map(response => response.arrayBuffer())),
+        ]);
+        const receivedBytes = encoderParts.reduce((total, part) => total + part.byteLength, 0);
+        if (receivedBytes !== profile.textEncoderBytes) {
+          throw new Error(`MobileCLIP2 encoder download is incomplete (${receivedBytes}/${profile.textEncoderBytes} bytes).`);
+        }
+        const encoderBytes = new Uint8Array(profile.textEncoderBytes);
+        let encoderOffset = 0;
+        for (const part of encoderParts) {
+          encoderBytes.set(new Uint8Array(part), encoderOffset);
+          encoderOffset += part.byteLength;
+        }
+        if (!detectorBuffer.byteLength || !encoderBytes.byteLength) throw new Error("A YOLOE dynamic model asset is empty.");
+        setModelClassNames([]);
+        setDynamicPromptMode(true);
+        ensureWorker();
+        const textEncoderBuffer = encoderBytes.buffer as ArrayBuffer;
+        const reply = await send("init", {
+          model: detectorBuffer,
+          textEncoder: textEncoderBuffer,
+          tokenizerConfig: tokenizer,
+        }, [detectorBuffer, textEncoderBuffer]);
+        if (reply.type !== "ready") throw new Error(reply.message || "The YOLOE dynamic runtime did not initialize.");
+        setBackend(reply.backend ?? null);
+        setModelReady(true);
+        setStatus(`YOLOE dynamic text prompts ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
+        return;
+      }
+      setDynamicPromptMode(false);
       if (isYoloE) {
         const profileAsset = model?.assets.profile;
-        if (!profileAsset) throw new Error("The YOLOE model manifest is missing its static prompt profile.");
-        const profileUrl = new URL(`models/${modelId}/${profileAsset}`, new URL(modelBase, window.location.origin)).toString();
+        if (!profileAsset) throw new Error("The YOLOE model manifest is missing its dynamic or static prompt profile.");
+        const profileUrl = assetUrl(profileAsset);
         const profileResponse = await fetch(profileUrl, { cache: appConfig.modelCache });
         if (!profileResponse.ok) throw new Error(`YOLOE prompt profile could not be fetched (HTTP ${profileResponse.status}).`);
         const profile = await profileResponse.json() as { model?: string; prompts?: string[]; promptMode?: string };
@@ -182,8 +250,18 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     try {
       const blob = await getOriginalImage(image.id);
       if (!blob) throw new Error("The original image is unavailable in local storage.");
+      const activeClassNames = dynamicPromptMode
+        ? promptText.split(/[,\\n]/u).map(value => value.trim()).filter(Boolean)
+        : modelClassNames;
+      if (dynamicPromptMode) {
+        if (!activeClassNames.length || activeClassNames.length > 80) throw new Error("Enter between 1 and 80 object prompts, separated by commas or new lines.");
+        if (new Set(activeClassNames.map(value => value.toLocaleLowerCase())).size !== activeClassNames.length) {
+          throw new Error("Remove duplicate object prompts before running segmentation.");
+        }
+        setModelClassNames(activeClassNames);
+      }
       const bitmap = await createImageBitmap(blob);
-      const reply = await send("predict", { bitmap, threshold }, [bitmap]);
+      const reply = await send("predict", { bitmap, threshold, prompts: dynamicPromptMode ? activeClassNames : undefined }, [bitmap]);
       if (reply.type !== "predictions" || !reply.candidates) throw new Error(reply.message || "YOLO returned no usable predictions.");
       const runtime = backend === "webgpu" ? "browser-webgpu" : "browser-wasm";
       const saved: PredictionCandidate[] = [];
@@ -196,8 +274,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
             id: crypto.randomUUID(), task: "instance-segmentation",
             mask: { width: image.width, height: image.height, data: result.mask },
             box: result.box, classId: String(result.classIndex),
-            className: isYoloE ? (modelClassNames[result.classIndex] ?? `Prompt ${result.classIndex}`) : getYoloClassName(result.classIndex), score: result.score,
-            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYoloE ? "yoloe-raw" : isYolo11 ? "yolo11-raw" : "yolo26-nms-free", qualityWarnings: (result.qualityWarnings ?? []).join("|") },
+            className: isYoloE ? (activeClassNames[result.classIndex] ?? `Prompt ${result.classIndex}`) : getYoloClassName(result.classIndex), score: result.score,
+            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYoloE ? (dynamicPromptMode ? "yoloe-dynamic-raw" : "yoloe-raw") : isYolo11 ? "yolo11-raw" : "yolo26-nms-free", qualityWarnings: (result.qualityWarnings ?? []).join("|") },
           },
           status: "pending", createdAt: Date.now(),
         };
@@ -205,7 +283,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         saved.push(candidate);
       }
       await refresh();
-      setStatus(saved.length ? `Saved ${saved.length} instance proposal(s) for review.` : "No objects met the confidence threshold. Lower it and try again.");
+      setStatus(saved.length ? `Saved ${saved.length} instance proposal(s) for review.` : dynamicPromptMode ? "No objects matched these prompts at the selected threshold. Try clearer object names or lower the confidence threshold." : "No objects met the confidence threshold. Lower it and try again.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "YOLO inference failed.");
       setStatus("Inference did not complete.");
@@ -245,7 +323,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </div>
       <input id="sam2-yolo-threshold" className="sam2-yolo-range" type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
       <div className="sam2-yolo-range-labels"><span>More proposals</span><span>Higher confidence</span></div>
-      <button type="button" className="sam2-yolo-run" disabled={!modelReady || running} onClick={() => void runInference()}>
+      <button type="button" className="sam2-yolo-run" disabled={!modelReady || running || (dynamicPromptMode && !promptText.trim())} onClick={() => void runInference()}>
         <Play size={14}/><span>{running ? "Running segmentation…" : "Run segmentation"}</span>
       </button>
     </div>
@@ -282,6 +360,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No pending YOLO proposals for this image.</span></div>}
     </div>
 
-    <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYoloE ? `Static text-prompt profile: ${modelClassNames.length} baked classes; change the vocabulary by exporting a new profile.` : isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
+    <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYoloE ? (dynamicPromptMode ? "Dynamic text prompts run through the browser MobileCLIP2 encoder and YOLOE detector. Prompt names are not semantic guarantees; review every proposal." : `Static fallback profile: ${modelClassNames.length} baked classes.`) : isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
   </section>;
 }
