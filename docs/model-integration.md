@@ -50,12 +50,11 @@ These are evaluation candidates, not enabled integrations. A model family name i
 
 | Candidate | Intended workflow | License direction | Current status |
 |---|---|---|---|
-| RF-DETR Seg | Class-aware automatic instance masks | Apache-2.0 code/checkpoints | Candidate; COCO image rights and runtime still require review |
 | SAM 2.1 | Point/box-prompted interactive masks | Apache-2.0 code/checkpoints; SA-V data CC BY 4.0 | Candidate; browser runtime still requires validation |
 | Ultralytics YOLO | Class-aware detection/instance masks | AGPL-3.0 code; optional copyleft path | Candidate; exact checkpoint, data, runtime and integration review remain open |
 | Semantic segmentation models | Per-pixel class predictions | Evaluate permissive and copyleft candidates | Add after selecting a verified code + weights combination |
 
-The initial benchmark should compare RF-DETR Seg and SAM 2 because they solve complementary tasks: automatic class-aware masks versus prompt-driven interactive masks. Ultralytics YOLO remains an optional candidate and can be evaluated once a specific checkpoint and compliant integration route are selected. A future provider picker can expose multiple adapters without branching the annotation workflow.
+The active browser benchmark focuses on SAM 2.1 and the validated YOLO26/YOLO11 segmentation paths. RF-DETR Seg was removed from the shortlist after its ONNX integration failed to produce a working, validated browser inference path. Future additions will be limited to two capability-expanding candidates: YOLOE for text-prompted open-vocabulary segmentation and FastSAM for lightweight promptable segmentation. A provider picker can expose these adapters without branching the annotation workflow.
 
 ## Prediction and mask integrity
 
@@ -109,20 +108,16 @@ An adapter remains a candidate until all required gates pass.
 
 ## Upstream license review (2026-12-03)
 
-- **RF-DETR Seg:** upstream documentation identifies all official RF-DETR-Seg sizes, Nano through 2XLarge, as Apache-2.0. The different terms associated with certain plus/NAS detection offerings should not be generalized to the Seg checkpoints. The pretrained checkpoints are COCO-pretrained; COCO does not own the underlying Flickr image copyrights, so dataset provenance still needs review for our training-data gate.
 - **SAM 2.1:** upstream states that the model code, checkpoints, demo and training code are Apache-2.0. The SA-V dataset is CC BY 4.0. Browser export/runtime compatibility is not established by those license statements and remains a separate benchmark gate.
 - **Ultralytics YOLO:** upstream's default licensing path is AGPL-3.0, with a separate commercial licensing option. We are not excluding it. The catalog entry remains a candidate until an exact release/checkpoint, training-data provenance, runtime and integration/distribution approach have been reviewed.
 - No weights or third-party runtime have been added to the application.
 
 Authoritative references:
-- [RF-DETR pretrained model licensing](https://rfdetr.roboflow.com/latest/learn/pretrained/)
-- [RF-DETR repository licensing](https://github.com/roboflow/rf-detr)
 - [SAM 2 repository and checkpoint license](https://github.com/facebookresearch/sam2)
 - [SA-V dataset terms](https://ai.meta.com/datasets/segment-anything-video-downloads/)
 - [COCO terms of use](https://cocodataset.org/dataset/termsofuse.htm)
 - [Ultralytics licensing](https://www.ultralytics.com/license)
 - [Ultralytics repository](https://github.com/ultralytics/ultralytics)
-- [RF-DETR ONNX export guide](https://rfdetr.roboflow.com/latest/exports/basics/)
 
 
 ## Native raster-mask annotations
