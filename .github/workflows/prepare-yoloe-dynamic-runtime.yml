@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
 
-run-name: Build YOLOE dynamic detector and MobileCLIP2 text runtime
+run-name: Validate YOLOE dynamic detector and MobileCLIP2 text runtime
 
 jobs:
   export:
@@ -63,7 +63,8 @@ jobs:
 
           # MobileCLIP2 BLT is the exact text encoder used by YOLOE-26.
           # Its TorchScript module includes the L2 normalization expected by
-          # YOLOE. Export that module with a dynamic batch axis.
+          # YOLOE. Export one prompt per call because this traced attention
+          # graph has a fixed batch-one input contract.
           text_model = build_text_model("mobileclip2:blt", device=torch.device("cpu"))
           tokenizer = simple_tokenizer.SimpleTokenizer()
           sample_tokens = text_model.tokenize(["person"])
@@ -75,7 +76,6 @@ jobs:
               opset_version=17,
               input_names=["tokens"],
               output_names=["text_embeddings"],
-              
               do_constant_folding=True,
               dynamo=False,
           )
