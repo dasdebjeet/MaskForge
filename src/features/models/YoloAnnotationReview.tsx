@@ -163,9 +163,11 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         return response;
       };
       if (isYoloE && model?.assets.dynamicProfile) {
-        setStatus("Loading YOLOE dynamic detector, MobileCLIP2 text encoder and tokenizer…");
-        const profileResponse = await fetchAsset(model.assets.dynamicProfile);
-        const profile = await profileResponse.json() as DynamicYoloeProfile;
+        setStatus("Checking for the YOLOE dynamic text runtime…");
+        const profileResponse = await fetch(assetUrl(model.assets.dynamicProfile), { cache: appConfig.modelCache });
+        if (profileResponse.status !== 404) {
+          if (!profileResponse.ok) throw new Error(`YOLOE dynamic runtime profile could not be fetched (HTTP ${profileResponse.status}).`);
+          const profile = await profileResponse.json() as DynamicYoloeProfile;
         if (profile.model !== "yoloe-26n-seg"
           || profile.promptMode !== "dynamic-mobileclip2-text-embeddings"
           || !Array.isArray(profile.textEncoderParts) || !profile.textEncoderParts.length
@@ -210,8 +212,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         if (reply.type !== "ready") throw new Error(reply.message || "The YOLOE dynamic runtime did not initialize.");
         setBackend(reply.backend ?? null);
         setModelReady(true);
-        setStatus(`YOLOE dynamic text prompts ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
-        return;
+          setStatus(`YOLOE dynamic text prompts ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
+          return;
+        }
+        setStatus("Dynamic text runtime not published yet; loading the static 80-class fallback.");
       }
       setDynamicPromptMode(false);
       if (isYoloE) {
