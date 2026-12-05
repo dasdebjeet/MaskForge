@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
 
-run-name: Export YOLOE dynamic detector and MobileCLIP2 text runtime
+run-name: Build YOLOE dynamic detector and MobileCLIP2 text runtime
 
 jobs:
   export:
