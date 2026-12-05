@@ -126,6 +126,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add a repeatable adapter-level benchmark harness for initialization, inference latency, throughput, and output validation.
 - [ ] Evaluate ONNX Runtime Web, WebGPU/WASM operator coverage, worker isolation, and model memory/latency.
 - [ ] Implement and test browser inference adapters for the selected eligible checkpoints.
+- [ ] Evaluate SAM 3 checkpoint access, Meta SAM License distribution obligations, detector/encoder export feasibility, and browser memory/runtime requirements before enabling it.
 - [ ] Generate candidate masks with confidence and model/version/prompt provenance.
 - [ ] Build an accept, reject, and edit review queue.
 - [ ] Track human correction and suggestion quality.
