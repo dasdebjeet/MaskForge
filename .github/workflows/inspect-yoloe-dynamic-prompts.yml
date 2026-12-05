@@ -129,7 +129,7 @@ jobs:
           import onnxruntime as ort
           import torch
           from ultralytics import YOLOE
-          from ultralytics.nn.modules.head import YOLOEDetect, YOLOESegment
+          from ultralytics.nn.modules.head import YOLOEDetect, YOLOESegment, YOLOESegment26
 
           # Ultralytics 8.4.0's YOLOEDetect.forward_head reshapes class scores
           # with self.nc, which becomes a trace-time Python integer. That freezes
@@ -146,6 +146,7 @@ jobs:
                   [contrastive_head[i](cls_head[i](x[i]), x[-1]).flatten(2) for i in range(self.nl)],
                   dim=-1,
               )
+              print(f"DYNAMIC YOLOE HEAD text_shape={tuple(x[-1].shape)}")
               self.nc = x[-1].shape[1]
               self.no = self.nc + self.reg_max * 4
               return {"boxes": boxes, "scores": scores, "feats": x[:3]}
@@ -157,6 +158,7 @@ jobs:
           # path also keeps the runtime prompt dimension instead of reshaping
           # with a trace-time self.nc value.
           def dynamic_segment_forward_head(self, x, box_head, cls_head, mask_head, contrastive_head):
+              print(f"DYNAMIC YOLOE SEGMENT HEAD text_shape={tuple(x[-1].shape)}")
               preds = dynamic_prompt_forward_head(self, x, box_head, cls_head, contrastive_head)
               batch = x[0].shape[0]
               preds["mask_coefficient"] = torch.cat(
@@ -166,7 +168,9 @@ jobs:
               return preds
 
           YOLOESegment.forward_head = dynamic_segment_forward_head
+          YOLOESegment26.forward_head = dynamic_segment_forward_head
           model = YOLOE("yoloe-26n-seg.pt")
+          print(f"YOLOE segmentation head class: {type(model.model.model[-1]).__name__}")
           model.model.eval()
           # This is an inference-only export. Disable parameter gradients so
           # inference-mode text embeddings are never saved for autograd.
