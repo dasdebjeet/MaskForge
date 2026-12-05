@@ -1,3 +1,4 @@
+import { appConfig } from "../../config/appConfig";
 type Backend = "webgpu" | "wasm";
 type TensorLike = { data: Float32Array | Uint8Array; dims: number[]; type?: string };
 type InputTensorMetadata = { name: string; isTensor: boolean; shape: readonly (number | string)[]; type?: string };
@@ -31,8 +32,7 @@ let inputName = "";
 let inputWidth = 0;
 let inputHeight = 0;
 const scope = self as unknown as { onmessage: ((event: MessageEvent<RequestMessage>) => void) | null; postMessage(message: unknown, transfer?: Transferable[]): void };
-const ORT_VERSION = "1.22.0";
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const ORT_BASE = appConfig.onnxRuntime.baseUrl;
 function reply(id: number, type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []) {
   scope.postMessage({ id, type, ...payload }, transfer);
 }
@@ -144,7 +144,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   }
   selected.sort((a, b) => b.score - a.score);
   const candidates: Candidate[] = [];
-  for (const item of selected.slice(0, 20)) {
+  for (const item of selected.slice(0, appConfig.yolo.maxCandidates)) {
     const rowOffset = item.query * 38;
     const x1m = rows[rowOffset], y1m = rows[rowOffset + 1];
     const x2m = rows[rowOffset + 2], y2m = rows[rowOffset + 3];
@@ -171,7 +171,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
         const modelY = py * scale + padY;
         const protoX = (modelX / inputWidth) * protoWidth - 0.5;
         const protoY = (modelY / inputHeight) * protoHeight - 0.5;
-        if (bilinear(protoLogits, 0, protoWidth, protoHeight, protoX, protoY) >= 0.5) {
+        if (bilinear(protoLogits, 0, protoWidth, protoHeight, protoX, protoY) >= appConfig.yolo.maskThreshold) {
           mask[py * bitmap.width + px] = 1;
           foreground++;
         }

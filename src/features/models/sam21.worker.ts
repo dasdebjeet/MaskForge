@@ -1,3 +1,4 @@
+import { appConfig } from "../../config/appConfig";
 type Backend = "webgpu" | "wasm";
 type OrtTensor = { data: Float32Array | BigInt64Array; dims: number[] };
 type OrtSession = {
@@ -21,14 +22,20 @@ type WorkerMessage =
   | { id: number; type: "decode"; points: PromptPoint[]; box: PromptBox | null; width: number; height: number }
   | { id: number; type: "dispose" };
 
-const ORT_VERSION = "1.22.0";
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
-// Both production and development previews load weights from one same-origin Pages path.
-const MODEL_BASE = `${import.meta.env.BASE_URL.replace(/dev\/$/, "")}models/sam2.1-tiny/`;
-const MODEL_FILES = {
-  webgpu: ["vision_encoder_fp16.onnx", "prompt_encoder_mask_decoder_fp16.onnx"],
-  wasm: ["vision_encoder.onnx", "prompt_encoder_mask_decoder.onnx"],
-} as const;
+const ORT_BASE = appConfig.onnxRuntime.baseUrl;
+const MODEL_BASE = new URL("models/sam2.1-tiny/", new URL(import.meta.env.BASE_URL.replace(/dev\/$/, ""), self.location.origin)).toString();
+const MANIFEST_URL = new URL(appConfig.modelManifestUrl.replace(/^\//, ""), new URL(import.meta.env.BASE_URL.replace(/dev\/$/, ""), self.location.origin)).toString();
+type SamModelAssets = { webgpu: string[]; wasmEncoderParts: string[]; wasmDecoder: string };
+async function loadModelAssets(): Promise<SamModelAssets> {
+  const response = await fetch(MANIFEST_URL, { cache: appConfig.modelCache });
+  if (!response.ok) throw new Error(`Model manifest request failed (${response.status}).`);
+  const manifest = await response.json() as { models?: Record<string, { assets?: Partial<SamModelAssets> }> };
+  const assets = manifest.models?.["sam2.1-tiny"]?.assets;
+  if (!assets?.webgpu?.length || assets.webgpu.length !== 2 || !assets.wasmEncoderParts?.length || !assets.wasmDecoder) {
+    throw new Error("The SAM 2.1 Tiny model manifest is incomplete.");
+  }
+  return assets as SamModelAssets;
+}
 const MODEL_INPUT_SIZE = 1024;
 const MASK_SIZE = 256;
 
@@ -59,7 +66,7 @@ async function loadOrt(): Promise<OrtModule> {
 }
 
 async function fetchModel(filename: string, id: number, fileIndex: number): Promise<ArrayBuffer> {
-  const response = await fetch(MODEL_BASE + filename, { cache: "force-cache" });
+  const response = await fetch(MODEL_BASE + filename, { cache: appConfig.modelCache });
   if (!response.ok) throw new Error(`SAM model download failed (${response.status}): ${filename}`);
   const reader = response.body?.getReader();
   if (!reader) return response.arrayBuffer();
@@ -89,7 +96,7 @@ async function fetchModel(filename: string, id: number, fileIndex: number): Prom
 }
 // Static hosts may omit Content-Length, so validate the reconstructed byte count instead.
 async function fetchChunkedModel(parts: readonly string[], id: number): Promise<ArrayBuffer> {
-  const responses = await Promise.all(parts.map(filename => fetch(MODEL_BASE + filename, { cache: "force-cache" })));
+  const responses = await Promise.all(parts.map(filename => fetch(MODEL_BASE + filename, { cache: appConfig.modelCache })));
   const failedIndex = responses.findIndex(response => !response.ok);
   if (failedIndex >= 0) {
     throw new Error(`SAM model download failed (${responses[failedIndex].status}): ${parts[failedIndex]}`);
@@ -113,12 +120,12 @@ async function fetchChunkedModel(parts: readonly string[], id: number): Promise<
   return combined.buffer;
 }
 
-async function createSessions(id: number, selectedBackend: Backend, files: readonly string[]) {
+async function createSessions(id: number, selectedBackend: Backend, assets: SamModelAssets) {
   const runtime = await loadOrt();
   const encoderBuffer = selectedBackend === "wasm"
-    ? await fetchChunkedModel(["vision_encoder.onnx.part-000", "vision_encoder.onnx.part-001"], id)
-    : await fetchModel(files[0], id, 0);
-  const decoderBuffer = await fetchModel(files[1], id, 1);
+    ? await fetchChunkedModel(assets.wasmEncoderParts, id)
+    : await fetchModel(assets.webgpu[0], id, 0);
+  const decoderBuffer = await fetchModel(selectedBackend === "wasm" ? assets.wasmDecoder : assets.webgpu[1], id, 1);
   // WebGPU sessions must be created sequentially to avoid provider initialization races.
   // Keep expected provider-partitioning and constant-folding diagnostics out of the
   // browser console; real session/inference failures still reject and reach the UI.
@@ -137,13 +144,13 @@ async function createSessions(id: number, selectedBackend: Backend, files: reado
 async function initialize(id: number) {
   await releaseSessions();
   const gpuAvailable = typeof navigator !== "undefined" && "gpu" in navigator;
+  const assets = await loadModelAssets();
   const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
     try {
-      const files = MODEL_FILES[candidate];
       reply(id, "progress", { bytes: 0, totalBytes: 1, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
-      await createSessions(id, candidate, files);
+      await createSessions(id, candidate, assets);
       reply(id, "ready", { backend: candidate });
       return;
     } catch (error) {
