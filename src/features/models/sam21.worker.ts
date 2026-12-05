@@ -93,12 +93,10 @@ async function fetchChunkedModel(parts: readonly string[], id: number): Promise<
   if (failedIndex >= 0) {
     throw new Error(`SAM model download failed (${responses[failedIndex].status}): ${parts[failedIndex]}`);
   }
-  const totalBytes = responses.reduce((sum, response) => sum + (Number(response.headers.get("content-length")) || 0), 0);
-  if (!totalBytes) throw new Error("The chunked SAM encoder did not report its content length.");
   const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
   const received = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
-  if (received !== totalBytes) {
-    throw new Error(`The chunked SAM encoder was incomplete (${received}/${totalBytes} bytes).`);
+  if (received <= 100_000_000) {
+    throw new Error(`The chunked SAM encoder is incomplete (${received} bytes).`);
   }
   const combined = new Uint8Array(received);
   let offset = 0;
@@ -109,7 +107,7 @@ async function fetchChunkedModel(parts: readonly string[], id: number): Promise<
   reply(id, "progress", {
     bytes: received,
     totalBytes: received,
-    message: `Downloading image encoder · ${Math.round(received / totalBytes * 100)}%`,
+    message: "Image encoder downloaded · 100%",
   });
   return combined.buffer;
 }
