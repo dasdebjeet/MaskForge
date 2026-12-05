@@ -1,0 +1,262 @@
+name: Prepare YOLOE Dynamic Text Runtime
+
+on:
+  push:
+    branches: [feature/yoloe-dynamic-text-runtime]
+    paths:
+      - .github/workflows/prepare-yoloe-dynamic-runtime.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+run-name: Export YOLOE dynamic detector and MobileCLIP2 text runtime
+
+jobs:
+  export:
+    name: Export and validate browser text runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned export dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "ultralytics==8.4.0" "onnx==1.19.1" "onnxruntime==1.23.2"
+
+      - name: Download official YOLOE-26n-seg checkpoint
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26n-seg.pt" \
+            --output yoloe-26n-seg.pt
+          test -s yoloe-26n-seg.pt
+
+      - name: Export tokenizer, MobileCLIP2 encoder and dynamic detector
+        run: |
+          python - <<'PY'
+          import gzip
+          import json
+          from pathlib import Path
+          import numpy as np
+          import onnx
+          import onnxruntime as ort
+          import torch
+          from ultralytics import YOLOE
+          from ultralytics.nn.modules.head import YOLOEDetect, YOLOESegment, YOLOESegment26
+          from ultralytics.nn.text_model import build_text_model
+          import clip.simple_tokenizer as simple_tokenizer
+
+          PROMPT_SETS = [
+              ["person", "bus"],
+              ["orange", "banana", "traffic sign"],
+              ["orange banana"],
+              ["red car", "blue bicycle"],
+          ]
+
+          # MobileCLIP2 BLT is the exact text encoder used by YOLOE-26.
+          # Its TorchScript module includes the L2 normalization expected by
+          # YOLOE. Export that module with a dynamic batch axis.
+          text_model = build_text_model("mobileclip2:blt", device=torch.device("cpu"))
+          tokenizer = simple_tokenizer.SimpleTokenizer()
+          sample_tokens = text_model.tokenize(["person", "bus"])
+          text_encoder_path = Path("mobileclip2-text-encoder.onnx")
+          torch.onnx.export(
+              text_model.encoder.eval(),
+              sample_tokens,
+              str(text_encoder_path),
+              opset_version=17,
+              input_names=["tokens"],
+              output_names=["text_embeddings"],
+              dynamic_axes={"tokens": {0: "batch"}, "text_embeddings": {0: "batch"}},
+              do_constant_folding=True,
+              dynamo=False,
+          )
+          encoder_session = ort.InferenceSession(str(text_encoder_path), providers=["CPUExecutionProvider"])
+
+          # Preserve the exact OpenAI CLIP byte-BPE vocabulary and merge order
+          # used by Ultralytics' MobileCLIP2 wrapper.
+          tokenizer_payload = {
+              "schemaVersion": 1,
+              "contextLength": tokenizer.context_length,
+              "startTokenId": tokenizer.sot_token_id,
+              "endTokenId": tokenizer.eot_token_id,
+              "vocabulary": tokenizer.encoder,
+              "merges": [list(pair) for pair in tokenizer.bpe_ranks.keys()],
+              "tokenizerSource": "ultralytics/CLIP SimpleTokenizer",
+          }
+          Path("mobileclip2-tokenizer.json").write_text(json.dumps(tokenizer_payload, separators=(",", ":")) + "\n")
+
+          # Compare ONNX text embeddings against the official TorchScript
+          # encoder for natural language prompts, including multi-word phrases.
+          for prompts in PROMPT_SETS:
+              tokens = text_model.tokenize(prompts)
+              expected = text_model.encode_text(tokens).detach().cpu().numpy().astype(np.float32)
+              actual = encoder_session.run(None, {"tokens": tokens.cpu().numpy().astype(np.int64)})[0]
+              if actual.shape != expected.shape or not np.allclose(actual, expected, rtol=1e-4, atol=1e-5):
+                  raise SystemExit(f"MobileCLIP2 ONNX parity failed for {prompts}: {actual.shape} vs {expected.shape}")
+              print(f"TEXT ENCODER VERIFIED prompts={prompts} shape={list(actual.shape)} max_abs_error={float(np.max(np.abs(actual - expected))):.8f}")
+
+          # Export the YOLOE detector with its prompt embedding tensor as a
+          # second ONNX input. Preserve the prompt axis through the segmentation
+          # head rather than baking a fixed vocabulary into the graph.
+          def dynamic_prompt_forward_head(self, x, box_head, cls_head, contrastive_head):
+              assert len(x) == 4, f"Expected 3 feature maps plus text embeddings, got {len(x)}"
+              batch = x[0].shape[0]
+              boxes = torch.cat(
+                  [box_head[i](x[i]).reshape(batch, 4 * self.reg_max, -1) for i in range(self.nl)],
+                  dim=-1,
+              )
+              scores = torch.cat(
+                  [contrastive_head[i](cls_head[i](x[i]), x[-1]).flatten(2) for i in range(self.nl)],
+                  dim=-1,
+              )
+              self.nc = x[-1].shape[1]
+              self.no = self.nc + self.reg_max * 4
+              return {"boxes": boxes, "scores": scores, "feats": x[:3]}
+
+          YOLOEDetect.forward_head = dynamic_prompt_forward_head
+
+          def dynamic_segment_forward_head(self, x, box_head, cls_head, mask_head, contrastive_head):
+              preds = dynamic_prompt_forward_head(self, x, box_head, cls_head, contrastive_head)
+              batch = x[0].shape[0]
+              preds["mask_coefficient"] = torch.cat(
+                  [mask_head[i](x[i]).reshape(batch, self.nm, -1) for i in range(self.nl)],
+                  dim=2,
+              )
+              return preds
+
+          YOLOESegment.forward_head = dynamic_segment_forward_head
+          YOLOESegment26.forward_head = dynamic_segment_forward_head
+
+          yolo = YOLOE("yoloe-26n-seg.pt")
+          yolo.model.eval()
+          head = yolo.model.model[-1]
+          for attribute in ("one2one_cv2", "one2one_cv3", "one2one_cv4", "one2one_cv5"):
+              if hasattr(head, attribute):
+                  delattr(head, attribute)
+          if head.end2end:
+              raise SystemExit("Could not disable the YOLOE one-to-one postprocessing branch")
+          head.export = True
+          for parameter in yolo.model.parameters():
+              parameter.requires_grad_(False)
+
+          # Confirm the exported text encoder produces the same embeddings
+          # as YOLOE's own get_text_pe(without_reprta=True) implementation.
+          reference = yolo.model.get_text_pe(["person", "bus"], without_reprta=True).detach().cpu().numpy()
+          encoded = encoder_session.run(None, {"tokens": sample_tokens.cpu().numpy().astype(np.int64)})[0]
+          if not np.allclose(reference[0], encoded, rtol=1e-4, atol=1e-5):
+              raise SystemExit("Exported MobileCLIP2 embeddings do not match YOLOE get_text_pe().")
+
+          class DynamicPromptYOLOE(torch.nn.Module):
+              def __init__(self, wrapped):
+                  super().__init__()
+                  self.wrapped = wrapped
+              def forward(self, images, text_embeddings):
+                  with torch.no_grad():
+                      return self.wrapped.predict(images, tpe=text_embeddings)
+
+          detector = DynamicPromptYOLOE(yolo.model).eval()
+          image = torch.zeros(1, 3, 640, 640)
+          detector_path = Path("yoloe-26n-seg-dynamic.onnx")
+          torch.onnx.export(
+              detector,
+              (image, torch.from_numpy(encoded).float()),
+              str(detector_path),
+              opset_version=17,
+              input_names=["images", "text_embeddings"],
+              output_names=["detections", "prototypes"],
+              dynamic_axes={
+                  "text_embeddings": {1: "num_prompts"},
+                  "detections": {1: "dynamic_detection_channels"},
+              },
+              do_constant_folding=True,
+              dynamo=False,
+          )
+          graph = onnx.load(str(detector_path))
+          onnx.checker.check_model(graph)
+          detector_session = ort.InferenceSession(str(detector_path), providers=["CPUExecutionProvider"])
+
+          tested = []
+          for prompts in PROMPT_SETS:
+              tokens = text_model.tokenize(prompts)
+              embeddings = encoder_session.run(None, {"tokens": tokens.cpu().numpy().astype(np.int64)})[0]
+              outputs = detector_session.run(None, {
+                  "images": np.zeros((1, 3, 640, 640), dtype=np.float32),
+                  "text_embeddings": embeddings.reshape(1, len(prompts), 512).astype(np.float32),
+              })
+              detection = next((value for value in outputs if value.ndim == 3), None)
+              prototypes = next((value for value in outputs if value.ndim == 4 and value.shape[1] == 32), None)
+              expected_channels = 4 + len(prompts) + 32
+              if detection is None or detection.shape[1] != expected_channels:
+                  raise SystemExit(f"Dynamic detector prompt width mismatch for {prompts}: {None if detection is None else detection.shape}")
+              if prototypes is None:
+                  raise SystemExit(f"Missing mask prototypes for {prompts}: {[value.shape for value in outputs]}")
+              tested.append({"prompts": prompts, "detectionShape": list(detection.shape), "prototypeShape": list(prototypes.shape)})
+
+          # GitHub Pages stores model assets in git, so keep every individual
+          # binary below GitHub's 100 MB blob limit. The browser reassembles
+          # these sequential pieces before creating the ONNX Runtime session.
+          import subprocess
+          subprocess.run([
+              "split", "--bytes=90m", "--numeric-suffixes=0", "--suffix-length=3",
+              str(text_encoder_path), "mobileclip2-text-encoder.onnx.part-"
+          ], check=True)
+          encoder_parts = sorted(Path(".").glob("mobileclip2-text-encoder.onnx.part-*"))
+          profile = {
+              "schemaVersion": 1,
+              "model": "yoloe-26n-seg",
+              "detector": detector_path.name,
+              "textEncoderParts": [path.name for path in encoder_parts],
+              "textEncoderBytes": text_encoder_path.stat().st_size,
+              "tokenizer": "mobileclip2-tokenizer.json",
+              "contextLength": tokenizer.context_length,
+              "embeddingDimension": 512,
+              "maxPrompts": 80,
+              "promptMode": "dynamic-mobileclip2-text-embeddings",
+              "validation": "mobileclip2-onnx-parity-and-yoloe-onnxruntime-cpu-forward-pass",
+              "tests": tested,
+              "license": "AGPL-3.0",
+          }
+          Path("yoloe-26n-seg-dynamic-runtime.json").write_text(json.dumps(profile, indent=2) + "\n")
+          print(json.dumps(profile, indent=2))
+          PY
+
+      - name: Publish validated browser runtime assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="yoloe-26n-seg-dynamic-runtime-v1"
+          assets=(
+            yoloe-26n-seg-dynamic.onnx
+            mobileclip2-tokenizer.json
+            yoloe-26n-seg-dynamic-runtime.json
+            mobileclip2-text-encoder.onnx.part-*
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+          else
+            gh release create "$tag" "${assets[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "YOLOE-26 dynamic browser text-prompt runtime" \
+              --notes "Validated YOLOE-26n-seg dynamic detector plus MobileCLIP2 BLT text encoder and matching CLIP BPE tokenizer. The text encoder is split into sub-100 MB pieces for GitHub Pages mirroring. AGPL-3.0."
+          fi
+
+      - name: Upload export report
+        uses: actions/upload-artifact@v4
+        with:
+          name: yoloe-dynamic-browser-runtime
+          path: |
+            yoloe-26n-seg-dynamic-runtime.json
+            yoloe-26n-seg-dynamic.onnx
+            mobileclip2-tokenizer.json
+          if-no-files-found: error
+          retention-days: 14
