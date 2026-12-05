@@ -52,6 +52,9 @@ jobs:
           print(f"Validated {target}: {shapes}, {target.stat().st_size} bytes")
           PY
 
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Publish pinned model release
         env:
           GH_TOKEN: ${{ github.token }}
