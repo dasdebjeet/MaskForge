@@ -74,7 +74,7 @@ jobs:
 
           # GitHub rejects individual git blobs above 100 MB. Keep the FP32
           # encoder as two same-origin pieces and reassemble it in the worker.
-          rm -f "$directory/vision_encoder.onnx" "$directory"/vision_encoder.onnx.part-*
+          rm -f "$directory/vision_encoder.onnx"
           if [[ ! -s "$directory/vision_encoder.onnx.part-000" || ! -s "$directory/vision_encoder.onnx.part-001" ]]; then
             tmp_encoder="$(mktemp)"
             trap 'rm -f "$tmp_encoder"' EXIT
