@@ -134,6 +134,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       const manifest = await getModelManifest();
       const model = manifest.models[modelId];
       const asset = model?.assets.default;
+      const modelBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
       if (model) modelVersionRef.current = model.version;
       let classNames: string[] = [];
       if (isYoloE) {
@@ -152,7 +153,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       if (!model || !asset || model.source !== "github-release" || model.runtime !== "onnx") {
         throw new Error(`The ${modelLabel} entry is missing or invalid in the model manifest.`);
       }
-      const modelBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
       const modelUrl = new URL(`models/${modelId}/${asset}`, new URL(modelBase, window.location.origin)).toString();
       const response = await fetch(modelUrl, { cache: appConfig.modelCache });
       if (!response.ok) throw new Error(`Hosted YOLO model could not be fetched (HTTP ${response.status}).`);
