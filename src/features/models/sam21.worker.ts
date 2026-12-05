@@ -87,9 +87,38 @@ async function fetchModel(filename: string, id: number, fileIndex: number): Prom
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   return bytes.buffer;
 }
+async function fetchChunkedModel(parts: readonly string[], id: number): Promise<ArrayBuffer> {
+  const responses = await Promise.all(parts.map(filename => fetch(MODEL_BASE + filename, { cache: "force-cache" })));
+  const failedIndex = responses.findIndex(response => !response.ok);
+  if (failedIndex >= 0) {
+    throw new Error(`SAM model download failed (${responses[failedIndex].status}): ${parts[failedIndex]}`);
+  }
+  const totalBytes = responses.reduce((sum, response) => sum + (Number(response.headers.get("content-length")) || 0), 0);
+  if (!totalBytes) throw new Error("The chunked SAM encoder did not report its content length.");
+  const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
+  const received = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+  if (received !== totalBytes) {
+    throw new Error(`The chunked SAM encoder was incomplete (${received}/${totalBytes} bytes).`);
+  }
+  const combined = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(new Uint8Array(chunk), offset);
+    offset += chunk.byteLength;
+  }
+  reply(id, "progress", {
+    bytes: received,
+    totalBytes: received,
+    message: `Downloading image encoder · ${Math.round(received / totalBytes * 100)}%`,
+  });
+  return combined.buffer;
+}
+
 async function createSessions(id: number, selectedBackend: Backend, files: readonly string[]) {
   const runtime = await loadOrt();
-  const encoderBuffer = await fetchModel(files[0], id, 0);
+  const encoderBuffer = selectedBackend === "wasm"
+    ? await fetchChunkedModel(["vision_encoder.onnx.part-000", "vision_encoder.onnx.part-001"], id)
+    : await fetchModel(files[0], id, 0);
   const decoderBuffer = await fetchModel(files[1], id, 1);
   // WebGPU sessions must be created sequentially to avoid provider initialization races.
   // Keep expected provider-partitioning and constant-folding diagnostics out of the
