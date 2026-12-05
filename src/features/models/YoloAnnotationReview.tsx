@@ -320,6 +320,11 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     </div>
 
     <div className="sam2-yolo-controls">
+      {isYoloE && dynamicPromptMode && <div className="sam2-yolo-prompt-control">
+        <label htmlFor="sam2-yolo-prompts">TEXT PROMPTS</label>
+        <textarea id="sam2-yolo-prompts" value={promptText} onChange={event => setPromptText(event.target.value)} rows={2} placeholder="person, orange, red car" aria-describedby="sam2-yolo-prompts-help" />
+        <small id="sam2-yolo-prompts-help">Enter object names. Separate multiple classes with commas or new lines. Each prompt is sent to MobileCLIP2 and changes detector inference.</small>
+      </div>}
       <div className="sam2-yolo-control-heading">
         <label htmlFor="sam2-yolo-threshold">CONFIDENCE THRESHOLD</label>
         <output htmlFor="sam2-yolo-threshold">{threshold.toFixed(2)}</output>
