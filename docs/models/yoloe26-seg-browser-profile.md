@@ -9,7 +9,9 @@ MaskForge's first YOLOE browser target is a **static text-prompt profile**. Ultr
 3. Choose a short profile name and run the workflow.
 4. The workflow exports `yoloe-26n-seg.onnx`, validates its static input and segmentation output contract, executes a zero-input forward pass with ONNX Runtime CPU, and publishes the ONNX file plus `yoloe-26n-seg-profile.json` to the `yoloe-26n-seg-profile-v1` release. This validates the exported graph on CPU; it does not validate browser WebGPU/WASM execution or model quality.
 
-This is a profile builder, not yet an enabled AI Assist model. The browser adapter must read the profile metadata, validate the class-channel count, decode masks, and save proposals through the existing review flow before the model can appear as active in the UI.
+The feature branch now includes a browser adapter path: it loads the profile metadata and ONNX checkpoint, validates the prompt-dependent channel count, decodes instance masks in the existing YOLO worker, and saves proposals through the existing review flow. Each accepted proposal uses MaskForge's existing vector-conversion path. The default UI profile is a fixed COCO-style 80-class vocabulary; changing it requires exporting and publishing a replacement profile.
+
+The adapter is implementation-complete but must still pass the repository build, browser WebGPU/WASM initialization, and real-image segmentation checks before it is considered a verified working model.
 
 ## Constraints
 
