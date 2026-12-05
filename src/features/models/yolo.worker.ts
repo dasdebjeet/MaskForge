@@ -15,7 +15,7 @@ type OrtLike = {
   InferenceSession: { create(model: ArrayBuffer, options: { executionProviders: Backend[]; logSeverityLevel: number }): Promise<SessionLike> };
 };
 type RequestMessage =
-  | { id: number; type: "init"; model: ArrayBuffer }
+  | { id: number; type: "init"; model: ArrayBuffer; classNames?: string[] }
   | { id: number; type: "predict"; bitmap: ImageBitmap; threshold: number }
   | { id: number; type: "dispose" };
 type Candidate = {
@@ -28,7 +28,8 @@ type Candidate = {
 let ort: OrtLike | null = null;
 let session: SessionLike | null = null;
 let backend: Backend | null = null;
-let outputContract: "yolo26-nms-free" | "yolo11-raw" | null = null;
+let outputContract: "yolo26-nms-free" | "yolo11-raw" | "yoloe-raw" | null = null;
+let modelClassNames: string[] = [];
 let inputName = "";
 let inputWidth = 0;
 let inputHeight = 0;
@@ -45,7 +46,8 @@ async function loadRuntime(): Promise<OrtLike> {
   ort = loaded;
   return loaded;
 }
-async function initialize(id: number, model: ArrayBuffer) {
+async function initialize(id: number, model: ArrayBuffer, classNames: string[] = []) {
+  modelClassNames = classNames;
   const runtime = await loadRuntime();
   if (session) { await session.release(); session = null; }
   const attempts: Backend[] = "gpu" in navigator ? ["webgpu", "wasm"] : ["wasm"];
@@ -72,11 +74,12 @@ async function initialize(id: number, model: ArrayBuffer) {
       if (next.outputNames.length < 2) throw new Error("Unsupported YOLO segmentation export: expected detection rows and mask prototypes.");
       const sample = await next.run({ [name]: new runtime.Tensor("float32", new Float32Array(3 * height * width), [1, 3, height, width]) });
       const outputs = Object.values(sample);
+      const expectedRawChannels = 4 + classNames.length + 32;
       const rows = outputs.find(value => value.dims.length === 3 && value.dims[0] === 1
-        && (value.dims[2] === 38 || value.dims[1] === 116));
+        && (value.dims[2] === 38 || value.dims[1] === 116 || (classNames.length > 0 && value.dims[1] === expectedRawChannels)));
       const proto = outputs.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
       if (!rows || !proto || !(rows.data instanceof Float32Array) || !(proto.data instanceof Float32Array)) throw new Error("Unsupported segmentation output. Expected YOLO26 [1,N,38] or YOLO11 [1,116,N] plus [1,32,H,W] prototypes.");
-      const detectedContract = rows.dims[2] === 38 ? "yolo26-nms-free" : "yolo11-raw";
+      const detectedContract = rows.dims[2] === 38 ? "yolo26-nms-free" : classNames.length ? "yoloe-raw" : "yolo11-raw";
       session = next;
       next = null;
       inputName = name;
@@ -127,7 +130,8 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   const output = await session.run({ [inputName]: new ort.Tensor("float32", input, [1, 3, inputHeight, inputWidth]) });
   const tensors = Object.values(output);
   const rowsTensor = tensors.find(value => value.dims.length === 3 && value.dims[0] === 1
-    && (outputContract === "yolo11-raw" ? value.dims[1] === 116 : value.dims[2] === 38));
+    && (outputContract === "yolo26-nms-free" ? value.dims[2] === 38
+      : value.dims[1] === (outputContract === "yoloe-raw" ? 4 + modelClassNames.length + 32 : 116)));
   const protoTensor = tensors.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
   const rows = rowsTensor?.data as Float32Array | undefined;
   const protos = protoTensor?.data as Float32Array | undefined;
@@ -138,7 +142,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   const protoHeight = protoTensor.dims[2];
   const protoWidth = protoTensor.dims[3];
   const selected: Array<{ query: number; classIndex: number; score: number; values: Float32Array }> = [];
-  if (outputContract === "yolo11-raw") {
+  if (outputContract === "yolo11-raw" || outputContract === "yoloe-raw") {
     const count = rowsTensor.dims[2];
     const classCount = rowsTensor.dims[1] - 4 - 32;
     if (classCount < 1) throw new Error("YOLO11 output does not contain class scores and 32 mask coefficients.");
@@ -238,9 +242,9 @@ scope.onmessage = event => {
   const message = event.data;
   const task = queue.then(async () => {
     try {
-      if (message.type === "init") await initialize(message.id, message.model);
+      if (message.type === "init") await initialize(message.id, message.model, message.classNames);
       else if (message.type === "predict") await predict(message.id, message.bitmap, message.threshold);
-      else if (message.type === "dispose") { await session?.release(); session = null; outputContract = null; reply(message.id, "disposed"); }
+      else if (message.type === "dispose") { await session?.release(); session = null; outputContract = null; modelClassNames = []; reply(message.id, "disposed"); }
     } catch (error) {
       reply(message.id, "error", { message: error instanceof Error ? error.message : String(error), stage: message.type });
     }
