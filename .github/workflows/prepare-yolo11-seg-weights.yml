@@ -2,6 +2,11 @@ name: Prepare YOLO11n-seg Weights
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/prepare-yolo11-seg-weights.yml
 
 permissions:
   contents: write
