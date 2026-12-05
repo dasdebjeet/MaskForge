@@ -1,4 +1,5 @@
-import { appConfig } from "../../config/appConfig";\ntype Backend = "webgpu" | "wasm";
+import { appConfig } from "../../config/appConfig";
+type Backend = "webgpu" | "wasm";
 type TensorLike = { data: Float32Array | Uint8Array; dims: number[]; type?: string };
 type InputTensorMetadata = { name: string; isTensor: boolean; shape: readonly (number | string)[]; type?: string };
 type SessionLike = {
