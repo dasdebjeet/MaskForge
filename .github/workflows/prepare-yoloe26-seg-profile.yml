@@ -92,7 +92,7 @@ jobs:
               "ultralyticsVersion": __import__("ultralytics").__version__,
               "license": "AGPL-3.0",
           }
-          Path("yoloe-26n-seg-profile.json").write_text(json.dumps(profile, indent=2) + "\\n")
+          Path("yoloe-26n-seg-profile.json").write_text(json.dumps(profile, indent=2) + "\n")
           print(json.dumps(profile, indent=2))
           PY
 
