@@ -53,12 +53,13 @@
       "source": "github-release",
       "runtime": "onnx",
       "release": {
-        "tag": "yoloe-26n-seg-profile-v1",
-        "url": "https://github.com/dasdebjeet/maskforge/releases/tag/yoloe-26n-seg-profile-v1"
+        "tag": "yoloe-26n-seg-dynamic-runtime-v1",
+        "url": "https://github.com/dasdebjeet/maskforge/releases/tag/yoloe-26n-seg-dynamic-runtime-v1"
       },
       "assets": {
         "default": "yoloe-26n-seg.onnx",
-        "profile": "yoloe-26n-seg-profile.json"
+        "profile": "yoloe-26n-seg-profile.json",
+        "dynamicProfile": "yoloe-26n-seg-dynamic-runtime.json"
       },
       "license": "AGPL-3.0"
     }
