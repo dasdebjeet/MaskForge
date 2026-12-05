@@ -1,6 +1,8 @@
 import { appConfig } from "../../config/appConfig";
+import { tokenizeYoloePrompts, type YoloeTokenizerConfig } from "./yoloeTokenizer";
 type Backend = "webgpu" | "wasm";
-type TensorLike = { data: Float32Array | Uint8Array; dims: number[]; type?: string };
+type TensorData = Float32Array | Uint8Array | BigInt64Array;
+type TensorLike = { data: TensorData; dims: number[]; type?: string };
 type InputTensorMetadata = { name: string; isTensor: boolean; shape: readonly (number | string)[]; type?: string };
 type SessionLike = {
   inputNames: string[];
@@ -11,12 +13,12 @@ type SessionLike = {
 };
 type OrtLike = {
   env: { wasm: { wasmPaths: string; numThreads: number } };
-  Tensor: new (type: string, data: Float32Array, dims: number[]) => TensorLike;
+  Tensor: new (type: string, data: TensorData, dims: number[]) => TensorLike;
   InferenceSession: { create(model: ArrayBuffer, options: { executionProviders: Backend[]; logSeverityLevel: number }): Promise<SessionLike> };
 };
 type RequestMessage =
-  | { id: number; type: "init"; model: ArrayBuffer; classNames?: string[] }
-  | { id: number; type: "predict"; bitmap: ImageBitmap; threshold: number }
+  | { id: number; type: "init"; model: ArrayBuffer; classNames?: string[]; textEncoder?: ArrayBuffer; tokenizerConfig?: YoloeTokenizerConfig }
+  | { id: number; type: "predict"; bitmap: ImageBitmap; threshold: number; prompts?: string[] }
   | { id: number; type: "dispose" };
 type Candidate = {
   query: number;
@@ -28,8 +30,12 @@ type Candidate = {
 };
 let ort: OrtLike | null = null;
 let session: SessionLike | null = null;
+let textEncoderSession: SessionLike | null = null;
+let tokenizerConfig: YoloeTokenizerConfig | null = null;
+let dynamicYoloE = false;
+let textInputName = "";
 let backend: Backend | null = null;
-let outputContract: "yolo26-nms-free" | "yolo11-raw" | "yoloe-raw" | null = null;
+let outputContract: "yolo26-nms-free" | "yolo11-raw" | "yoloe-raw" | "yoloe-dynamic-raw" | null = null;
 let modelClassNames: string[] = [];
 let inputName = "";
 let inputWidth = 0;
@@ -47,43 +53,84 @@ async function loadRuntime(): Promise<OrtLike> {
   ort = loaded;
   return loaded;
 }
-async function initialize(id: number, model: ArrayBuffer, classNames: string[] = []) {
+async function initialize(
+  id: number,
+  model: ArrayBuffer,
+  classNames: string[] = [],
+  textEncoder?: ArrayBuffer,
+  tokenizer?: YoloeTokenizerConfig,
+) {
   modelClassNames = classNames;
+  dynamicYoloE = Boolean(textEncoder && tokenizer);
+  tokenizerConfig = dynamicYoloE ? tokenizer ?? null : null;
   const runtime = await loadRuntime();
   if (session) { await session.release(); session = null; }
+  if (textEncoderSession) { await textEncoderSession.release(); textEncoderSession = null; }
   const attempts: Backend[] = "gpu" in navigator ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
     let next: SessionLike | null = null;
+    let nextText: SessionLike | null = null;
     try {
       next = await runtime.InferenceSession.create(model, { executionProviders: [candidate], logSeverityLevel: 3 });
-      if (next.inputNames.length !== 1) throw new Error(`Expected one image input, found ${next.inputNames.length}.`);
-      const name = next.inputNames[0];
-      // ONNX Runtime Web exposes inputMetadata as an array of ValueMetadata; it is not keyed by input name.
-      // Its tensor shape is exposed as `shape` (not `dimensions`).
+      const expectedInputs = dynamicYoloE ? 2 : 1;
+      if (next.inputNames.length !== expectedInputs) {
+        throw new Error(`Expected ${expectedInputs} detector input(s), found ${next.inputNames.length}.`);
+      }
+      const name = dynamicYoloE
+        ? (next.inputNames.find(value => value.toLowerCase().includes("image")) ?? next.inputNames[0])
+        : next.inputNames[0];
+      const textName = dynamicYoloE
+        ? (next.inputNames.find(value => value !== name) ?? "")
+        : "";
       const inputMetadata = next.inputMetadata?.find(value => value.name === name);
       const dims = inputMetadata?.isTensor ? inputMetadata.shape : [];
       const height = dims[2];
       const width = dims[3];
-      if (inputMetadata?.type && inputMetadata.type !== "float32") throw new Error("Select an FP32 YOLO26-seg ONNX export; FP16 input is not supported by this first adapter.");
+      if (inputMetadata?.type && inputMetadata.type !== "float32") throw new Error("Select an FP32 YOLO segmentation export; FP16 input is not supported.");
       if (dims.length !== 4 || dims[0] !== 1 || dims[1] !== 3
         || typeof height !== "number" || typeof width !== "number"
         || !Number.isInteger(height) || !Number.isInteger(width)) {
         const observed = inputMetadata?.isTensor ? `${inputMetadata.type} [${dims.join(", ")}]` : "missing or non-tensor metadata";
-        throw new Error(`Unsupported YOLO input (${observed}). Expected static FP32 [1, 3, height, width] NCHW RGB.`);
+        throw new Error(`Unsupported YOLO image input (${observed}). Expected static FP32 [1, 3, height, width] NCHW RGB.`);
       }
       if (next.outputNames.length < 2) throw new Error("Unsupported YOLO segmentation export: expected detection rows and mask prototypes.");
-      const sample = await next.run({ [name]: new runtime.Tensor("float32", new Float32Array(3 * height * width), [1, 3, height, width]) });
+
+      let sampleFeeds: Record<string, TensorLike> = {
+        [name]: new runtime.Tensor("float32", new Float32Array(3 * height * width), [1, 3, height, width]),
+      };
+      if (dynamicYoloE) {
+        if (!textEncoder || !tokenizerConfig || !textName) throw new Error("YOLOE dynamic text assets are incomplete.");
+        nextText = await runtime.InferenceSession.create(textEncoder, { executionProviders: [candidate], logSeverityLevel: 3 });
+        if (nextText.inputNames.length !== 1) throw new Error("MobileCLIP2 text encoder must have one token input.");
+        const tokenIds = tokenizeYoloePrompts(["person", "bus"], tokenizerConfig);
+        const encoded = await nextText.run({
+          [nextText.inputNames[0]]: new runtime.Tensor("int64", tokenIds, [2, tokenizerConfig.contextLength]),
+        });
+        const embedding = Object.values(encoded).find(value => value.dims.length === 2 && value.dims[0] === 2 && value.dims[1] === 512);
+        if (!embedding || !(embedding.data instanceof Float32Array)) throw new Error("MobileCLIP2 returned an unsupported text embedding tensor.");
+        sampleFeeds[textName] = new runtime.Tensor("float32", embedding.data, [1, 2, 512]);
+      }
+
+      const sample = await next.run(sampleFeeds);
       const outputs = Object.values(sample);
       const expectedRawChannels = 4 + classNames.length + 32;
       const rows = outputs.find(value => value.dims.length === 3 && value.dims[0] === 1
-        && (value.dims[2] === 38 || value.dims[1] === 116 || (classNames.length > 0 && value.dims[1] === expectedRawChannels)));
+        && (dynamicYoloE ? value.dims[1] === 38
+          : value.dims[2] === 38 || value.dims[1] === 116 || (classNames.length > 0 && value.dims[1] === expectedRawChannels)));
       const proto = outputs.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
-      if (!rows || !proto || !(rows.data instanceof Float32Array) || !(proto.data instanceof Float32Array)) throw new Error("Unsupported segmentation output. Expected YOLO26 [1,N,38] or YOLO11 [1,116,N] plus [1,32,H,W] prototypes.");
-      const detectedContract = rows.dims[2] === 38 ? "yolo26-nms-free" : classNames.length ? "yoloe-raw" : "yolo11-raw";
+      if (!rows || !proto || !(rows.data instanceof Float32Array) || !(proto.data instanceof Float32Array)) {
+        throw new Error("Unsupported segmentation output. Expected dynamic YOLOE [1,4+prompts+32,N] or compatible YOLO segmentation tensors.");
+      }
+      const detectedContract = dynamicYoloE ? "yoloe-dynamic-raw"
+        : rows.dims[2] === 38 ? "yolo26-nms-free"
+          : classNames.length ? "yoloe-raw" : "yolo11-raw";
       session = next;
+      textEncoderSession = nextText;
       next = null;
+      nextText = null;
       inputName = name;
+      textInputName = textName;
       inputHeight = height;
       inputWidth = width;
       backend = candidate;
@@ -92,6 +139,7 @@ async function initialize(id: number, model: ArrayBuffer, classNames: string[] =
       return;
     } catch (error) {
       if (next) { try { await next.release(); } catch { /* ignore failed-session cleanup */ } }
+      if (nextText) { try { await nextText.release(); } catch { /* ignore failed-session cleanup */ } }
       lastError = error;
       if (candidate === "webgpu") reply(id, "fallback", { message: "WebGPU unavailable for this checkpoint; trying WASM." });
     }
@@ -109,8 +157,10 @@ function bilinear(data: Float32Array, offset: number, width: number, height: num
   const b = data[offset + y1 * width + x0] * (1 - fx) + data[offset + y1 * width + x1] * fx;
   return a * (1 - fy) + b * fy;
 }
-async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
-  if (!session || !ort || !backend) throw new Error("Load a compatible YOLO26-seg ONNX model first.");
+async function predict(id: number, bitmap: ImageBitmap, threshold: number, prompts: string[] = []) {
+  if (!session || !ort || !backend) throw new Error("Load a compatible YOLO segmentation model first.");
+  const activePrompts = dynamicYoloE ? prompts : modelClassNames;
+  if (dynamicYoloE && (!textEncoderSession || !tokenizerConfig || !activePrompts.length)) throw new Error("Enter at least one text prompt before running YOLOE.");
   const scale = Math.min(inputWidth / bitmap.width, inputHeight / bitmap.height);
   const resizedWidth = Math.round(bitmap.width * scale);
   const resizedHeight = Math.round(bitmap.height * scale);
@@ -128,11 +178,29 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   for (let i = 0; i < plane; i++) for (let channel = 0; channel < 3; channel++) {
     input[channel * plane + i] = pixels[i * 4 + channel] / 255;
   }
-  const output = await session.run({ [inputName]: new ort.Tensor("float32", input, [1, 3, inputHeight, inputWidth]) });
+  const feeds: Record<string, TensorLike> = {
+    [inputName]: new ort.Tensor("float32", input, [1, 3, inputHeight, inputWidth]),
+  };
+  if (dynamicYoloE && textEncoderSession && tokenizerConfig) {
+    const tokenIds = tokenizeYoloePrompts(activePrompts, tokenizerConfig);
+    const encoded = await textEncoderSession.run({
+      [textEncoderSession.inputNames[0]]: new ort.Tensor("int64", tokenIds, [activePrompts.length, tokenizerConfig.contextLength]),
+    });
+    const embedding = Object.values(encoded).find(value => value.dims.length === 2
+      && value.dims[0] === activePrompts.length && value.dims[1] === 512);
+    if (!embedding || !(embedding.data instanceof Float32Array)) {
+      bitmap.close();
+      throw new Error("MobileCLIP2 could not encode the supplied text prompts.");
+    }
+    feeds[textInputName] = new ort.Tensor("float32", embedding.data, [1, activePrompts.length, 512]);
+  }
+  const output = await session.run(feeds);
   const tensors = Object.values(output);
+  const dynamicChannels = 4 + activePrompts.length + 32;
   const rowsTensor = tensors.find(value => value.dims.length === 3 && value.dims[0] === 1
     && (outputContract === "yolo26-nms-free" ? value.dims[2] === 38
-      : value.dims[1] === (outputContract === "yoloe-raw" ? 4 + modelClassNames.length + 32 : 116)));
+      : value.dims[1] === (outputContract === "yoloe-dynamic-raw" ? dynamicChannels
+        : outputContract === "yoloe-raw" ? 4 + modelClassNames.length + 32 : 116)));
   const protoTensor = tensors.find(value => value.dims.length === 4 && value.dims[0] === 1 && value.dims[1] === 32);
   const rows = rowsTensor?.data as Float32Array | undefined;
   const protos = protoTensor?.data as Float32Array | undefined;
@@ -143,7 +211,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
   const protoHeight = protoTensor.dims[2];
   const protoWidth = protoTensor.dims[3];
   const selected: Array<{ query: number; classIndex: number; score: number; values: Float32Array }> = [];
-  if (outputContract === "yolo11-raw" || outputContract === "yoloe-raw") {
+  if (outputContract === "yolo11-raw" || outputContract === "yoloe-raw" || outputContract === "yoloe-dynamic-raw") {
     const count = rowsTensor.dims[2];
     const classCount = rowsTensor.dims[1] - 4 - 32;
     if (classCount < 1) throw new Error("YOLO11 output does not contain class scores and 32 mask coefficients.");
@@ -253,9 +321,15 @@ scope.onmessage = event => {
   const message = event.data;
   const task = queue.then(async () => {
     try {
-      if (message.type === "init") await initialize(message.id, message.model, message.classNames);
-      else if (message.type === "predict") await predict(message.id, message.bitmap, message.threshold);
-      else if (message.type === "dispose") { await session?.release(); session = null; outputContract = null; modelClassNames = []; reply(message.id, "disposed"); }
+      if (message.type === "init") await initialize(message.id, message.model, message.classNames, message.textEncoder, message.tokenizerConfig);
+      else if (message.type === "predict") await predict(message.id, message.bitmap, message.threshold, message.prompts);
+      else if (message.type === "dispose") {
+        await session?.release();
+        await textEncoderSession?.release();
+        session = null; textEncoderSession = null; outputContract = null; modelClassNames = [];
+        tokenizerConfig = null; dynamicYoloE = false; textInputName = "";
+        reply(message.id, "disposed");
+      }
     } catch (error) {
       reply(message.id, "error", { message: error instanceof Error ? error.message : String(error), stage: message.type });
     }
