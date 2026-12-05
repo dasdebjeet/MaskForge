@@ -590,3 +590,14 @@
   .sam2-yolo-candidate-actions { grid-template-columns:minmax(0,1fr) auto; gap:5px; }
   .sam2-yolo-candidate-actions button { padding-inline:7px; font-size:8px; }
 }
+
+
+/* Automated mask-quality flags are advisory; prompt relevance still needs human review. */
+.sam2-yolo-quality-warning {
+  display:flex; align-items:flex-start; gap:8px; padding:9px 10px;
+  border:1px solid #71553b; border-radius:5px; color:#e0bd96;
+  background:#2b251f; font-size:9px; line-height:1.5;
+}
+.sam2-yolo-quality-warning > svg { flex:0 0 13px; margin-top:1px; }
+.sam2-yolo-quality-warning strong { display:block; margin-bottom:4px; color:#f0d1ac; font-size:9px; }
+.sam2-yolo-quality-warning ul { display:grid; gap:3px; margin:0; padding-left:14px; color:#c9b49b; }

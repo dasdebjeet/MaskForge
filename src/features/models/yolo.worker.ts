@@ -24,6 +24,7 @@ type Candidate = {
   score: number;
   box: { x: number; y: number; width: number; height: number };
   mask: Uint8Array;
+  qualityWarnings: string[];
 };
 let ort: OrtLike | null = null;
 let session: SessionLike | null = null;
@@ -227,10 +228,20 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number) {
       }
     }
     if (!foreground) continue;
+    const imageArea = bitmap.width * bitmap.height;
+    const boxArea = Math.max(1, (x2 - x1) * (y2 - y1));
+    const maskCoverage = foreground / imageArea;
+    const boxFillRatio = foreground / boxArea;
+    const qualityWarnings: string[] = [];
+    if (maskCoverage < 0.001) qualityWarnings.push("Very small mask; check for a partial detection.");
+    if (maskCoverage > 0.85) qualityWarnings.push("Mask covers most of the image; check for background inclusion.");
+    if (boxFillRatio < 0.05) qualityWarnings.push("Sparse mask inside its bounding box; inspect the mask edges.");
+    if (item.score < Math.min(0.95, threshold + 0.08)) qualityWarnings.push("Confidence is close to the selected threshold.");
     candidates.push({
       ...item,
       box: { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
       mask,
+      qualityWarnings,
     });
   }
   bitmap.close();

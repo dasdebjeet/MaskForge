@@ -12,6 +12,7 @@ type WorkerCandidate = {
   score: number;
   box: { x: number; y: number; width: number; height: number };
   mask: Uint8Array;
+  qualityWarnings?: string[];
 };
 type WorkerReply = {
   id: number;
@@ -36,6 +37,11 @@ const YOLO_COCO_CLASS_NAMES = [
 
 function getYoloClassName(classIndex: number): string {
   return YOLO_COCO_CLASS_NAMES[classIndex] ?? `Unknown class ${classIndex}`;
+}
+
+function getCandidateQualityWarnings(candidate: PredictionCandidate): string[] {
+  const value = candidate.prediction.metadata?.qualityWarnings;
+  return typeof value === "string" ? value.split("|").filter(Boolean) : [];
 }
 
 function getCandidateClassName(candidate: PredictionCandidate): string {
@@ -191,7 +197,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
             mask: { width: image.width, height: image.height, data: result.mask },
             box: result.box, classId: String(result.classIndex),
             className: isYoloE ? (modelClassNames[result.classIndex] ?? `Prompt ${result.classIndex}`) : getYoloClassName(result.classIndex), score: result.score,
-            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYoloE ? "yoloe-raw" : isYolo11 ? "yolo11-raw" : "yolo26-nms-free" },
+            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYoloE ? "yoloe-raw" : isYolo11 ? "yolo11-raw" : "yolo26-nms-free", qualityWarnings: (result.qualityWarnings ?? []).join("|") },
           },
           status: "pending", createdAt: Date.now(),
         };
@@ -225,7 +231,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         <span className="sam2-toolkit-kicker">INSTANCE SEGMENTATION</span>
         <span className="sam2-yolo-experimental">EXPERIMENTAL</span>
       </div>
-      <p>Generate object proposals locally with the hosted {modelLabel} model. Review each instance before accepting it into MaskForge's vector annotation workflow.</p>
+      <p>Generate object proposals locally with the hosted {modelLabel} model. Review each instance before accepting it into MaskForge's vector annotation workflow. Automatic checks flag unusual masks, but cannot confirm that a detection matches your intended prompt.</p>
       <div className="sam2-yolo-model-line">
         <span className="sam2-yolo-model-mark">YOLO</span>
         <span><strong>{modelLabel}</strong><small>ONNX checkpoint · Browser inference · Local processing</small></span>
@@ -263,6 +269,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
               <div><strong>{getCandidateClassName(candidate)}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")}</span></div>
               <span className="sam2-yolo-confidence">{Math.round((candidate.prediction.score ?? 0) * 100)}<small>%</small></span>
             </div>
+            {getCandidateQualityWarnings(candidate).length > 0 && <div className="sam2-yolo-quality-warning" role="note">
+              <AlertCircle size={13}/>
+              <div><strong>Check this mask before accepting</strong><ul>{getCandidateQualityWarnings(candidate).map(warning => <li key={warning}>{warning}</li>)}</ul></div>
+            </div>}
             <div className="sam2-yolo-candidate-actions">
               <button type="button" className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept as vectors</button>
               <button type="button" className="sam2-yolo-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
