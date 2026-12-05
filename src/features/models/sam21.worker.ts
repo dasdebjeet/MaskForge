@@ -147,6 +147,7 @@ async function initialize(id: number) {
   const assets = await loadModelAssets();
   const assets = await loadModelAssets();
   const assets = await loadModelAssets();
+  const assets = await loadModelAssets();
   const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
