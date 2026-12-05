@@ -32,7 +32,7 @@ let inputName = "";
 let inputWidth = 0;
 let inputHeight = 0;
 const scope = self as unknown as { onmessage: ((event: MessageEvent<RequestMessage>) => void) | null; postMessage(message: unknown, transfer?: Transferable[]): void };
-const ORT_BASE = appConfig.onnxRuntime.baseUrl
+const ORT_BASE = appConfig.onnxRuntime.baseUrl;
 function reply(id: number, type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []) {
   scope.postMessage({ id, type, ...payload }, transfer);
 }
