@@ -8,7 +8,7 @@ export type YoloeTokenizerConfig = {
 };
 
 const encoder = new TextEncoder();
-const tokenPattern = /<\\|startoftext\\|>|<\\|endoftext\\|>|'s|'t|'re|'ve|'m|'ll|'d|[\\p{L}]+|[\\p{N}]|[^\\s\\p{L}\\p{N}]+/giu;
+const tokenPattern = /<\|startoftext\|>|<\|endoftext\|>|'s|'t|'re|'ve|'m|'ll|'d|[\p{L}]+|[\p{N}]|[^\s\p{L}\p{N}]+/giu;
 
 function makeByteEncoder(): Map<number, string> {
   const bytes = [
@@ -31,7 +31,7 @@ function makeByteEncoder(): Map<number, string> {
 const byteEncoder = makeByteEncoder();
 
 function decodeBasicEntities(value: string): string {
-  return value.replace(/&(#x[0-9a-f]+|#\\d+|amp|lt|gt|quot|apos);/giu, (match, entity: string) => {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/giu, (match, entity: string) => {
     const normalized = entity.toLowerCase();
     if (normalized === "amp") return "&";
     if (normalized === "lt") return "<";
@@ -50,7 +50,7 @@ function decodeBasicEntities(value: string): string {
 function cleanPrompt(value: string): string {
   let cleaned = value.normalize("NFC");
   cleaned = decodeBasicEntities(decodeBasicEntities(cleaned));
-  return cleaned.replace(/\\s+/gu, " ").trim().toLowerCase();
+  return cleaned.replace(/\s+/gu, " ").trim().toLowerCase();
 }
 
 function getPairs(word: string[]): Array<[string, string]> {
@@ -77,7 +77,7 @@ function encodeToken(
     let selected: [string, string] | null = null;
     let selectedRank = Number.POSITIVE_INFINITY;
     for (const pair of getPairs(word)) {
-      const rank = mergeRanks.get(pair.join("\\u0000"));
+      const rank = mergeRanks.get(pair.join("\u0000"));
       if (rank !== undefined && rank < selectedRank) {
         selected = pair;
         selectedRank = rank;
@@ -118,7 +118,7 @@ export function tokenizeYoloePrompts(
     throw new Error("Enter between 1 and 80 text prompts.");
   }
 
-  const mergeRanks = new Map(config.merges.map((pair, index) => [pair.join("\\u0000"), index]));
+  const mergeRanks = new Map(config.merges.map((pair, index) => [pair.join("\u0000"), index]));
   const cache = new Map<string, number[]>();
   const contextLength = config.contextLength;
   const tokens = new BigInt64Array(prompts.length * contextLength);
