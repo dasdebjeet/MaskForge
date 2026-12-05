@@ -7,29 +7,6 @@ import type { ModelDescriptor } from "./modelTypes";
  */
 export const MODEL_CATALOG: ModelDescriptor[] = [
   {
-    id: "roboflow/rf-detr-seg",
-    name: "RF-DETR Seg",
-    provider: "Roboflow",
-    version: "official-segmentation-checkpoints",
-    description: "Class-aware automatic instance segmentation; official RF-DETR-Seg sizes are Apache-2.0.",
-    tasks: ["instance-segmentation"],
-    runtimes: ["browser-webgpu", "browser-wasm"],
-    availability: "candidate",
-    license: {
-      code: "Apache-2.0",
-      weights: "Apache-2.0",
-      // COCO images have source-specific Flickr rights; do not infer a blanket
-      // training-data grant from the model checkpoint's Apache license.
-      trainingData: null,
-      runtime: null,
-      sources: [
-        "https://rfdetr.roboflow.com/latest/learn/pretrained/",
-        "https://github.com/roboflow/rf-detr",
-        "https://cocodataset.org/dataset/termsofuse.htm",
-      ],
-    },
-  },
-  {
     id: "facebookresearch/sam3",
     name: "SAM 3 / SAM 3.1",
     provider: "Meta AI",
