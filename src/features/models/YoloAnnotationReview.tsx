@@ -60,7 +60,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
   const [modelReady, setModelReady] = useState(false);
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
   const [threshold, setThreshold] = useState(0.35);
-  const [status, setStatus] = useState("Preparing the bundled YOLO26-seg model…");
+  const [status, setStatus] = useState("Preparing the hosted YOLO26-seg model…");
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -121,11 +121,12 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
     if (modelReady || running) return;
     setError("");
     setModelReady(false);
-    setStatus("Loading bundled YOLO26-seg ONNX weights in the browser…");
+    setStatus("Downloading hosted YOLO26-seg ONNX weights…");
     try {
-      const modelUrl = `${import.meta.env.BASE_URL}models/yolo26n-seg/yolo26n-seg.onnx`;
+      const modelBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
+      const modelUrl = `${modelBase}models/yolo26n-seg/yolo26n-seg.onnx`;
       const response = await fetch(modelUrl);
-      if (!response.ok) throw new Error(`Bundled YOLO model could not be fetched (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(`Hosted YOLO model could not be fetched (HTTP ${response.status}).`);
       const buffer = await response.arrayBuffer();
       if (!buffer.byteLength) throw new Error("The bundled YOLO model file is empty.");
       ensureWorker();
@@ -133,10 +134,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
       if (reply.type !== "ready") throw new Error(reply.message || "The bundled model did not initialize.");
       setBackend(reply.backend ?? null);
       setModelReady(true);
-      setStatus(`Bundled model ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
+      setStatus(`Hosted model ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load the bundled YOLO model.");
-      setStatus("Bundled model unavailable. Check that the model asset is deployed with the app.");
+      setError(reason instanceof Error ? reason.message : "Could not load the hosted YOLO model.");
+      setStatus("Hosted model unavailable. Check the Pages model asset deployment.");
     }
   }
 
@@ -195,7 +196,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open }: Props
         <span className="sam2-toolkit-kicker">INSTANCE SEGMENTATION</span>
         <span className="sam2-yolo-experimental">EXPERIMENTAL</span>
       </div>
-      <p>Generate object proposals locally with the bundled YOLO26n-seg model. Review each instance before accepting it into MaskForge's vector annotation workflow.</p>
+      <p>Generate object proposals locally with the hosted YOLO26n-seg model. Review each instance before accepting it into MaskForge's vector annotation workflow.</p>
       <div className="sam2-yolo-model-line">
         <span className="sam2-yolo-model-mark">YOLO</span>
         <span><strong>YOLO26n-seg</strong><small>ONNX checkpoint · Browser inference · Local processing</small></span>
