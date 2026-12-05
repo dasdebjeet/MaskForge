@@ -95,14 +95,14 @@ jobs:
               if enable_gqa:
                   raise RuntimeError("MobileCLIP2 text encoder export does not use grouped-query attention.")
               key_transposed = g.op("Transpose", key, perm_i=[0, 1, 3, 2])
-              if scale is None:
+              if symbolic_helper._is_none(scale):
                   half_scale = g.op("Constant", value_t=torch.tensor(64.0 ** -0.25, dtype=torch.float32))
               else:
                   half_scale = g.op("Sqrt", scale)
               scaled_query = g.op("Mul", query, half_scale)
               scaled_key = g.op("Mul", key_transposed, half_scale)
               scores = g.op("MatMul", scaled_query, scaled_key)
-              if attn_mask is not None:
+              if not symbolic_helper._is_none(attn_mask):
                   scores = g.op("Add", scores, attn_mask)
               elif is_causal:
                   causal_mask = torch.triu(torch.full((77, 77), float("-inf"), dtype=torch.float32), diagonal=1)
