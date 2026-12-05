@@ -23,7 +23,8 @@ type WorkerMessage =
 
 const ORT_VERSION = "1.22.0";
 const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
-const MODEL_BASE = "https://github.com/dasdebjeet/maskforge/releases/download/sam2.1-tiny-onnx-v1/";
+// Both production and development previews load weights from one same-origin Pages path.
+const MODEL_BASE = `${import.meta.env.BASE_URL.replace(/dev\/$/, "")}models/sam2.1-tiny/`;
 const MODEL_FILES = {
   webgpu: ["vision_encoder_fp16.onnx", "prompt_encoder_mask_decoder_fp16.onnx"],
   wasm: ["vision_encoder.onnx", "prompt_encoder_mask_decoder.onnx"],
