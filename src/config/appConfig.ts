@@ -12,7 +12,7 @@ const runtimeCdn = (import.meta.env.VITE_ONNX_RUNTIME_CDN?.trim() || "https://cd
 export const appConfig = {
   appName: import.meta.env.VITE_APP_NAME?.trim() || "MaskForge",
   modelManifestUrl: import.meta.env.VITE_MODEL_MANIFEST_URL?.trim() || "models/manifest.json",
-  modelCache: import.meta.env.VITE_MODEL_CACHE?.trim() || "force-cache",
+  modelCache: (import.meta.env.VITE_MODEL_CACHE?.trim() || "force-cache") as RequestCache,
   onnxRuntime: {
     version: runtimeVersion,
     baseUrl: `${runtimeCdn}@${runtimeVersion}/dist/`,
