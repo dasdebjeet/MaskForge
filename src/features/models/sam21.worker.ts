@@ -140,11 +140,11 @@ async function initialize(id: number) {
   const gpuAvailable = typeof navigator !== "undefined" && "gpu" in navigator;
   const assets = await loadModelAssets();
   const assets = await loadModelAssets();
+  const assets = await loadModelAssets();
   const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
   for (const candidate of attempts) {
     try {
-      const files = MODEL_FILES[candidate];
       reply(id, "progress", { bytes: 0, totalBytes: 1, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
       await createSessions(id, candidate, assets);
       reply(id, "ready", { backend: candidate });
