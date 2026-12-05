@@ -1,15 +1,12 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
-const environment = (
-  globalThis as typeof globalThis & {
-    process?: { env?: Record<string, string | undefined> };
-  }
-).process?.env;
-
-export default defineConfig({
-  plugins: [react()],
-  // GitHub Pages serves production at /maskforge/ and previews below /dev/.
-  // Local development keeps the root base.
-  base: environment?.VITE_BASE_PATH ?? "/",
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, ".", "VITE_");
+  // GitHub Pages uses /maskforge/ in production and /maskforge/dev/ for previews.
+  // Local development defaults to /; VITE_BASE_PATH can override it in .env.
+  return {
+    plugins: [react()],
+    base: env.VITE_BASE_PATH || "/",
+  };
 });
