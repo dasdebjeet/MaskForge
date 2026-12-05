@@ -32,8 +32,7 @@ let inputName = "";
 let inputWidth = 0;
 let inputHeight = 0;
 const scope = self as unknown as { onmessage: ((event: MessageEvent<RequestMessage>) => void) | null; postMessage(message: unknown, transfer?: Transferable[]): void };
-const ORT_VERSION = "1.22.0";
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const ORT_BASE = appConfig.onnxRuntime.baseUrl
 function reply(id: number, type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []) {
   scope.postMessage({ id, type, ...payload }, transfer);
 }
