@@ -14,7 +14,7 @@ function makeByteEncoder(): Map<number, string> {
   const bytes = [
     ...Array.from({ length: 94 }, (_, index) => index + 33),
     ...Array.from({ length: 12 }, (_, index) => index + 161),
-    ...Array.from({ length: 98 }, (_, index) => index + 174),
+    ...Array.from({ length: 82 }, (_, index) => index + 174),
   ];
   const codePoints = [...bytes];
   let extra = 0;
