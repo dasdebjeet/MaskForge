@@ -53,12 +53,13 @@ type Props = {
   onAccept: (candidate: PredictionCandidate) => Promise<string>;
   open: boolean;
   embedded?: boolean;
-  modelId?: "yolo26n-seg" | "yolo11n-seg";
+  modelId?: "yolo26n-seg" | "yolo11n-seg" | "yoloe-26n-seg";
 };
 export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId = "yolo26n-seg" }: Props) {
   const isYolo11 = modelId === "yolo11n-seg";
-  const candidateModelId = isYolo11 ? "yolo11n-seg-local" : "yolo-seg-local";
-  const modelLabel = isYolo11 ? "YOLO11n-seg" : "YOLO26n-seg";
+  const isYoloE = modelId === "yoloe-26n-seg";
+  const candidateModelId = isYoloE ? "yoloe-26n-seg-local" : isYolo11 ? "yolo11n-seg-local" : "yolo-seg-local";
+  const modelLabel = isYoloE ? "YOLOE-26n-seg" : isYolo11 ? "YOLO11n-seg" : "YOLO26n-seg";
   const workerRef = useRef<Worker | null>(null);
   const requestId = useRef(0);
   const pending = useRef(new Map<number, { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void; timer: number }>());
@@ -70,6 +71,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
+  const [modelClassNames, setModelClassNames] = useState<string[]>([]);
   const modelVersionRef = useRef("v1");
 
   const refresh = useCallback(async () => {
@@ -133,6 +135,20 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       const model = manifest.models[modelId];
       const asset = model?.assets.default;
       if (model) modelVersionRef.current = model.version;
+      let classNames: string[] = [];
+      if (isYoloE) {
+        const profileAsset = model?.assets.profile;
+        if (!profileAsset) throw new Error("The YOLOE model manifest is missing its static prompt profile.");
+        const profileUrl = new URL(`models/${modelId}/${profileAsset}`, new URL(modelBase, window.location.origin)).toString();
+        const profileResponse = await fetch(profileUrl, { cache: appConfig.modelCache });
+        if (!profileResponse.ok) throw new Error(`YOLOE prompt profile could not be fetched (HTTP ${profileResponse.status}).`);
+        const profile = await profileResponse.json() as { model?: string; prompts?: string[]; promptMode?: string };
+        if (profile.model !== "yoloe-26n-seg" || profile.promptMode !== "text-embeddings-baked-at-export" || !Array.isArray(profile.prompts) || profile.prompts.length < 1 || profile.prompts.length > 80 || profile.prompts.some(value => typeof value !== "string" || !value.trim())) {
+          throw new Error("The hosted YOLOE prompt profile is invalid or incompatible.");
+        }
+        classNames = profile.prompts;
+        setModelClassNames(classNames);
+      }
       if (!model || !asset || model.source !== "github-release" || model.runtime !== "onnx") {
         throw new Error(`The ${modelLabel} entry is missing or invalid in the model manifest.`);
       }
@@ -143,7 +159,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       const buffer = await response.arrayBuffer();
       if (!buffer.byteLength) throw new Error("The hosted YOLO model file is empty.");
       ensureWorker();
-      const reply = await send("init", { model: buffer }, [buffer]);
+      const reply = await send("init", { model: buffer, classNames }, [buffer]);
       if (reply.type !== "ready") throw new Error(reply.message || "The hosted model did not initialize.");
       setBackend(reply.backend ?? null);
       setModelReady(true);
@@ -174,8 +190,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
             id: crypto.randomUUID(), task: "instance-segmentation",
             mask: { width: image.width, height: image.height, data: result.mask },
             box: result.box, classId: String(result.classIndex),
-            className: getYoloClassName(result.classIndex), score: result.score,
-            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYolo11 ? "yolo11-raw" : "yolo26-nms-free" },
+            className: isYoloE ? (modelClassNames[result.classIndex] ?? `Prompt ${result.classIndex}`) : getYoloClassName(result.classIndex), score: result.score,
+            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYoloE ? "yoloe-raw" : isYolo11 ? "yolo11-raw" : "yolo26-nms-free" },
           },
           status: "pending", createdAt: Date.now(),
         };
@@ -256,6 +272,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No pending YOLO proposals for this image.</span></div>}
     </div>
 
-    <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
+    <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYoloE ? `Static text-prompt profile: ${modelClassNames.length} baked classes; change the vocabulary by exporting a new profile.` : isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
   </section>;
 }
